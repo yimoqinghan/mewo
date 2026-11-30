@@ -2,18 +2,31 @@
   <view class="ai-sky"><view class="ai-sun"></view><image src="{{assets.cloudSoft}}" mode="aspectFit" /></view>
   <view class="ai-content">
     <view class="studio-header">
-      <view><text class="studio-kicker">言喵 · AI 创作工坊</text><text class="studio-title">把想法，变成一张图。</text><text class="studio-subtitle">描述你想看到的画面，剩下的交给 AI。</text></view>
+      <view>
+        <text class="studio-kicker">言喵 · 灵感画室</text>
+        <text class="studio-title">让它闯进奇幻大片里 ✦</text>
+        <text class="studio-subtitle">选张喵照挑个风格，一秒解锁专属异形漫画</text>
+      </view>
       <image src="{{assets.menuCat}}" mode="aspectFit" />
     </view>
 
-    <view class="studio-steps"><text class="active">01 上传参考图</text><text>—</text><text>02 描述想法</text><text>—</text><text>03 生成作品</text></view>
+    <!-- 紧凑单行毛玻璃工具栏：左侧模式切换 + 右侧 VIP/额度胶囊 -->
+    <view class="studio-toolbar">
+      <view class="mode-segment">
+        <view class="mode-segment__item {{creatorMode === 'template' ? 'is-active' : ''}}" data-mode="template" bindtap="selectCreatorMode">模板创作</view>
+        <view class="mode-segment__item {{creatorMode === 'custom' ? 'is-active' : ''}}" data-mode="custom" bindtap="selectCreatorMode">自定义</view>
+      </view>
 
-    <view class="account-note" wx:if="{{!loggedIn}}" bindtap="login"><view><text class="note-title">登录后开始创作</text><text class="note-desc">作品和额度会安全地同步到你的账号</text></view><text class="note-link">去登录 ›</text></view>
-    <view class="quota-card" wx:else><view><text class="quota-title">{{isVip ? 'VIP 无限创作' : '今日生图额度'}}</text><text class="quota-desc">{{isVip ? '聊天和生图均不受次数限制' : '生图每日独立计算，失败会自动退还'}}</text></view><text wx:if="{{isVip}}" class="quota-count">∞</text><text wx:else class="quota-count">{{remaining}} / {{dailyLimit}}</text></view>
-
-    <view class="creator-switch card">
-      <view class="section-head"><view><text class="section-title">怎么创作</text><text class="section-desc">先选一种方式，下面只展示对应内容</text></view><text class="pro-badge" wx:if="{{creatorMode === 'custom'}}">自定义</text></view>
-      <view class="creator-tabs"><view class="creator-tab {{creatorMode === 'template' ? 'selected' : ''}}" data-mode="template" bindtap="selectCreatorMode"><text class="tab-title">模板快速创作</text><text class="tab-desc">选一个画面感觉，自动补全描述</text></view><view class="creator-tab {{creatorMode === 'custom' ? 'selected' : ''}}" data-mode="custom" bindtap="selectCreatorMode"><text class="tab-title">自定义描述</text><text class="tab-desc">自己决定场景、动作和细节</text></view></view>
+      <view wx:if="{{!loggedIn}}" class="quota-pill quota-pill--login" bindtap="login">
+        <text>去登录 ›</text>
+      </view>
+      <view wx:elif="{{isVip}}" class="quota-pill quota-pill--vip">
+        <text class="quota-pill__icon">✦</text>
+        <text>VIP 无限</text>
+      </view>
+      <view wx:else class="quota-pill">
+        <text>额度 {{remaining}}/{{dailyLimit}}</text>
+      </view>
     </view>
 
     <view class="reference-card card">
@@ -30,8 +43,26 @@
     </view>
 
     <view wx:if="{{creatorMode === 'template'}}" class="skill-card card">
-      <view class="section-head"><view><text class="section-title">选择一个创作模板</text><text class="section-desc">选一个喜欢的画面感觉，AI 会自动补全场景和构图</text></view><button class="manage-button" bindtap="openStyleTemplates">管理模板</button></view>
-      <scroll-view scroll-x class="skill-list"><view wx:for="{{skills}}" wx:if="{{item.enabled}}" wx:key="id" class="skill-chip {{activeSkillId === item.id ? 'selected' : ''}}" data-skill="{{item.id}}" bindtap="selectSkill"><text class="skill-chip-name">{{item.name}}</text><text class="skill-chip-desc">{{item.desc}}</text></view></scroll-view>
+      <view class="section-head">
+        <view>
+          <text class="section-title">创作模板</text>
+          <text class="section-desc">选好风格后，AI 会自动补全场景与构图</text>
+        </view>
+        <button class="manage-button" bindtap="openStyleTemplates">全部模板 ›</button>
+      </view>
+
+      <!-- 已选模板缩略图卡片 -->
+      <view wx:if="{{activeSkill}}" class="selected-tpl-banner" bindtap="openStyleTemplates">
+        <image class="selected-tpl-banner__thumb" src="{{activeSkill.example}}" mode="aspectFill" />
+        <view class="selected-tpl-banner__copy">
+          <view class="selected-tpl-banner__name-row">
+            <view class="ui-paw-icon ui-paw-icon--sm selected-tpl-banner__paw"></view>
+            <text class="selected-tpl-banner__name">{{activeSkill.name}}</text>
+          </view>
+          <text class="selected-tpl-banner__desc">{{activeSkill.desc}}</text>
+        </view>
+        <text class="selected-tpl-banner__switch">更换 ›</text>
+      </view>
     </view>
 
     <view wx:if="{{creatorMode === 'custom'}}" class="model-card card">
@@ -40,8 +71,32 @@
     </view>
 
     <view class="advanced-card card" wx:if="{{creatorMode === 'custom'}}">
-      <view class="section-head"><view><text class="section-title">专业参数</text><text class="section-desc">控制画幅与不希望出现的内容</text></view><button class="collapse-button" bindtap="toggleAdvanced">{{showAdvanced ? '收起' : '展开'}}</button></view>
-      <view wx:if="{{showAdvanced}}"><text class="field-label">画幅比例</text><view class="ratio-list"><view wx:for="{{aspectRatios}}" wx:key="id" class="ratio-chip {{selectedAspectRatio === item.id ? 'selected' : ''}}" data-ratio="{{item.id}}" bindtap="selectAspectRatio"><text>{{item.name}}</text><text>{{item.desc}}</text></view></view><text class="field-label negative-label">不希望出现</text><textarea class="negative-input" value="{{negativePrompt}}" maxlength="300" placeholder="例如：文字乱码、过多装饰、模糊" bindinput="onNegativePromptInput" /></view>
+      <view class="section-head"><view><text class="section-title">进阶排除项</text><text class="section-desc">指定画面中不希望出现的元素</text></view><button class="collapse-button" bindtap="toggleAdvanced">{{showAdvanced ? '收起' : '展开'}}</button></view>
+      <view wx:if="{{showAdvanced}}"><textarea class="negative-input" value="{{negativePrompt}}" maxlength="300" placeholder="例如：文字乱码、过多装饰、模糊" bindinput="onNegativePromptInput" /></view>
+    </view>
+
+    <!-- 全模式通用：画面比例紧凑平铺，选中态带粉色小喵爪徽章 -->
+    <view class="ratio-bar-card card">
+      <view class="ratio-bar-head">
+        <text class="section-title">画面比例</text>
+        <text class="ratio-bar-cur">{{activeAspectRatio.name}} · {{activeAspectRatio.desc}}</text>
+      </view>
+      <view class="ratio-pills">
+        <view
+          wx:for="{{aspectRatios}}"
+          wx:key="id"
+          class="ratio-pill {{selectedAspectRatio === item.id ? 'is-active' : ''}}"
+          data-ratio="{{item.id}}"
+          bindtap="selectAspectRatio"
+        >
+          <view wx:if="{{selectedAspectRatio === item.id}}" class="ratio-pill__paw ui-paw-badge ui-paw-badge--sm" aria-label="已选中">
+            <view class="ui-paw-icon ui-paw-icon--sm"></view>
+          </view>
+          <view class="ratio-box ratio-box--{{item.box}}"></view>
+          <text class="ratio-pill__name">{{item.name}}</text>
+          <text class="ratio-pill__desc">{{item.desc}}</text>
+        </view>
+      </view>
     </view>
 
     <view class="pro-prompt-card card" wx:if="{{creatorMode === 'custom'}}">

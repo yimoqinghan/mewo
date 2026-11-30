@@ -1,0 +1,25 @@
+<view wx:if="{{visible}}" class="share-sheet-mask" catchtap="onClose">
+  <view class="share-sheet" catchtap="stopTap">
+    <view class="share-sheet__handle"></view>
+    <view class="share-sheet__head">
+      <text class="share-sheet__title">{{title}}</text>
+      <button class="share-sheet__close" bindtap="onClose" aria-label="关闭">×</button>
+    </view>
+
+    <view class="share-sheet__preview" bindtap="onPreview">
+      <image wx:if="{{imageUrl}}" class="share-sheet__image" src="{{imageUrl}}" mode="aspectFit" />
+      <view wx:else class="share-sheet__placeholder">
+        <text>MISS MEOW</text>
+      </view>
+    </view>
+
+    <text class="share-sheet__caption">{{caption}}</text>
+
+    <view class="share-sheet__actions">
+      <button class="share-sheet__btn share-sheet__btn--primary" open-type="share">发送给微信好友</button>
+      <button wx:if="{{showSecondary}}" class="share-sheet__btn share-sheet__btn--secondary" bindtap="onSecondaryTap">{{secondaryText}}</button>
+    </view>
+
+    <text class="share-sheet__privacy">{{privacyTip}}</text>
+  </view>
+</view>

@@ -1,75 +1,639 @@
-<view class="page edit-page">
-  <view class="form-intro">
-    <text class="page-title">{{editingId ? '编辑猫咪档案' : '给小主角建档'}}</text>
-    <text class="page-subtitle">以后每张贴纸、每个故事，都会认得它。</text>
-  </view>
-
-  <view class="avatar-picker">
-    <image src="{{assets.brandCat}}" mode="aspectFill" />
-    <text>多留几张它的照片，言喵会更懂它的样子和小脾气。</text>
-  </view>
-
-  <view class="photo-field">
-    <view class="photo-field__head">
-      <view><text class="field__label">猫咪照片</text><text class="photo-field__hint">最多 9 张，点照片可设为封面</text></view>
-      <text class="photo-field__count">{{photos.length}} / 9</text>
-    </view>
-    <view class="photo-grid">
-      <view wx:for="{{photos}}" wx:key="id" class="photo-tile {{item.isCover ? 'photo-tile--cover' : ''}}" data-index="{{index}}" bindtap="setCoverPhoto">
-        <image src="{{item.path}}" mode="aspectFill" />
-        <text wx:if="{{item.isCover}}" class="photo-tile__cover">封面</text>
-        <button class="photo-tile__remove" catchtap="removePhoto" data-index="{{index}}">×</button>
+<view class="edit-shell">
+  <!-- 自定义安全区顶栏（欢迎页零干扰，第 2–5 步展示创意小喵脚印步进指示） -->
+  <view wx:if="{{!createdCat}}" class="wizard-nav" style="padding-top: {{statusBarHeight}}px;">
+    <view class="wizard-nav__bar">
+      <view class="wizard-nav__back" bindtap="onNavBack" aria-label="返回">
+        <view class="wizard-nav__arrow"></view>
       </view>
-      <button wx:if="{{photos.length < 9}}" class="photo-add photo-add--album" bindtap="choosePhotos"><text>＋</text><text>相册多选</text></button>
-      <button wx:if="{{photos.length < 9}}" class="photo-add" bindtap="takePhoto"><text>⌾</text><text>拍一张</text></button>
+      <text wx:if="{{regen3dMode && !generating3d}}" class="wizard-nav__title">定制专属 3D 形象</text>
+      <text wx:elif="{{!stepMode}}" class="wizard-nav__title">{{editingId ? '编辑猫咪档案' : '猫咪档案'}}</text>
+      <!-- 创意小喵脚印步进器（仅新建档第 2–5 步显示） -->
+      <view wx:if="{{stepMode && !regen3dMode && step > 1 && !generating3d}}" class="paw-stepper">
+        <view
+          wx:for="{{stepSegments}}"
+          wx:key="*this"
+          wx:if="{{item > 1}}"
+          class="paw-stepper__dot {{item <= step ? 'is-lit' : ''}} {{item === step ? 'is-current' : ''}}"
+          data-step="{{item}}"
+          bindtap="jumpStep"
+        >
+          <view class="ui-paw-icon ui-paw-icon--sm"></view>
+        </view>
+      </view>
+      <view wx:if="{{!editingId && !regen3dMode && stepMode && step > 1 && !generating3d}}" class="wizard-nav__mode" bindtap="toggleFormMode">快速填写</view>
+      <view wx:elif="{{!editingId && !regen3dMode && !stepMode}}" class="wizard-nav__mode" bindtap="toggleFormMode">分步引导</view>
     </view>
   </view>
 
-  <view class="form-card">
-    <view class="field">
-      <text class="field__label">它叫什么？<text class="field__required">必填</text></text>
-      <input class="field__input" placeholder="例如：布丁、芝麻、奶糖" value="{{form.name}}" data-field="name" bindinput="onInput" />
+  <!-- 全幅海报杂志风 AI 形象生成等待页 -->
+  <view wx:if="{{generating3d}}" class="gen3d-overlay">
+    <view wx:if="{{!gen3dError}}" class="mag-loading">
+      <view class="mag-loading__glow mag-loading__glow--sky"></view>
+      <view class="mag-loading__glow mag-loading__glow--pink"></view>
+      <text class="mag-loading__watermark">MEOW</text>
+
+      <view class="mag-loading__meta">
+        <text class="mag-loading__issue">MISS MEOW · CHARACTER ISSUE</text>
+        <text class="mag-loading__pill">AI STUDIO</text>
+      </view>
+
+      <view class="mag-loading__head">
+        <text class="mag-loading__title">{{gen3dStatusText}}</text>
+        <text class="mag-loading__sub">{{gen3dHint}}</text>
+      </view>
+
+      <view class="mag-loading__visual">
+        <view class="ai-viewport">
+          <!-- 四角科技取景瞄准框 -->
+          <view class="ai-corner ai-corner--tl"></view>
+          <view class="ai-corner ai-corner--tr"></view>
+          <view class="ai-corner ai-corner--bl"></view>
+          <view class="ai-corner ai-corner--br"></view>
+
+          <!-- 大画幅方角参考图 -->
+          <image class="ai-viewport__img" src="{{coverPhoto || assets.welcomeCat}}" mode="aspectFill" />
+
+          <!-- AI 科技网格与全息扫描激光束 -->
+          <view class="ai-grid-overlay"></view>
+          <view class="ai-scan-beam"></view>
+
+          <!-- 顶部动态 AI 状态条 -->
+          <view class="ai-hud-top">
+            <view class="ai-hud-dot"></view>
+            <text class="ai-hud-text">AI RENDERING</text>
+          </view>
+
+          <!-- 底部风格标识 -->
+          <view class="ai-hud-bottom">
+            <text>站立拟人 · 轻 3D 杂志风</text>
+          </view>
+        </view>
+        <!-- 漂浮科技星芒粒子 -->
+        <text class="ai-spark ai-spark--1">✦</text>
+        <text class="ai-spark ai-spark--2">✦</text>
+        <text class="ai-spark ai-spark--3">✧</text>
+      </view>
+
+      <view class="mag-loading__meter">
+        <view class="mag-loading__meter-top">
+          <text class="mag-loading__stage">{{gen3dStage}}</text>
+          <text class="mag-loading__percent">{{gen3dProgress}}%</text>
+        </view>
+        <view class="mag-loading__track">
+          <view class="mag-loading__fill" style="width: {{gen3dProgress}}%;"></view>
+          <image class="mag-loading__runner" style="left: {{gen3dProgress}}%;" src="{{assets.catRunLoading}}" mode="aspectFit" />
+        </view>
+      </view>
+
+      <view class="mag-loading__steps">
+        <view wx:for="{{gen3dSteps}}" wx:key="key" class="mag-step mag-step--{{item.state}}">
+          <view class="mag-step__dot"></view>
+          <text class="mag-step__label">{{item.label}}</text>
+          <text class="mag-step__status">{{item.state === 'done' ? '✓' : (item.state === 'active' ? '进行中' : '')}}</text>
+        </view>
+      </view>
+
+      <button class="gen3d-skip-btn" bindtap="skip3dAndReveal">先用原照片进入，稍后再生成</button>
     </view>
-    <view class="field">
-      <text class="field__label">年龄</text>
-      <input class="field__input" placeholder="例如：2 岁（不知道也没关系）" maxlength="32" value="{{form.age}}" data-field="age" bindinput="onInput" />
-    </view>
-    <view class="field">
-      <text class="field__label">出生日期</text>
-      <picker mode="date" value="{{form.birthday}}" start="2000-01-01" end="2099-12-31" bindchange="onBirthdayChange">
-        <view class="date-picker {{form.birthday ? 'date-picker--filled' : ''}}">{{form.birthday || '选择出生日期，年龄会自动更新'}}<text>⌄</text></view>
-      </picker>
-    </view>
-    <view class="field">
-      <text class="field__label">外貌小线索</text>
-      <input class="field__input" placeholder="例如：黑猫、黄眼睛、白手套" value="{{form.traits}}" data-field="traits" bindinput="onInput" />
-    </view>
-    <view class="field">
-      <text class="field__label">它的性格</text>
-      <textarea class="field__textarea" placeholder="例如：好奇、傲娇、喜欢观察人，也可以写一句你最懂它的话" value="{{form.personality}}" data-field="personality" bindinput="onInput" />
-    </view>
-    <view class="field">
-      <text class="field__label">它喜欢什么</text>
-      <input class="field__input" placeholder="例如：鸡胸肉、晒太阳、纸箱" value="{{form.likes}}" data-field="likes" bindinput="onInput" />
-    </view>
-    <view class="field">
-      <text class="field__label">它不喜欢什么</text>
-      <input class="field__input" placeholder="例如：吹风机、陌生人、被吵醒" value="{{form.dislikes}}" data-field="dislikes" bindinput="onInput" />
-    </view>
-    <view class="field field--persona">
-      <text class="field__label">拟人化角色</text>
-      <input class="field__input" placeholder="例如：家里的傲娇小管家" value="{{form.humanRole}}" data-field="humanRole" bindinput="onInput" />
-    </view>
-    <view class="field">
-      <text class="field__label">它说话的方式</text>
-      <input class="field__input" placeholder="例如：短句、毒舌但会安慰人" value="{{form.speechStyle}}" data-field="speechStyle" bindinput="onInput" />
-    </view>
-    <view class="field">
-      <text class="field__label">口头禅</text>
-      <input class="field__input" placeholder="例如：朕知道了，退下吧" value="{{form.catchphrase}}" data-field="catchphrase" bindinput="onInput" />
+
+    <view wx:else class="gen3d-error-card">
+      <text class="gen3d-error-card__title">专属形象生成遇到一点小状况</text>
+      <text class="gen3d-error-card__desc">{{gen3dError}}</text>
+      <button class="cta-primary" bindtap="retryGenerate3d">重新生成专属形象</button>
+      <button class="cta-ghost" bindtap="skip3dAndReveal">先用原照片进入言喵</button>
     </view>
   </view>
 
-  <text class="privacy-hint">这些资料默认私密，只用于让生成结果更像它。</text>
-  <button class="primary-button save-button" bindtap="save">{{editingId ? '保存这次修改' : '保存小主角'}}</button>
+  <!-- 创建成功仪式感揭晓层 -->
+  <view wx:elif="{{createdCat}}" class="reveal-overlay">
+    <view class="reveal-badge">{{createdCat.avatar3d ? '✦ 专属 3D 形象已就绪' : '✓ 建档完成'}}</view>
+    <text class="reveal-watermark">MISS MEOW</text>
+
+    <view class="reveal-portrait">
+      <view class="reveal-portrait__halo"></view>
+      <image class="reveal-portrait__img" src="{{createdCat.displayVisual}}" mode="{{createdCat.avatar3d ? 'aspectFit' : 'aspectFill'}}" />
+    </view>
+
+    <text class="reveal-name">{{createdCat.name}}</text>
+    <text class="reveal-meta">{{createdCat.breed || '吾家喵主角'}} · {{createdCat.genderText !== '未记录' ? createdCat.genderText : createdCat.ageText}}</text>
+
+    <view wx:if="{{createdCat.tagList.length}}" class="reveal-tags">
+      <text wx:for="{{createdCat.tagList}}" wx:key="*this" class="reveal-tag">{{item}}</text>
+    </view>
+
+    <view class="slide-enter" bindtap="enterHomeAfterCreate" bindtouchstart="onSlideStart" bindtouchmove="onSlideMove" bindtouchend="onSlideEnd">
+      <view class="slide-enter__fill" style="width: {{slideProgress}}%;"></view>
+      <view class="slide-enter__knob" style="left: calc({{slideProgress}}% * 0.78 + 8rpx);">🐾</view>
+      <text class="slide-enter__text">滑动进入言喵 ››</text>
+    </view>
+
+    <button class="reveal-card-link" bindtap="openCreatedCard">保存它的专属喵卡片</button>
+  </view>
+
+  <!-- 5 步沉浸式故事向导（新建默认） -->
+  <block wx:elif="{{stepMode}}">
+    <!-- Step 1: 大形象欢迎沉浸海报（重点放大视觉主角） -->
+    <view wx:if="{{step === 1}}" class="welcome-stage">
+      <view class="welcome-poster">
+        <view class="welcome-poster__glow welcome-poster__glow--warm"></view>
+        <view class="welcome-poster__glow welcome-poster__glow--pink"></view>
+        <text class="welcome-poster__watermark">MEOW</text>
+
+        <view class="welcome-copy">
+          <view class="welcome-copy__pill">✦ 开启喵生第一页</view>
+          <view class="welcome-copy__brand">
+            <image class="welcome-copy__logo" src="{{assets.officialLogo}}" mode="aspectFit" />
+          </view>
+          <text class="welcome-copy__headline">给它留一张会发光的 3D 档案</text>
+          <text class="welcome-copy__desc">传一张可爱萌照，3 秒定制专属潮玩形象与奇幻世界</text>
+        </view>
+
+        <view class="welcome-hero-cat">
+          <image class="welcome-hero-cat__img" src="{{assets.welcomeCat}}" mode="aspectFit" />
+        </view>
+
+        <view class="welcome-cta-float">
+          <button class="cta-primary cta-primary--hero" bindtap="nextStep">
+            <view class="ui-paw-icon cta-primary__paw-icon"></view>
+            <text>为它建立专属档案</text>
+            <text class="cta-primary__arrow">→</text>
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- Step 2: 拍立得上传照片 -->
+    <view wx:elif="{{step === 2}}" class="step-body">
+      <view class="step-head">
+        <text class="step-head__title">放一张它的<text class="step-head__accent">正脸萌照</text></text>
+        <text class="step-head__sub">清晰的正脸照将用于 AI 生成它的专属 3D 形象</text>
+      </view>
+
+      <view class="polaroid-upload">
+        <view class="polaroid-upload__box" bindtap="choosePhotos">
+          <image wx:if="{{coverPhoto}}" class="polaroid-upload__img" src="{{coverPhoto}}" mode="aspectFill" />
+          <view wx:else class="polaroid-upload__empty">
+            <image class="polaroid-upload__mascot" src="{{assets.welcomeCat}}" mode="aspectFit" />
+            <text class="polaroid-upload__hint">轻点上传照片，最多支持 9 张</text>
+          </view>
+          <text wx:if="{{coverPhoto}}" class="polaroid-upload__badge">封面 · {{photos.length}}/9</text>
+        </view>
+        <view class="polaroid-upload__cam" bindtap="takePhoto" aria-label="拍一张">
+          <view class="polaroid-upload__cam-svg"></view>
+        </view>
+      </view>
+
+      <view wx:if="{{photos.length > 1}}" class="mini-photo-row">
+        <view wx:for="{{photos}}" wx:key="id" class="mini-photo {{item.isCover ? 'mini-photo--cover' : ''}}" data-index="{{index}}" bindtap="setCoverPhoto">
+          <image src="{{item.path}}" mode="aspectFill" />
+          <button class="mini-photo__del" catchtap="removePhoto" data-index="{{index}}">×</button>
+        </view>
+      </view>
+
+      <button class="cta-ghost" bindtap="choosePhotos">从相册选择照片</button>
+
+      <view class="step-actions">
+        <button class="cta-primary" bindtap="nextStep">
+          <text>{{photos.length ? '就用这张，下一步' : '先跳过，下一步'}}</text>
+          <text class="cta-primary__arrow">→</text>
+        </button>
+      </view>
+    </view>
+
+    <!-- Step 3: 极简聚焦起名页 -->
+    <view wx:elif="{{step === 3}}" class="step-body">
+      <view class="step-head">
+        <text class="step-head__title">给它<text class="step-head__accent">起个名字</text>吧</text>
+        <text class="step-head__sub">这个名字会印在它的每一张作品与小卡片里</text>
+      </view>
+
+      <view class="name-stage-card">
+        <view class="name-stage-card__paw">🐾</view>
+        <input
+          class="name-stage-card__input"
+          placeholder="输入小猫咪的名字"
+          placeholder-class="name-stage-card__placeholder"
+          maxlength="20"
+          value="{{form.name}}"
+          data-field="name"
+          bindinput="onInput"
+        />
+        <text class="name-stage-card__count">{{form.name.length}}/20</text>
+      </view>
+
+      <view class="name-ideas">
+        <text class="name-ideas__label">或者试试灵感萌名</text>
+        <view class="name-ideas__row">
+          <text
+            wx:for="{{nameSuggestions}}"
+            wx:key="*this"
+            class="name-idea-chip {{form.name === item ? 'name-idea-chip--active' : ''}}"
+            data-name="{{item}}"
+            bindtap="pickSuggestedName"
+          >{{item}}</text>
+        </view>
+      </view>
+
+      <view class="warm-tip">💡 名字随时都能在档案里修改，不用太纠结哦</view>
+
+      <view class="step-actions">
+        <button class="cta-primary" bindtap="nextStep">
+          <text>下一步</text>
+          <text class="cta-primary__arrow">→</text>
+        </button>
+      </view>
+    </view>
+
+    <!-- Step 4: 卡片式特征点选 -->
+    <view wx:elif="{{step === 4}}" class="step-body">
+      <view class="step-head">
+        <text class="step-head__title">关于 <text class="step-head__accent">{{form.name || '小猫咪'}}</text> 的小档案</text>
+        <text class="step-head__sub">点一点记录它的品种、性别与成长小信息</text>
+      </view>
+
+      <view class="story-card" bindtap="openBreedSheet">
+        <view class="story-card__left">
+          <view class="story-card__thumb-wrap">
+            <image class="story-card__thumb" src="{{coverPhoto || assets.welcomeCat}}" mode="aspectFill" />
+          </view>
+          <view>
+            <text class="story-card__label">猫咪品种</text>
+            <text class="{{form.breed ? 'story-card__val' : 'story-card__placeholder'}}">{{form.breed || '点击挑选猫咪品种图鉴'}}</text>
+          </view>
+        </view>
+        <text class="story-card__arrow">›</text>
+      </view>
+
+      <view class="story-section">
+        <text class="story-section__label">TA 是小王子还是小公主？</text>
+        <view class="gender-grid">
+          <view class="gender-card {{form.gender === 'male' ? 'gender-card--active' : ''}}" data-gender="male" bindtap="selectGender">
+            <text class="gender-card__symbol gender-card__symbol--m">♂</text>
+            <text class="gender-card__text">小王子</text>
+            <view wx:if="{{form.gender === 'male'}}" class="gender-card__check"><view class="ui-paw-icon ui-paw-icon--sm"></view></view>
+          </view>
+          <view class="gender-card {{form.gender === 'female' ? 'gender-card--active' : ''}}" data-gender="female" bindtap="selectGender">
+            <text class="gender-card__symbol gender-card__symbol--f">♀</text>
+            <text class="gender-card__text">小公主</text>
+            <view wx:if="{{form.gender === 'female'}}" class="gender-card__check"><view class="ui-paw-icon ui-paw-icon--sm"></view></view>
+          </view>
+        </view>
+      </view>
+
+      <view class="story-pair">
+        <picker class="story-half" mode="date" value="{{form.birthday}}" start="2000-01-01" end="{{todayDate}}" bindchange="onBirthdayChange">
+          <view class="story-mini-card">
+            <text class="story-card__label">出生日期</text>
+            <text class="{{form.birthday ? 'story-card__val' : 'story-card__placeholder'}}">{{form.birthday || '选择生日'}}</text>
+          </view>
+        </picker>
+        <view class="story-half story-mini-card">
+          <text class="story-card__label">体重（选填）</text>
+          <view class="weight-row">
+            <input
+              class="weight-input"
+              type="digit"
+              placeholder="如 4.5"
+              value="{{form.weight}}"
+              data-field="weight"
+              bindinput="onInput"
+            />
+            <text class="weight-unit">kg</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="age-formula-card">
+        <view wx:if="{{birthdayAgePreview}}" class="age-formula-card__result">
+          <text class="age-formula-card__badge">实时换算</text>
+          <text class="age-formula-card__summary">{{birthdayAgePreview}}</text>
+        </view>
+        <text class="age-formula-card__title">国际猫科年龄换算公式（AAHA / ISFM 标准）</text>
+        <text class="age-formula-card__rule">1 岁 ≈ 人类 15 岁 · 2 岁 ≈ 人类 24 岁 · 2 岁后每年 +4 岁（不满 1 个月按天计）</text>
+      </view>
+
+      <view class="step-actions">
+        <button class="cta-primary" bindtap="nextStep">
+          <text>下一步</text>
+          <text class="cta-primary__arrow">→</text>
+        </button>
+      </view>
+    </view>
+
+    <!-- Step 5: 猫格贴纸多选 / 或独立的 3D 形象定制视图 -->
+    <view wx:else class="step-body">
+      <block wx:if="{{regen3dMode}}">
+        <view class="step-head">
+          <text class="step-head__title">为「<text class="step-head__accent">{{form.name || '小猫'}}</text>」定制 3D 形象</text>
+          <text class="step-head__sub">保留现有猫咪档案不变，仅重新定制站立 3D 潮玩形象</text>
+        </view>
+
+        <view class="regen-ref-card">
+          <image class="regen-ref-card__img" src="{{coverPhoto || assets.welcomeCat}}" mode="aspectFill" />
+          <view class="regen-ref-card__info">
+            <text class="regen-ref-card__name">{{form.name || '小猫咪'}}</text>
+            <text class="regen-ref-card__meta">{{form.breed || form.traits || '将根据这张参考照还原真实毛色与神态'}}</text>
+            <view class="regen-ref-card__actions">
+              <view class="regen-ref-card__btn" bindtap="chooseRefPhotoFor3d">更换参考照</view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 收纳后的穿搭触发条：点击弹出半屏穿搭与道具弹窗 -->
+        <view class="dress-trigger-bar {{dressCustomized ? 'dress-trigger-bar--active' : ''}}" bindtap="openDressSheet">
+          <view class="dress-trigger-bar__top">
+            <text class="dress-trigger-bar__title">✦ 专属形象穿搭与道具</text>
+            <text class="dress-trigger-bar__btn {{dressCustomized ? 'dress-trigger-bar__btn--active' : ''}}">{{dressCustomized ? '修改搭配 ›' : '去搭配 ›'}}</text>
+          </view>
+          <view class="dress-trigger-bar__tags">
+            <view
+              wx:for="{{dressTags}}"
+              wx:key="label"
+              class="dress-pill dress-pill--{{item.kind}}"
+            >
+              <view wx:if="{{item.kind !== 'muted'}}" class="ui-paw-icon ui-paw-icon--sm dress-pill__paw"></view>
+              <text>{{item.label}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="step-actions">
+          <button class="cta-primary" bindtap="startRegen3d" loading="{{saving}}">
+            <text>生成新专属形象</text>
+            <text class="cta-primary__arrow">✦</text>
+          </button>
+        </view>
+        <text class="privacy-hint">不会修改原有的猫咪名称、品种、体重等档案资料。</text>
+      </block>
+
+      <block wx:else>
+        <view class="step-head">
+          <text class="step-head__title">TA 是什么<text class="step-head__accent">猫格</text>呢？</text>
+          <text class="step-head__sub">挑几个最像它的贴纸标签（最多选 5 个）</text>
+        </view>
+
+        <view class="tag-cloud">
+          <view
+            wx:for="{{personalityPresets}}"
+            wx:key="*this"
+            class="tag-chip {{personalityMap[item] ? 'tag-chip--active' : ''}}"
+            data-tag="{{item}}"
+            bindtap="togglePersonality"
+          >
+            <text>{{item}}</text>
+            <view wx:if="{{personalityMap[item]}}" class="tag-chip__badge"><view class="ui-paw-icon ui-paw-icon--sm"></view></view>
+          </view>
+          <view wx:if="{{!showCustomTagInput}}" class="tag-chip tag-chip--add" bindtap="openCustomTagInput">
+            <text>＋ 自定义标签</text>
+          </view>
+        </view>
+
+        <view wx:if="{{showCustomTagInput}}" class="custom-tag-bar">
+          <input
+            class="custom-tag-bar__input"
+            placeholder="输入猫格标签（最多 8 字）"
+            maxlength="8"
+            focus="{{showCustomTagInput}}"
+            value="{{customTagText}}"
+            bindinput="onCustomTagInput"
+            bindconfirm="confirmCustomTag"
+          />
+          <text class="custom-tag-bar__cancel" bindtap="cancelCustomTag">取消</text>
+          <view class="custom-tag-bar__confirm" bindtap="confirmCustomTag">添加</view>
+        </view>
+
+        <!-- 收纳后的单行触发条：点击弹出半屏穿搭与道具弹窗 -->
+        <view wx:if="{{coverPhoto}}" class="dress-trigger-bar {{dressCustomized ? 'dress-trigger-bar--active' : ''}}" bindtap="openDressSheet">
+          <view class="dress-trigger-bar__top">
+            <text class="dress-trigger-bar__title">✦ 专属形象穿搭与道具</text>
+            <text class="dress-trigger-bar__btn {{dressCustomized ? 'dress-trigger-bar__btn--active' : ''}}">{{dressCustomized ? '修改搭配 ›' : '去搭配 ›'}}</text>
+          </view>
+          <view class="dress-trigger-bar__tags">
+            <view
+              wx:for="{{dressTags}}"
+              wx:key="label"
+              class="dress-pill dress-pill--{{item.kind}}"
+            >
+              <view wx:if="{{item.kind !== 'muted'}}" class="ui-paw-icon ui-paw-icon--sm dress-pill__paw"></view>
+              <text>{{item.label}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="advanced-toggle" bindtap="toggleAdvanced">
+          <text>{{showAdvanced ? '收起一句口头禅补充' : '＋ 给它添一句专属口头禅或外貌线索（选填）'}}</text>
+        </view>
+
+        <view wx:if="{{showAdvanced}}" class="extra-card">
+          <input class="extra-input" placeholder="外貌线索，如：圆脸、黄眼睛、白手套" value="{{form.traits}}" data-field="traits" bindinput="onInput" />
+          <input class="extra-input" placeholder="专属口头禅，如：朕知道了，退下吧" value="{{form.catchphrase}}" data-field="catchphrase" bindinput="onInput" />
+        </view>
+
+        <view class="step-actions">
+          <button class="cta-primary" bindtap="save" loading="{{saving}}">
+            <text>{{coverPhoto ? '生成专属形象' : '完成建档'}}</text>
+            <text class="cta-primary__arrow">✦</text>
+          </button>
+        </view>
+        <text class="privacy-hint">猫咪照片与档案默认私密，仅用于为你生成专属作品。</text>
+      </block>
+    </view>
+  </block>
+
+  <!-- 完整编辑模式 -->
+  <scroll-view wx:else scroll-y class="full-form-scroll">
+    <view class="full-form-body">
+      <view class="photo-field">
+        <view class="photo-field__head">
+          <view>
+            <text class="field__label">猫咪照片</text>
+            <text class="photo-field__hint">最多 9 张，点照片可设为封面</text>
+          </view>
+          <text class="photo-field__count">{{photos.length}} / 9</text>
+        </view>
+        <view class="photo-grid">
+          <view wx:for="{{photos}}" wx:key="id" class="photo-tile {{item.isCover ? 'photo-tile--cover' : ''}}" data-index="{{index}}" bindtap="setCoverPhoto">
+            <image src="{{item.path}}" mode="aspectFill" />
+            <text wx:if="{{item.isCover}}" class="photo-tile__cover">封面</text>
+            <button class="photo-tile__remove" catchtap="removePhoto" data-index="{{index}}">×</button>
+          </view>
+          <button wx:if="{{photos.length < 9}}" class="photo-add" bindtap="choosePhotos"><text>＋</text><text>相册多选</text></button>
+          <button wx:if="{{photos.length < 9}}" class="photo-add" bindtap="takePhoto"><text>◎</text><text>拍一张</text></button>
+        </view>
+      </view>
+
+      <view class="form-card">
+        <view class="field">
+          <text class="field__label">它叫什么？<text class="field__required">必填</text></text>
+          <input class="field__input" placeholder="例如：布丁、芝麻、奶糖" maxlength="20" value="{{form.name}}" data-field="name" bindinput="onInput" />
+        </view>
+        <view class="field" bindtap="openBreedSheet">
+          <text class="field__label">品种</text>
+          <view class="date-picker {{form.breed ? 'date-picker--filled' : ''}}">{{form.breed || '点击挑选猫咪品种'}}<text>›</text></view>
+        </view>
+        <view class="field">
+          <text class="field__label">性别</text>
+          <view class="gender-grid gender-grid--compact">
+            <view class="gender-card {{form.gender === 'male' ? 'gender-card--active' : ''}}" data-gender="male" bindtap="selectGender">
+              <text class="gender-card__symbol gender-card__symbol--m">♂</text>
+              <text class="gender-card__text">小王子</text>
+            </view>
+            <view class="gender-card {{form.gender === 'female' ? 'gender-card--active' : ''}}" data-gender="female" bindtap="selectGender">
+              <text class="gender-card__symbol gender-card__symbol--f">♀</text>
+              <text class="gender-card__text">小公主</text>
+            </view>
+          </view>
+        </view>
+        <view class="field">
+          <text class="field__label">体重（kg）</text>
+          <input class="field__input" type="digit" placeholder="例如：4.5（0.1 ~ 20 kg）" value="{{form.weight}}" data-field="weight" bindinput="onInput" />
+        </view>
+        <view class="field">
+          <text class="field__label">出生日期</text>
+          <picker mode="date" value="{{form.birthday}}" start="2000-01-01" end="{{todayDate}}" bindchange="onBirthdayChange">
+            <view class="date-picker {{form.birthday ? 'date-picker--filled' : ''}}">{{form.birthday || '选择出生日期，年龄会自动更新'}}<text>›</text></view>
+          </picker>
+          <view class="age-formula-card age-formula-card--compact">
+            <view wx:if="{{birthdayAgePreview}}" class="age-formula-card__result">
+              <text class="age-formula-card__badge">实时换算</text>
+              <text class="age-formula-card__summary">{{birthdayAgePreview}}</text>
+            </view>
+            <text class="age-formula-card__rule">AAHA / ISFM 标准：1 岁 ≈ 人类 15 岁，2 岁 ≈ 24 岁，2 岁后每年 +4 岁</text>
+          </view>
+        </view>
+        <view class="field">
+          <text class="field__label">外貌小线索</text>
+          <input class="field__input" placeholder="例如：黑猫、黄眼睛、白手套" value="{{form.traits}}" data-field="traits" bindinput="onInput" />
+        </view>
+        <view class="field">
+          <text class="field__label">它的性格</text>
+          <textarea class="field__textarea" placeholder="例如：好奇、傲娇、喜欢观察人" value="{{form.personality}}" data-field="personality" bindinput="onInput" />
+        </view>
+        <view class="field">
+          <text class="field__label">口头禅</text>
+          <input class="field__input" placeholder="例如：朕知道了，退下吧" value="{{form.catchphrase}}" data-field="catchphrase" bindinput="onInput" />
+        </view>
+      </view>
+
+      <text class="privacy-hint">这些资料默认私密，只用于让生成结果更像它。</text>
+      <button class="cta-primary save-button" bindtap="save" loading="{{saving}}">{{editingId ? '保存这次修改' : '保存小猫咪'}}</button>
+    </view>
+  </scroll-view>
+
+  <!-- 猫咪品种选择半屏抽屉（3 列 3D 图鉴网格） -->
+  <view wx:if="{{showBreedSheet}}" class="breed-mask" catchtap="closeBreedSheet">
+    <view class="breed-sheet" catchtap="stopTap">
+      <view class="breed-sheet__handle"></view>
+      <view class="breed-sheet__head">
+        <text class="breed-sheet__cancel" bindtap="closeBreedSheet">取消</text>
+        <text class="breed-sheet__title">选择猫咪品种</text>
+        <text class="breed-sheet__spacer"></text>
+      </view>
+      <view class="breed-search-wrap">
+        <input
+          class="breed-sheet__search"
+          placeholder="搜索品种，如 橘猫、布偶、金渐层"
+          value="{{breedKeyword}}"
+          bindinput="onBreedSearch"
+        />
+        <view wx:if="{{breedKeyword}}" class="breed-search-clear" bindtap="clearBreedSearch" aria-label="清空">×</view>
+      </view>
+      <scroll-view scroll-y class="breed-sheet__list">
+        <view wx:if="{{filteredBreedItems.length}}" class="breed-grid">
+          <view
+            wx:for="{{filteredBreedItems}}"
+            wx:key="name"
+            class="breed-card {{form.breed === item.name ? 'breed-card--active' : ''}}"
+            data-breed="{{item.name}}"
+            bindtap="selectBreed"
+          >
+            <view wx:if="{{item.custom && form.breed !== item.name}}" class="breed-card__custom">我的</view>
+            <view wx:if="{{form.breed === item.name}}" class="breed-card__check"><view class="ui-paw-icon ui-paw-icon--sm"></view></view>
+            <image class="breed-card__img" src="{{item.icon}}" mode="aspectFit" lazy-load />
+            <text class="breed-card__name">{{item.name}}</text>
+          </view>
+        </view>
+        <view wx:else class="breed-empty">
+          <image class="breed-empty__cat" src="{{assets.welcomeCat}}" mode="aspectFit" />
+          <text class="breed-empty__title">未找到「{{breedKeyword}}」</text>
+          <text class="breed-empty__desc">可快速添加到你的专属品种库，仅对你自己可见</text>
+          <button class="breed-empty__btn" bindtap="addCustomBreedFromSearch">＋ 添加「{{breedKeyword}}」并使用</button>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- 半屏穿搭与道具定制弹窗 -->
+  <view wx:if="{{showDressSheet}}" class="dress-sheet-mask" catchtap="closeDressSheet">
+    <view class="dress-sheet" catchtap="stopTap">
+      <view class="dress-sheet__handle"></view>
+      <view class="dress-sheet__head">
+        <view>
+          <text class="dress-sheet__title">✦ 专属形象穿搭与道具</text>
+          <text class="dress-sheet__sub">自由挑选风格、衣服和配饰，生成更丰富的 3D 形象</text>
+        </view>
+        <view class="dress-sheet__close" bindtap="closeDressSheet">×</view>
+      </view>
+
+      <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="dress-sheet__scroll">
+        <text class="dress-label">画面风格</text>
+        <view class="dress-wrap-grid">
+          <view
+            wx:for="{{avatarArtStyles}}"
+            wx:key="id"
+            class="dress-chip {{selectedArtStyleId === item.id ? 'is-on' : ''}}"
+            data-id="{{item.id}}"
+            bindtap="selectAvatarArtStyle"
+          >
+            <view wx:if="{{selectedArtStyleId === item.id}}" class="ui-paw-icon ui-paw-icon--sm dress-chip__paw"></view>
+            <text>{{item.label}}</text>
+          </view>
+        </view>
+
+        <text class="dress-label">服装穿搭</text>
+        <view class="dress-wrap-grid">
+          <view
+            wx:for="{{avatarOutfits}}"
+            wx:key="id"
+            class="dress-chip {{selectedOutfitId === item.id ? 'is-on' : ''}}"
+            data-id="{{item.id}}"
+            bindtap="selectAvatarOutfit"
+          >
+            <view wx:if="{{selectedOutfitId === item.id}}" class="ui-paw-icon ui-paw-icon--sm dress-chip__paw"></view>
+            <text>{{item.label}}</text>
+          </view>
+        </view>
+
+        <text class="dress-label">随身道具（最多 2 项）</text>
+        <view class="dress-wrap-grid">
+          <view
+            wx:for="{{avatarProps}}"
+            wx:key="id"
+            class="dress-chip {{selectedPropMap[item.id] ? 'is-on' : ''}}"
+            data-id="{{item.id}}"
+            bindtap="toggleAvatarProp"
+          >
+            <view wx:if="{{selectedPropMap[item.id]}}" class="ui-paw-icon ui-paw-icon--sm dress-chip__paw"></view>
+            <text>{{item.label}}</text>
+          </view>
+        </view>
+
+        <view class="avatar-prompt-card__head avatar-prompt-card__head--sub">
+          <text class="dress-label">更多补充描述（选填）</text>
+          <text class="avatar-prompt-card__count">{{form.avatarPrompt.length}}/80</text>
+        </view>
+        <textarea
+          class="avatar-prompt-card__input"
+          placeholder="例如：元气举爪打招呼、微笑歪头、戴金色小铃铛…"
+          maxlength="80"
+          auto-height
+          value="{{form.avatarPrompt}}"
+          data-field="avatarPrompt"
+          bindinput="onInput"
+        />
+      </scroll-view>
+
+      <button class="dress-sheet__done" bindtap="closeDressSheet">完成搭配</button>
+    </view>
+  </view>
 </view>

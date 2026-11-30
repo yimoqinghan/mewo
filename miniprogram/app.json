@@ -32,15 +32,18 @@
         "calendar/calendar",
         "cat-card/cat-card",
         "trace-map/trace-map",
-        "cyber-blessing/cyber-blessing"
+        "cyber-blessing/cyber-blessing",
+        "cat-ledger/cat-ledger",
+        "care-tool/care-tool",
+        "adoption/adoption"
       ]
     }
   ],
   "window": {
     "navigationBarTitleText": "言喵",
-    "navigationBarBackgroundColor": "#F8F7FB",
+    "navigationBarBackgroundColor": "#E3EFFF",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#F8F7FB",
+    "backgroundColor": "#EBF3FF",
     "backgroundTextStyle": "light"
   },
   "permission": {
@@ -53,7 +56,7 @@
   },
   "preloadRule": {
     "pages/index/index": {
-      "network": "wifi",
+      "network": "all",
       "packages": ["subpackages/creation"]
     }
   },

@@ -1,0 +1,242 @@
+<view class="care-page care-theme--{{toolConfig.theme}}">
+  <page-header title="{{toolConfig.title}}" />
+
+  <!-- 1. 顶部工具快捷胶囊切换条 -->
+  <scroll-view scroll-x class="tool-tabs-scroll" show-scrollbar="{{false}}">
+    <view class="tool-tabs">
+      <view
+        wx:for="{{toolTabs}}"
+        wx:key="key"
+        class="tool-tab {{item.key === toolKey ? 'is-active' : ''}}"
+        data-key="{{item.key}}"
+        bindtap="switchTool"
+      >{{item.label}}</view>
+    </view>
+  </scroll-view>
+
+  <!-- 2. 沉浸式主题视觉舞台（当前猫咪 3D 形象 + 大号状态仪表盘） -->
+  <view class="care-hero">
+    <view class="care-hero__glow"></view>
+    <view class="care-hero__left">
+      <text class="care-hero__badge">{{toolConfig.badge}}</text>
+      <text class="care-hero__stat">{{heroStatMain}}</text>
+      <text class="care-hero__sub">{{heroStatSub}}</text>
+      <view wx:if="{{cats.length > 1}}" class="care-hero__cats">
+        <view
+          wx:for="{{cats}}"
+          wx:key="id"
+          class="care-cat-pill {{currentCat && item.id === currentCat.id ? 'is-active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="selectCat"
+        >{{item.name}}</view>
+      </view>
+    </view>
+    <view class="care-hero__figure" wx:if="{{currentCat}}">
+      <image
+        class="care-hero__img {{currentCat.is3dVisual ? 'is-3d' : ''}}"
+        src="{{currentCat.displayVisual}}"
+        mode="{{currentCat.is3dVisual ? 'aspectFit' : 'aspectFill'}}"
+      />
+    </view>
+  </view>
+
+  <!-- 3. 各工具专属可视化互动舱（非表单、立体卡片与滑块交互） -->
+  <view class="care-deck">
+    <view class="care-deck__head">
+      <text class="care-deck__title">{{toolConfig.heroHint}}</text>
+      <picker mode="date" value="{{selectedDate}}" start="2015-01-01" end="{{todayDate}}" bindchange="onDateChange">
+        <view class="date-pill">📅 {{selectedDate}}</view>
+      </picker>
+    </view>
+
+    <!-- A. 体重记录：立体趋势柱图 + 大号互动标尺滑块 -->
+    <block wx:if="{{toolKey === 'weight'}}">
+      <view wx:if="{{weightChartBars.length}}" class="weight-chart">
+        <view wx:for="{{weightChartBars}}" wx:key="id" class="weight-bar-col">
+          <text class="weight-bar-val">{{item.value}}</text>
+          <view class="weight-bar-track">
+            <view class="weight-bar-fill {{item.isLatest ? 'is-latest' : ''}}" style="height: {{item.heightPct}}%;"></view>
+          </view>
+          <text class="weight-bar-date">{{item.dateShort}}</text>
+        </view>
+      </view>
+
+      <view class="weight-dial">
+        <view class="weight-dial__readout">
+          <view class="weight-step-btn" data-delta="-0.1" bindtap="stepWeight">−</view>
+          <view class="weight-dial__num-wrap">
+            <text class="weight-dial__num">{{weightText}}</text>
+            <text class="weight-dial__unit">kg</text>
+          </view>
+          <view class="weight-step-btn" data-delta="0.1" bindtap="stepWeight">＋</view>
+        </view>
+        <slider
+          class="weight-slider"
+          min="5"
+          max="150"
+          step="1"
+          value="{{weightValue * 10}}"
+          activeColor="#f59e0b"
+          backgroundColor="#f3e6cc"
+          block-size="24"
+          bindchanging="onWeightSliderChange"
+          bindchange="onWeightSliderChange"
+        />
+        <view class="weight-scale-labels">
+          <text>0.5 kg</text>
+          <text>轻盈 3 kg</text>
+          <text>标准 5 kg</text>
+          <text>15 kg</text>
+        </view>
+      </view>
+    </block>
+
+    <!-- B. 体型记录：国际兽医 BCS 9 分制可视化触感评估卡 + 围度滑块 -->
+    <block wx:elif="{{toolKey === 'body'}}">
+      <view class="bcs-grid">
+        <view
+          wx:for="{{toolConfig.levels}}"
+          wx:key="score"
+          class="bcs-card {{selectedBodyIndex === index ? 'is-active' : ''}}"
+          data-index="{{index}}"
+          bindtap="pickBodyLevel"
+        >
+          <text class="bcs-card__score">{{item.score}}/9</text>
+          <text class="bcs-card__label">{{item.label}}</text>
+          <text class="bcs-card__desc">{{item.title}}</text>
+        </view>
+      </view>
+      <view class="bcs-advice">
+        <text class="bcs-advice__tag">科学建议</text>
+        <text class="bcs-advice__text">{{toolConfig.levels[selectedBodyIndex].advice}}</text>
+      </view>
+      <view class="measure-sliders">
+        <view class="measure-row">
+          <text class="measure-row__label">胸围 {{chestCm}} cm</text>
+          <slider class="measure-row__slider" min="15" max="65" value="{{chestCm}}" activeColor="#fb923c" block-size="20" bindchange="onChestChange" />
+        </view>
+        <view class="measure-row">
+          <text class="measure-row__label">身长 {{lengthCm}} cm</text>
+          <slider class="measure-row__slider" min="20" max="80" value="{{lengthCm}}" activeColor="#fb923c" block-size="20" bindchange="onLengthChange" />
+        </view>
+      </view>
+    </block>
+
+    <!-- C. 成长记录：拍立得选图卡 + 里程碑贴纸 -->
+    <block wx:elif="{{toolKey === 'growth'}}">
+      <view class="polaroid-composer">
+        <view class="polaroid-photo-pick" bindtap="pickGrowthPhoto">
+          <image wx:if="{{growthPhoto}}" class="polaroid-photo-pick__img" src="{{growthPhoto}}" mode="aspectFill" />
+          <view wx:else class="polaroid-photo-pick__empty">
+            <text class="polaroid-photo-pick__plus">＋</text>
+            <text class="polaroid-photo-pick__tip">拍一张或选照片</text>
+          </view>
+        </view>
+        <view class="polaroid-composer__right">
+          <view class="sticker-grid sticker-grid--compact">
+            <view
+              wx:for="{{toolConfig.presets}}"
+              wx:key="label"
+              class="sticker-chip {{selectedPresetIndex === index ? 'is-active' : ''}}"
+              data-index="{{index}}"
+              bindtap="pickPreset"
+            >{{item.label}}</view>
+          </view>
+          <input
+            class="polaroid-note-input"
+            placeholder="写一句今天的成长小记…"
+            maxlength="60"
+            value="{{growthNote}}"
+            bindinput="onGrowthNoteInput"
+          />
+        </view>
+      </view>
+    </block>
+
+    <!-- D. 疫苗 / 吃药 / 驱虫 / 洗护：立体贴纸胶囊点选舱 -->
+    <block wx:else>
+      <view wx:if="{{toolConfig.modes}}" class="mode-pills">
+        <view
+          wx:for="{{toolConfig.modes}}"
+          wx:key="*this"
+          class="mode-pill {{selectedDewormMode === item ? 'is-active' : ''}}"
+          data-mode="{{item}}"
+          bindtap="pickDewormMode"
+        >{{item}}</view>
+      </view>
+
+      <view class="sticker-grid">
+        <view
+          wx:for="{{toolConfig.presets}}"
+          wx:key="label"
+          class="sticker-card {{selectedPresetIndex === index ? 'is-active' : ''}}"
+          data-index="{{index}}"
+          bindtap="pickPreset"
+        >
+          <text class="sticker-card__title">{{item.label}}</text>
+          <text class="sticker-card__tag">{{item.tag}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{toolConfig.doses}}" class="dose-row">
+        <text class="dose-row__label">单次剂量</text>
+        <view class="dose-pills">
+          <view
+            wx:for="{{toolConfig.doses}}"
+            wx:key="*this"
+            class="dose-pill {{selectedDose === item ? 'is-active' : ''}}"
+            data-dose="{{item}}"
+            bindtap="pickDose"
+          >{{item}}</view>
+        </view>
+      </view>
+    </block>
+
+    <button class="care-primary-btn" bindtap="saveRecord">{{toolConfig.actionText}}</button>
+  </view>
+
+  <!-- 4. 可视化守护时间轴 / 拍立得故事流 -->
+  <view class="care-timeline">
+    <view class="care-timeline__head">
+      <text class="care-timeline__title">守护足迹</text>
+      <text class="care-timeline__count">{{records.length}} 条记录</text>
+    </view>
+
+    <!-- 成长记录专属：拍立得双列故事卡片 -->
+    <view wx:if="{{toolKey === 'growth' && records.length}}" class="polaroid-wall">
+      <view wx:for="{{records}}" wx:key="id" class="polaroid-card" data-id="{{item.id}}" bindlongpress="deleteRecord">
+        <image
+          wx:if="{{item.photo}}"
+          class="polaroid-card__img"
+          src="{{item.photo}}"
+          mode="aspectFill"
+          data-url="{{item.photo}}"
+          bindtap="previewPhoto"
+        />
+        <text class="polaroid-card__title">{{item.title}}</text>
+        <text class="polaroid-card__note">{{item.note}}</text>
+        <text class="polaroid-card__date">{{item.date}}</text>
+      </view>
+    </view>
+
+    <!-- 通用立体时间轴卡片 -->
+    <view wx:elif="{{records.length}}" class="timeline-list">
+      <view wx:for="{{records}}" wx:key="id" class="timeline-card" data-id="{{item.id}}" bindlongpress="deleteRecord">
+        <view class="timeline-card__dot"></view>
+        <view class="timeline-card__body">
+          <view class="timeline-card__top">
+            <text class="timeline-card__title">{{item.title}}</text>
+            <text wx:if="{{item.tag}}" class="timeline-card__tag">{{item.tag}}</text>
+          </view>
+          <text wx:if="{{item.meta}}" class="timeline-card__meta">{{item.meta}}</text>
+          <text wx:if="{{item.advice}}" class="timeline-card__advice">{{item.advice}}</text>
+          <text class="timeline-card__date">{{item.date}} · 长按可删除</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:else class="timeline-empty">
+      <text>还没有记录，点上方卡片为{{currentCat ? currentCat.name : '小猫咪'}}点亮第一条守护吧 ✦</text>
+    </view>
+  </view>
+</view>

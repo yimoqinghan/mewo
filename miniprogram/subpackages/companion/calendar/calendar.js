@@ -3,6 +3,7 @@ const storage = require('../../../utils/storage');
 const { asset } = require('../../../utils/assets');
 const { dateKey, getMonthGrid, shiftMonth, sortEvents } = require('../../../utils/calendar');
 const { getActiveCats } = require('../../../utils/cat-archive');
+const { decorateCat } = require('../../../utils/cat-profile');
 
 const EVENT_TYPES = [
   { key: 'birthday', label: '生日', color: 'pink' },
@@ -38,8 +39,10 @@ Page({
     cats: [],
     catNames: [],
     catIndex: 0,
+    currentCat: null,
     currentCatId: '',
     currentCatName: '还没有喵档案',
+    showCatPicker: false,
     hasCats: false,
     year: new Date().getFullYear(),
     month: new Date().getMonth(),
@@ -63,16 +66,25 @@ Page({
   },
 
   loadCats() {
-    const cats = getActiveCats(storage.getCats());
-    const storedId = storage.getCurrentCatId();
-    const currentCat = cats.find((cat) => cat.id === storedId) || cats[0];
+    const allEvents = storage.getCalendarEvents();
+    const cats = getActiveCats(storage.getCats()).map((cat) => {
+      const decorated = decorateCat(cat);
+      const displayAvatar = decorated.avatar3d || decorated.avatar || asset('design-webp/cat-home-cool-stand.webp');
+      const is3d = Boolean(decorated.avatar3d || String(displayAvatar).includes('cat-home-cool-stand'));
+      const eventCount = allEvents.filter((e) => String(e.catId) === String(cat.id)).length;
+      const pickerMeta = eventCount ? `${eventCount} 条日程提醒` : '暂无日程安排';
+      return { ...decorated, displayAvatar, is3d, eventCount, pickerMeta };
+    });
+    // 日历页仅做局部查看：若本页已选定查看的猫咪则保持，否则默认从外部当前主角进入，且绝不改写全局主角
+    const preferredId = this.data.currentCatId || storage.getCurrentCatId();
+    const currentCat = cats.find((cat) => cat.id === preferredId) || cats[0] || null;
     const currentCatId = currentCat?.id || '';
-    if (currentCatId && currentCatId !== storedId) storage.setCurrentCatId(currentCatId);
     const catIndex = Math.max(0, cats.findIndex((cat) => cat.id === currentCatId));
     this.setData({
       cats,
       catNames: cats.map((cat) => cat.name || '未命名喵'),
       catIndex,
+      currentCat,
       currentCatId,
       currentCatName: currentCat?.name || '还没有喵档案',
       hasCats: cats.length > 0
@@ -101,11 +113,46 @@ Page({
     });
   },
 
+  openCatPicker() {
+    this.setData({ showCatPicker: true });
+  },
+
+  closeCatPicker() {
+    this.setData({ showCatPicker: false });
+  },
+
+  onPickCat(event) {
+    const catId = event.detail?.id;
+    this.setData({ showCatPicker: false });
+    if (!catId || catId === this.data.currentCatId) return;
+    const cat = this.data.cats.find((item) => item.id === catId);
+    if (!cat) return;
+    // 仅切换日历本页查看对象，不修改外部全局当前主角
+    this.setData({
+      currentCat: cat,
+      currentCatId: cat.id,
+      currentCatName: cat.name || '未命名喵'
+    });
+    this.loadEvents(cat.id);
+  },
+
+  selectCat(event) {
+    const catId = event.currentTarget.dataset.id;
+    if (!catId || catId === this.data.currentCatId) return;
+    const cat = this.data.cats.find((item) => item.id === catId);
+    if (!cat) return;
+    // 仅切换日历本页查看对象，不修改外部全局当前主角
+    this.setData({
+      currentCatId: cat.id,
+      currentCatName: cat.name || '未命名喵'
+    });
+    this.loadEvents(cat.id);
+  },
+
   onCatChange(event) {
     const index = Number(event.detail.value) || 0;
     const cat = this.data.cats[index];
     if (!cat) return;
-    storage.setCurrentCatId(cat.id);
     this.setData({ catIndex: index, currentCatId: cat.id, currentCatName: cat.name || '未命名喵' });
     this.loadEvents(cat.id);
   },

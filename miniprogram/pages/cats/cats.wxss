@@ -1,126 +1,429 @@
-.cats-summary { display: flex; align-items: center; justify-content: space-between; margin: 0 4rpx 18rpx; color: #20243c; font-size: 25rpx; font-weight: 750; }
-.cats-summary text:last-child { color: #7d86a0; font-size: 20rpx; font-weight: 500; }
-
-.add-button {
-  min-width: 150rpx;
-  padding: 0 24rpx;
-  border: 3rpx solid #ffffff;
-  border-radius: 999rpx;
-  background: #2557d6;
-  color: #ffffff;
-  font-size: 23rpx;
-  line-height: 72rpx;
-  box-shadow: 0 8rpx 18rpx rgba(37, 87, 214, .22);
+.cats-gallery-page {
+  min-height: 100vh;
+  padding: 20rpx 28rpx calc(190rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #d4e8ff 0%, #eef5ff 30%, #fcf4fa 70%, #f8f7fb 100%);
+  color: #2b2344;
+  box-sizing: border-box;
 }
 
-.cat-list {
+.gallery-head {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+}
+
+.gallery-head__title {
+  display: block;
+  color: #2b2344;
+  font-size: 38rpx;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.gallery-head__sub {
+  display: block;
+  margin-top: 6rpx;
+  color: #7c7894;
+  font-size: 21rpx;
+}
+
+.gallery-add-btn {
+  margin: 0;
+  padding: 0 28rpx;
+  height: 70rpx;
+  line-height: 70rpx;
+  border: 2rpx solid rgba(255, 255, 255, 0.94);
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #78b4fb 0%, #f5a9c9 100%);
+  color: #ffffff;
+  font-size: 24rpx;
+  font-weight: 800;
+  box-shadow: 0 10rpx 24rpx rgba(120, 180, 251, 0.28);
+}
+
+/* 1. 当前主角超大视觉封面画报 */
+.hero-poster {
+  overflow: hidden;
+  border: 3rpx solid rgba(255, 255, 255, 0.96);
+  border-radius: 40rpx;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 22rpx 52rpx rgba(73, 108, 173, 0.16);
+}
+
+.hero-poster__media {
+  position: relative;
+  width: 100%;
+  height: 540rpx;
+  overflow: hidden;
+  background: linear-gradient(150deg, #e5f0ff 0%, #fff6e6 55%, #fdeef5 100%);
+}
+
+.hero-poster__media.is-3d {
+  padding: 20rpx;
+  box-sizing: border-box;
+}
+
+.hero-poster__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-poster__scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 220rpx;
+  background: linear-gradient(180deg, rgba(43, 35, 68, 0) 0%, rgba(43, 35, 68, 0.56) 100%);
+  pointer-events: none;
+}
+
+.hero-poster__crown {
+  position: absolute;
+  top: 24rpx;
+  left: 24rpx;
+  padding: 0;
+}
+
+.hero-poster__star {
+  color: #f66e9c;
+}
+
+.hero-poster__more {
+  position: absolute;
+  top: 24rpx;
+  right: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64rpx;
+  height: 64rpx;
+  border: 2rpx solid rgba(255, 255, 255, 0.72);
+  border-radius: 50%;
+  background: rgba(43, 35, 68, 0.36);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #ffffff;
+  font-size: 22rpx;
+  letter-spacing: 2rpx;
+}
+
+.hero-poster__overlay {
+  position: absolute;
+  left: 26rpx;
+  right: 26rpx;
+  bottom: 24rpx;
+  z-index: 2;
+}
+
+.hero-poster__name {
+  display: block;
+  color: #ffffff;
+  font-size: 46rpx;
+  font-weight: 900;
+  line-height: 1.15;
+  text-shadow: 0 4rpx 14rpx rgba(27, 20, 48, 0.4);
+}
+
+.hero-poster__meta {
+  display: block;
+  margin-top: 6rpx;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 23rpx;
+  font-weight: 600;
+}
+
+.hero-poster__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 14rpx;
+}
+
+.hero-poster__tag {
+  padding: 6rpx 18rpx;
+  border: 2rpx solid rgba(255, 255, 255, 0.45);
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.hero-poster__bar {
+  display: flex;
+  align-items: center;
+  height: 88rpx;
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.hero-poster__action {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: #2b2344;
+  font-size: 25rpx;
+  font-weight: 800;
+}
+
+.hero-poster__action:active {
+  background: #f5f7fc;
+}
+
+.hero-poster__divider {
+  width: 2rpx;
+  height: 36rpx;
+  background: #eceaf5;
+}
+
+/* 2. 灵动双列写真照片墙 */
+.wall-section {
+  margin-top: 32rpx;
+}
+
+.wall-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 18rpx;
+  padding: 0 4rpx;
+}
+
+.wall-head__title {
+  color: #2b2344;
+  font-size: 30rpx;
+  font-weight: 900;
+}
+
+.wall-head__hint {
+  color: #827e98;
+  font-size: 20rpx;
+}
+
+.photo-wall {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18rpx;
 }
 
-.cat-card {
-  display: flex;
-  align-items: center;
-  padding: 22rpx;
-  border: 3rpx solid #ffffff;
-  border-radius: 26rpx;
-  background: #ffffff;
-  box-shadow: 0 12rpx 28rpx rgba(73, 93, 145, .12);
-}
-
-.cat-card--active {
-  border-color: #f5a9c9;
-  background: #fff7fb;
-  box-shadow: 0 12rpx 28rpx rgba(246, 110, 156, .16);
-}
-
-.cat-card__avatar {
-  width: 120rpx;
-  height: 120rpx;
-  border-radius: 34rpx;
-  background: #ffe27a;
-}
-
-.cat-card__body {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  padding: 0 18rpx;
-}
-
-.cat-card__title-row {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-}
-
-.cat-card__name {
-  font-size: 32rpx;
-  font-weight: 700;
-}
-
-.cat-card__status {
-  padding: 6rpx 12rpx;
-  border-radius: 999rpx;
-  background: #e1e7f4;
-  color: #3f5e93;
-  font-size: 18rpx;
-}
-
-.cat-card__meta,
-.cat-card__personality {
+.wall-card {
   overflow: hidden;
-  margin-top: 8rpx;
-  color: #85899b;
-  font-size: 21rpx;
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  border: 3rpx solid rgba(255, 255, 255, 0.96);
+  border-radius: 34rpx;
+  background: #ffffff;
+  box-shadow: 0 14rpx 32rpx rgba(73, 108, 173, 0.12);
+  transition: transform 0.16s ease;
 }
 
-.cat-card__personality {
-  color: #65708c;
+.wall-card:active {
+  transform: scale(0.97);
 }
 
-.cat-card__edit {
-  min-width: 76rpx;
-  padding: 0;
-  background: transparent;
-  color: #2557d6;
-  font-size: 21rpx;
+.wall-card__media {
+  position: relative;
+  width: 100%;
+  height: 368rpx;
+  background: linear-gradient(155deg, #eaf3ff 0%, #fff4f8 100%);
 }
 
-.cat-card__actions { display:flex; flex-direction:column; align-items:flex-end; gap:10rpx; }
-.cat-card__profile { min-width:76rpx; padding:0; border-radius:999rpx; background:#eef3ff; color:#2557d6; font-size:20rpx; line-height:46rpx; }
-.cat-card__manage { min-width:76rpx; padding:0; border-radius:999rpx; background:#fff4bf; color:#806c28; font-size:20rpx; line-height:46rpx; }
-
-.tip-card {
-  margin-top: 28rpx;
-  padding: 24rpx;
-  border: 3rpx solid #ffffff;
-  border-radius: 22rpx;
-  background: #fff1be;
-  box-shadow: 0 12rpx 24rpx rgba(210, 176, 66, .14);
+.wall-card__media.is-3d {
+  padding: 14rpx;
+  box-sizing: border-box;
 }
 
-.tip-card__title,
-.tip-card__text {
+.wall-card__img {
   display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.tip-card__title {
+.wall-card__scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 140rpx;
+  background: linear-gradient(180deg, rgba(43, 35, 68, 0) 0%, rgba(43, 35, 68, 0.62) 100%);
+  pointer-events: none;
+}
+
+.wall-card__more {
+  position: absolute;
+  top: 16rpx;
+  right: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  background: rgba(43, 35, 68, 0.34);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-size: 18rpx;
+  letter-spacing: 1rpx;
+}
+
+.wall-card__foot {
+  position: absolute;
+  left: 18rpx;
+  right: 18rpx;
+  bottom: 18rpx;
+  z-index: 2;
+}
+
+.wall-card__name {
+  display: block;
+  color: #ffffff;
+  font-size: 30rpx;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.wall-card__sub {
+  display: block;
+  margin-top: 4rpx;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 20rpx;
+}
+
+.wall-card--add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 368rpx;
+  border: 3rpx dashed #cbd8f5;
+  background: rgba(255, 255, 255, 0.68);
+  box-shadow: none;
+}
+
+.wall-add__circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #eaf3ff 0%, #fdeef5 100%);
+  color: #5b9bf8;
+  font-size: 44rpx;
+  font-weight: 700;
+  margin-bottom: 14rpx;
+}
+
+.wall-add__title {
+  color: #2b2344;
   font-size: 26rpx;
+  font-weight: 800;
+}
+
+.wall-add__sub {
+  margin-top: 4rpx;
+  color: #827e98;
+  font-size: 20rpx;
+}
+
+/* 单猫时的添加横条 */
+.single-add-strip {
+  display: flex;
+  align-items: center;
+  margin-top: 24rpx;
+  padding: 24rpx 26rpx;
+  border: 2rpx dashed #c8d8f6;
+  border-radius: 30rpx;
+  background: rgba(255, 255, 255, 0.72);
+  gap: 18rpx;
+}
+
+.single-add-strip__plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #78b4fb 0%, #f5a9c9 100%);
+  color: #ffffff;
+  font-size: 36rpx;
   font-weight: 700;
 }
 
-.tip-card__text {
-  margin-top: 8rpx;
-  color: #75683a;
-  font-size: 22rpx;
-  line-height: 1.6;
+.single-add-strip__copy {
+  flex: 1;
 }
-.empty-title,.empty-desc { display:block; }
-.empty-title { color:#20243c; font-size:28rpx; font-weight:750; }
-.empty-desc { margin-top:10rpx; color:#85899b; font-size:22rpx; }
+
+.single-add-strip__title {
+  display: block;
+  color: #2b2344;
+  font-size: 26rpx;
+  font-weight: 800;
+}
+
+.single-add-strip__sub {
+  display: block;
+  margin-top: 4rpx;
+  color: #827e98;
+  font-size: 21rpx;
+}
+
+.single-add-strip__arrow {
+  color: #7c7894;
+  font-size: 36rpx;
+}
+
+/* 空态 */
+.gallery-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 80rpx;
+  padding: 64rpx 40rpx;
+  border: 2rpx solid rgba(255, 255, 255, 0.94);
+  border-radius: 40rpx;
+  background: rgba(255, 255, 255, 0.86);
+  text-align: center;
+}
+
+.gallery-empty__icon {
+  font-size: 68rpx;
+  margin-bottom: 16rpx;
+}
+
+.gallery-empty__title {
+  color: #2b2344;
+  font-size: 34rpx;
+  font-weight: 900;
+}
+
+.gallery-empty__desc {
+  margin-top: 12rpx;
+  color: #7c7894;
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+
+.gallery-empty__btn {
+  margin-top: 34rpx;
+  padding: 0 48rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #78b4fb 0%, #f5a9c9 100%);
+  color: #ffffff;
+  font-size: 27rpx;
+  font-weight: 800;
+}
+
+/* 让 AI 生成的白底 3D 形象自然融进柔雾渐变底色 */
+.hero-poster__media.is-3d .hero-poster__img,
+.wall-card__media.is-3d .wall-card__img {
+  mix-blend-mode: multiply;
+}

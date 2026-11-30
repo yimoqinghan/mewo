@@ -1,5 +1,5 @@
 page { background: #f8f7fb; }
-.cat-card-page { min-height: 100vh; box-sizing: border-box; padding: calc(env(safe-area-inset-top) + 22rpx) 28rpx calc(48rpx + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #b8d7ff 0, #edf4ff 34%, #f8f7fb 76%); color: #20243c; }
+.cat-card-page { min-height: 100vh; box-sizing: border-box; padding: 0 28rpx calc(48rpx + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #b8d7ff 0, #edf4ff 34%, #f8f7fb 76%); color: #20243c; }
 .cat-card-topbar { display: flex; align-items: center; height: 100rpx; }
 .cat-card-back { display: flex; align-items: center; justify-content: center; width: 70rpx; height: 62rpx; margin: 0; padding: 0 0 6rpx; border: 3rpx solid #fff; border-radius: 999rpx; background: rgba(255,255,255,.82); color: #3d2a72; font-size: 54rpx; font-weight: 300; line-height: 54rpx; }
 .cat-card-back::after { border: 0; }

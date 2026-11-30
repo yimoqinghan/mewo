@@ -1,12 +1,5 @@
 <view class="feedback-page">
-  <view class="feedback-topbar">
-    <button class="feedback-back" bindtap="goBack" aria-label="返回">‹</button>
-    <view>
-      <text class="feedback-eyebrow">MEOW TOGETHER</text>
-      <text class="feedback-title">反馈与共创</text>
-    </view>
-    <view class="feedback-topbar__spacer"></view>
-  </view>
+  <page-header title="反馈与共创" subtitle="遇到问题或有新的猫咪脑洞，都可以告诉我们" />
 
   <block wx:if="{{!submitted}}">
     <view class="feedback-intro">
@@ -20,7 +13,7 @@
           <text class="feedback-type__title">{{item.title}}</text>
           <text class="feedback-type__desc">{{item.desc}}</text>
         </view>
-        <view class="feedback-type__check">{{type === item.id ? '✓' : ''}}</view>
+        <view class="feedback-type__check"><view wx:if="{{type === item.id}}" class="ui-paw-icon ui-paw-icon--sm"></view></view>
       </view>
     </view>
 

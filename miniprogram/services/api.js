@@ -167,6 +167,9 @@ const analyzeCatImage = (payload) =>
 const analyzeCatAudio = (payload) =>
   http.request({ path: '/v1/cat-translations', method: 'POST', data: { ...payload, kind: 'audio' } });
 
+const analyzeCatClues = (payload) =>
+  http.request({ path: '/v1/cat-translations', method: 'POST', data: { ...payload, kind: 'clues' } });
+
 const createCatSpeech = (payload) =>
   http.request({ path: '/v1/cat-speech', method: 'POST', data: payload });
 
@@ -282,6 +285,15 @@ const updateWork = (workId, payload) =>
 const deleteWork = (workId) =>
   http.request({ path: `/v1/works/${workId}`, method: 'DELETE' });
 
+async function castFortune(payload) {
+  return http.request({
+    path: '/v1/fortune',
+    method: 'POST',
+    data: payload,
+    auth: false
+  });
+}
+
 const remoteApi = {
   env,
   login,
@@ -309,11 +321,13 @@ const remoteApi = {
   analyzeCatVideo,
   analyzeCatImage,
   analyzeCatAudio,
+  analyzeCatClues,
   createCatSpeech,
   createGeneration,
   getGeneration,
   cancelGeneration,
   sendChat,
+  castFortune,
   listChatMessages,
   importChatMessages,
   deleteChatMessages,
@@ -327,18 +341,109 @@ const remoteApi = {
 
 
 function normalizeCat(cat) {
+  const remote3d = cat.avatar3d && typeof cat.avatar3d === 'object' ? cat.avatar3d : null;
+  const avatar3dUrl = remote3d?.url || (typeof cat.avatar3d === 'string' ? cat.avatar3d : '');
   return {
     ...cat,
     avatarAssetId: cat.avatar?.assetId || cat.avatarAssetId || '',
     avatar: cat.avatar && cat.avatar.url || asset('design-webp/cat-home.webp'),
+    avatar3d: avatar3dUrl,
+    avatar3dWorkId: remote3d?.workId || cat.avatar3dWorkId || '',
+    avatar3dAssetId: remote3d?.assetId || cat.avatar3dAssetId || '',
+    avatar3dHistory: Array.isArray(cat.avatar3dHistory) ? cat.avatar3dHistory : [],
     traits: Array.isArray(cat.traits) ? cat.traits.join(' · ') : (cat.traits || '')
+  };
+}
+function merge3dPhotos(localPhotos = [], remoteHistory = []) {
+  const list = Array.isArray(localPhotos) ? [...localPhotos] : [];
+  if (!Array.isArray(remoteHistory) || !remoteHistory.length) return list;
+
+  const byFile = new Map();
+  remoteHistory.forEach((item) => {
+    if (!item?.url) return;
+    const file = extractUrlFilename(item.url);
+    if (file) byFile.set(file, item);
+  });
+
+  // 先刷新已有 3D 相册项的签名 URL
+  const refreshed = list.map((p) => {
+    if (!p?.is3d) return p;
+    const matched = byFile.get(extractUrlFilename(p.path));
+    if (!matched) return p;
+    return { ...p, path: matched.url, workId: matched.workId || p.workId || '' };
+  });
+
+  // 补充远端存在但本地缺失的 3D 历史形象（例如清缓存后恢复）
+  const existingFiles = new Set(refreshed.filter((p) => p?.is3d).map((p) => extractUrlFilename(p.path)));
+  const additions = [];
+  remoteHistory.forEach((item, idx) => {
+    if (!item?.url) return;
+    const file = extractUrlFilename(item.url);
+    if (file && existingFiles.has(file)) return;
+    existingFiles.add(file);
+    additions.push({
+      id: `avatar3d-remote-${item.workId || idx}`,
+      path: item.url,
+      isCover: false,
+      is3d: true,
+      workId: item.workId || '',
+      createdAt: item.createdAt ? Date.parse(item.createdAt) || Date.now() : Date.now()
+    });
+  });
+
+  return [...additions, ...refreshed];
+}
+function mergeLocalCatFields(remoteCat, localCat) {
+  const mergedPhotos = merge3dPhotos(localCat?.photos || [], remoteCat.avatar3dHistory || []);
+  if (!localCat) {
+    return {
+      ...remoteCat,
+      photos: mergedPhotos,
+      humanRole: '',
+      speechStyle: '',
+      catchphrase: ''
+    };
+  }
+  // 优先使用远端现签的有效 3D 形象；若本地选中了另一张未过期的历史 3D 图则保留本地选择
+  let resolvedAvatar3d = remoteCat.avatar3d || localCat.avatar3d || '';
+  let resolvedAvatar3dWorkId = remoteCat.avatar3dWorkId || localCat.avatar3dWorkId || '';
+  if (localCat.avatar3d && remoteCat.avatar3d) {
+    const localFile = extractUrlFilename(localCat.avatar3d);
+    const matchedRemote = (remoteCat.avatar3dHistory || []).find(
+      (item) => item?.url && localFile && extractUrlFilename(item.url) === localFile
+    );
+    if (matchedRemote?.url) {
+      resolvedAvatar3d = matchedRemote.url;
+      resolvedAvatar3dWorkId = matchedRemote.workId || localCat.avatar3dWorkId || resolvedAvatar3dWorkId;
+    } else if (!isCosUrlExpired(localCat.avatar3d)) {
+      resolvedAvatar3d = localCat.avatar3d;
+      resolvedAvatar3dWorkId = localCat.avatar3dWorkId || resolvedAvatar3dWorkId;
+    }
+  }
+  return {
+    ...remoteCat,
+    photos: mergedPhotos,
+    breed: remoteCat.breed || localCat.breed || '',
+    gender: remoteCat.gender || localCat.gender || '',
+    weight: remoteCat.weight || localCat.weight || '',
+    ageText: localCat.ageText || '',
+    humanRole: localCat.humanRole || '',
+    speechStyle: localCat.speechStyle || '',
+    catchphrase: localCat.catchphrase || '',
+    avatar3d: resolvedAvatar3d,
+    avatar3dWorkId: resolvedAvatar3dWorkId,
+    avatarPrompt: localCat.avatarPrompt || '',
+    avatarStyleId: localCat.avatarStyleId || '',
+    avatarOutfitId: localCat.avatarOutfitId || '',
+    avatarPropIds: Array.isArray(localCat.avatarPropIds) ? localCat.avatarPropIds : []
   };
 }
 remoteApi.syncCats = async function () {
   await ensureLogin();
   const localCats = storage.getCats();
   const localById = new Map(localCats.map((cat) => [cat.id, cat]));
-  const data=await listCats(); const cats=data.items.map((cat) => ({ ...normalizeCat(cat), photos: localById.get(cat.id)?.photos || [], humanRole: localById.get(cat.id)?.humanRole || '', speechStyle: localById.get(cat.id)?.speechStyle || '', catchphrase: localById.get(cat.id)?.catchphrase || '' }));
+  const data = await listCats();
+  const cats = data.items.map((cat) => mergeLocalCatFields(normalizeCat(cat), localById.get(cat.id)));
   storage.saveCats(cats);
   if(!cats.some(c=>c.id===storage.getCurrentCatId()))storage.setCurrentCatId((cats.find(c=>c.isDefault)||cats[0]||{}).id||'');
   return cats;
@@ -347,6 +452,105 @@ remoteApi.normalizeCat=normalizeCat;
 remoteApi.isLoggedIn=()=>http.hasSession() && Boolean(storage.getUser() && storage.getUser().id);
 remoteApi.isLoginError=e=>['LOGIN_REQUIRED','PHONE_REQUIRED','UNAUTHORIZED'].includes(e.code);
 remoteApi.openLogin=()=>adapter.navigateTo('/pages/login/login');
+function extractUrlFilename(rawUrl) {
+  const clean = String(rawUrl || '').split('?')[0];
+  const parts = clean.split('/');
+  return parts[parts.length - 1] || '';
+}
+
+function isCosUrlExpired(rawUrl, bufferSeconds = 90) {
+  const url = String(rawUrl || '');
+  if (!url || !url.includes('q-sign-time=')) return false;
+  const match = url.match(/q-sign-time=(\d+)(?:;|%3B)(\d+)/i);
+  if (!match) return false;
+  const endSec = Number(match[2]) || 0;
+  if (!endSec) return false;
+  return Date.now() / 1000 >= endSec - bufferSeconds;
+}
+
+const avatar3dRefreshInFlight = new Map();
+
+remoteApi.isCosUrlExpired = isCosUrlExpired;
+
+remoteApi.refreshCatAvatar3d = async function (cat) {
+  if (!cat || !cat.id || !cat.avatar3d) return '';
+  if (avatar3dRefreshInFlight.has(cat.id)) return avatar3dRefreshInFlight.get(cat.id);
+
+  const task = (async () => {
+    try {
+      await ensureLogin();
+    } catch (error) {
+      return '';
+    }
+    if (!remoteApi.isLoggedIn()) return '';
+
+    let freshUrl = '';
+    let resolvedWorkId = cat.avatar3dWorkId || '';
+
+    if (resolvedWorkId) {
+      try {
+        freshUrl = await remoteApi.freshWorkImage(resolvedWorkId);
+      } catch (error) {
+        freshUrl = '';
+      }
+    }
+
+    if (!freshUrl) {
+      const targetFile = extractUrlFilename(cat.avatar3d);
+      const lists = await Promise.all([
+        listWorks({ saved: false, limit: 50 }).catch(() => ({ items: [] })),
+        listWorks({ saved: true, limit: 50 }).catch(() => ({ items: [] }))
+      ]);
+      const allWorks = [...(lists[0]?.items || []), ...(lists[1]?.items || [])];
+      const matched = allWorks.find((w) => {
+        const coverUrl = w?.cover?.url || '';
+        return coverUrl && targetFile && extractUrlFilename(coverUrl) === targetFile;
+      });
+      if (matched?.id) {
+        resolvedWorkId = matched.id;
+        freshUrl = await remoteApi.freshWorkImage(matched.id).catch(() => matched.cover?.url || '');
+      } else if (matched?.cover?.url) {
+        freshUrl = matched.cover.url;
+      }
+    }
+
+    if (!freshUrl) return '';
+
+    const storedCat = (storage.getCats() || []).find((c) => c.id === cat.id) || cat;
+    const oldFile = extractUrlFilename(cat.avatar3d);
+    const nextPhotos = Array.isArray(storedCat.photos)
+      ? storedCat.photos.map((p) => {
+          if (p && p.is3d && (p.path === cat.avatar3d || (oldFile && extractUrlFilename(p.path) === oldFile))) {
+            return { ...p, path: freshUrl, workId: resolvedWorkId || p.workId || '' };
+          }
+          return p;
+        })
+      : [];
+    storage.mergeCatLocal(cat.id, {
+      avatar3d: freshUrl,
+      avatar3dWorkId: resolvedWorkId,
+      ...(nextPhotos.length ? { photos: nextPhotos } : {})
+    });
+    return freshUrl;
+  })().finally(() => {
+    avatar3dRefreshInFlight.delete(cat.id);
+  });
+
+  avatar3dRefreshInFlight.set(cat.id, task);
+  return task;
+};
+
+remoteApi.refreshExpiredCatAvatars = async function (cats = []) {
+  const targets = (Array.isArray(cats) ? cats : []).filter(
+    (c) => c && c.avatar3d && isCosUrlExpired(c.avatar3d)
+  );
+  if (!targets.length) return false;
+  const results = await Promise.all(
+    targets.map((c) => remoteApi.refreshCatAvatar3d(c).catch(() => ''))
+  );
+  return results.some(Boolean);
+};
+
 remoteApi.freshWorkImage=async id=>{const data=await getWork(id);if(!data.work.cover || !data.work.cover.url)throw new Error('图片暂时无法读取');return data.work.cover.url;};
 
 module.exports = env.useCloud ? cloudApi : remoteApi;

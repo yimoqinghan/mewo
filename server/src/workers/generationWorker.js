@@ -7,6 +7,7 @@ import { buildObjectKey, putObject, signGetUrl, extFromMime, deleteObject } from
 import { refundQuota } from '../services/quota.js';
 import { fetchBuffer } from '../lib/http.js';
 import { processSticker } from '../services/sticker/index.js';
+import { removeWhiteBackground } from '../services/transparent-bg.js';
 import { checkImageSec } from '../services/wechat.js';
 import { generateSpecial } from '../services/ai/special.js';
 import { detectMediaType } from '../services/media-format.js';
@@ -154,7 +155,7 @@ async function processJob(job) {
     clearInterval(progressTicker);
     progressTicker = null;
     await query('update generation_job set progress=85 where id=$1 and locked_by=$2',[job.id,WORKER_ID]);
-    const mime = detectMediaType({
+    let mime = detectMediaType({
       buffer,
       contentType,
       url: generation?.videoUrls?.[0] || generation?.imageUrls?.[0],
@@ -164,6 +165,14 @@ async function processJob(job) {
         ? 'image/gif'
         : 'image/png'
     });
+    if (job.params?.transparentBackground && mime.startsWith('image/') && mime !== 'image/gif') {
+      try {
+        buffer = await removeWhiteBackground(buffer);
+        mime = 'image/png';
+      } catch (err) {
+        log(`任务 ${job.id} 透明背景抠图失败，保留原图：${err.message}`);
+      }
+    }
     if (config.moderation.enabled && mime.startsWith('image/')) {
       const check=await checkImageSec(buffer,mime);
       if (!check.pass) throw Object.assign(new Error('生成内容未通过安全审核'),{code:'CONTENT_BLOCKED'});

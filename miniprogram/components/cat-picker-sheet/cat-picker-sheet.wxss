@@ -1,0 +1,186 @@
+.cps-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(24, 20, 44, 0.42);
+  animation: cps-fade 0.18s ease-out;
+}
+
+.cps-sheet {
+  width: 100%;
+  max-height: 76vh;
+  display: flex;
+  flex-direction: column;
+  padding: 16rpx 28rpx calc(34rpx + env(safe-area-inset-bottom));
+  border-radius: 40rpx 40rpx 0 0;
+  background: linear-gradient(180deg, #ffffff 0%, #f7f9ff 100%);
+  box-shadow: 0 -18rpx 44rpx rgba(32, 26, 62, 0.18);
+  box-sizing: border-box;
+  animation: cps-slide-up 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cps-handle {
+  width: 72rpx;
+  height: 8rpx;
+  margin: 0 auto 18rpx;
+  border-radius: 999rpx;
+  background: #dfe4f2;
+}
+
+.cps-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+}
+
+.cps-title {
+  display: block;
+  color: #2b2344;
+  font-size: 32rpx;
+  font-weight: 900;
+}
+
+.cps-sub {
+  display: block;
+  margin-top: 6rpx;
+  color: #848ca6;
+  font-size: 21rpx;
+}
+
+.cps-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: #f0f3fb;
+  color: #6d7694;
+  font-size: 36rpx;
+  line-height: 1;
+}
+
+.cps-scroll {
+  max-height: 56vh;
+}
+
+.cps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18rpx;
+  padding-bottom: 12rpx;
+}
+
+.cps-card {
+  overflow: hidden;
+  border: 3rpx solid #ffffff;
+  border-radius: 28rpx;
+  background: #ffffff;
+  box-shadow: 0 10rpx 24rpx rgba(73, 93, 145, 0.09);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.cps-card:active {
+  transform: scale(0.97);
+}
+
+.cps-card.is-active {
+  border-color: #f66e9c;
+  box-shadow: 0 12rpx 28rpx rgba(246, 110, 156, 0.2);
+}
+
+.cps-card__media {
+  position: relative;
+  width: 100%;
+  height: 300rpx;
+  aspect-ratio: 1 / 1;
+  background: linear-gradient(150deg, #e7f2ff 0%, #fff4f9 55%, #fff8df 100%);
+  overflow: hidden;
+}
+
+.cps-card__media.is-3d {
+  padding: 12rpx;
+  box-sizing: border-box;
+}
+
+.cps-card__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cps-card__badge {
+  position: absolute;
+  top: 12rpx;
+  right: 12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48rpx;
+  height: 48rpx;
+  border: 3rpx solid #ffffff;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff7aa8 0%, #f66e9c 100%);
+  box-shadow: 0 6rpx 16rpx rgba(246, 110, 156, 0.38);
+  box-sizing: border-box;
+}
+
+.cps-paw-icon {
+  width: 26rpx;
+  height: 26rpx;
+  background-color: #ffffff;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='5.4' cy='10.6' r='2.3' fill='%23000'/%3E%3Ccircle cx='9.7' cy='6.6' r='2.3' fill='%23000'/%3E%3Ccircle cx='14.3' cy='6.6' r='2.3' fill='%23000'/%3E%3Ccircle cx='18.6' cy='10.6' r='2.3' fill='%23000'/%3E%3Cpath d='M12 11.2c-3.1 0-5.8 2.3-5.8 5 0 1.8 1.4 3 3.2 3 1.1 0 1.8-.4 2.6-.4s1.5.4 2.6.4c1.8 0 3.2-1.2 3.2-3 0-2.7-2.7-5-5.8-5z' fill='%23000'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='5.4' cy='10.6' r='2.3' fill='%23000'/%3E%3Ccircle cx='9.7' cy='6.6' r='2.3' fill='%23000'/%3E%3Ccircle cx='14.3' cy='6.6' r='2.3' fill='%23000'/%3E%3Ccircle cx='18.6' cy='10.6' r='2.3' fill='%23000'/%3E%3Cpath d='M12 11.2c-3.1 0-5.8 2.3-5.8 5 0 1.8 1.4 3 3.2 3 1.1 0 1.8-.4 2.6-.4s1.5.4 2.6.4c1.8 0 3.2-1.2 3.2-3 0-2.7-2.7-5-5.8-5z' fill='%23000'/%3E%3C/svg%3E");
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+
+.cps-card__info {
+  padding: 14rpx 16rpx 16rpx;
+}
+
+.cps-card__name {
+  display: block;
+  color: #2b2344;
+  font-size: 26rpx;
+  font-weight: 900;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cps-card.is-active .cps-card__name {
+  color: #e24e82;
+}
+
+.cps-card__meta {
+  display: block;
+  margin-top: 4rpx;
+  color: #8b92aa;
+  font-size: 19rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes cps-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cps-slide-up {
+  from { transform: translateY(80rpx); opacity: 0.7; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* 让 AI 生成的白底 3D 形象自然融进卡片浅色渐变 */
+.cps-card__media.is-3d .cps-card__img {
+  mix-blend-mode: multiply;
+}

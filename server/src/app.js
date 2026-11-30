@@ -15,6 +15,7 @@ import assetRoutes from './modules/assets/routes.js';
 import videoAssetRoutes from './modules/video-assets/routes.js';
 import transcriptionRoutes from './modules/transcriptions/routes.js';
 import chatRoutes from './modules/chats/routes.js';
+import fortuneRoutes from './modules/fortune/routes.js';
 import catTranslationRoutes from './modules/cat-translations/routes.js';
 import catSpeechRoutes from './modules/cat-speech/routes.js';
 import legalRoutes from './modules/legal/routes.js';
@@ -155,6 +156,7 @@ export async function buildApp() {
   await app.register(uploadRoutes, { prefix: '/v1/uploads' });
   await app.register(transcriptionRoutes, { prefix: '/v1/transcriptions' });
   await app.register(chatRoutes, { prefix: '/v1/chats' });
+  await app.register(fortuneRoutes, { prefix: '/v1/fortune' });
   await app.register(catTranslationRoutes, { prefix: '/v1/cat-translations' });
   await app.register(catSpeechRoutes, { prefix: '/v1/cat-speech' });
   await app.register(generationRoutes, { prefix: '/v1/generations' });

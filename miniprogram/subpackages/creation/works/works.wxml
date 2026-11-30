@@ -1,49 +1,97 @@
 <view class="page works-page">
-  <view class="topbar">
+  <view class="works-head">
     <view>
-      <text class="page-title">喵作集</text>
-      <text class="page-subtitle">把和它一起的可爱，慢慢收进来。</text>
+      <text class="works-head__title">喵作集</text>
+      <text class="works-head__sub">{{works.length ? '共 ' + works.length + ' 份专属作品 · 原比例珍藏' : '把和它一起的可爱，慢慢收进来'}}</text>
     </view>
     <button class="add-button" bindtap="goCreate">＋ 去创作</button>
   </view>
 
-  <view class="library-summary"><view><text class="library-summary__eyebrow">MEOW CREATIONS</text><text class="library-summary__title">只属于你和猫咪的喵作</text></view><text class="library-summary__count">{{works.length}}<text> 份</text></text></view>
-
   <scroll-view class="works-filter" scroll-x enhanced show-scrollbar="{{false}}" bounces="{{false}}">
     <view class="works-filter__inner">
-      <button wx:for="{{categories}}" wx:key="id" class="category-chip {{selectedCategory === item.id ? 'category-chip--active' : ''}}" data-category="{{item.id}}" bindtap="selectCategory">
-        <text>{{item.label}}</text><text class="category-chip__count">{{item.count}}</text>
+      <button
+        wx:for="{{categories}}"
+        wx:key="id"
+        class="category-chip {{selectedCategory === item.id ? 'category-chip--active' : ''}}"
+        data-category="{{item.id}}"
+        bindtap="selectCategory"
+      >
+        <text>{{item.label}}</text>
+        <text class="category-chip__count">{{item.count}}</text>
       </button>
     </view>
   </scroll-view>
 
-  <view class="works-list" wx:if="{{filteredWorks.length}}">
-    <view class="work-card" wx:for="{{filteredWorks}}" wx:key="id">
-      <view class="work-card__media">
-        <video wx:if="{{item.isVideo}}" class="work-card__video" src="{{item.image}}" controls="{{true}}" object-fit="cover" data-id="{{item.id}}" bindtap="openWork" />
-        <image wx:else class="work-card__image {{item.imageReady ? 'work-card__image--ready' : ''}}" src="{{item.image}}" mode="aspectFill" lazy-load="{{true}}" data-id="{{item.id}}" bindload="handleWorkImageLoad" binderror="handleWorkImageError" bindtap="openWork" />
-        <view wx:if="{{!item.isVideo && (!item.imageReady || item.imageError)}}" class="work-card__placeholder {{item.imageError ? 'work-card__placeholder--error' : ''}}">
-          <image class="work-card__placeholder-cat" src="{{assets.menuCat}}" mode="aspectFit" />
-          <view class="work-card__placeholder-glow"></view>
-          <text>{{item.imageError ? '图片暂时无法加载' : '正在加载作品'}}</text>
+  <!-- 真双列瀑布流：根据图片自身原比例自然展示，绝不裁剪 -->
+  <view class="masonry-grid" wx:if="{{filteredWorks.length}}">
+    <view class="masonry-col">
+      <view class="work-card" wx:for="{{leftWorks}}" wx:key="id" data-id="{{item.id}}" bindtap="openWork">
+        <view class="work-card__media {{item.isVideo ? 'is-video' : ''}}">
+          <video wx:if="{{item.isVideo}}" class="work-card__video" src="{{item.image}}" controls="{{false}}" show-center-play-btn="{{true}}" object-fit="contain" />
+          <image
+            wx:else
+            class="work-card__image {{item.imageReady ? 'work-card__image--ready' : ''}}"
+            src="{{item.image}}"
+            mode="widthFix"
+            lazy-load="{{true}}"
+            data-id="{{item.id}}"
+            bindload="handleWorkImageLoad"
+            binderror="handleWorkImageError"
+          />
+          <view wx:if="{{!item.isVideo && (!item.imageReady || item.imageError)}}" class="work-card__placeholder {{item.imageError ? 'work-card__placeholder--error' : ''}}">
+            <image class="work-card__placeholder-cat" src="{{assets.menuCat}}" mode="aspectFit" />
+            <text>{{item.imageError ? '加载失败' : '加载中…'}}</text>
+          </view>
+          <text class="work-card__tag">{{item.categoryLabel}}</text>
+        </view>
+        <view class="work-card__foot">
+          <view class="work-card__cat">
+            <view class="ui-paw-icon ui-paw-icon--sm work-card__paw"></view>
+            <text class="work-card__cat-name">{{item.catName}}</text>
+          </view>
+          <text class="work-card__time">{{item.shortTimeLabel}}</text>
         </view>
       </view>
-      <view class="work-card__body">
-        <view class="work-card__meta">
-          <text class="work-card__category">{{item.categoryLabel}}</text>
-          <text>{{item.catName}}</text>
+    </view>
+
+    <view class="masonry-col">
+      <view class="work-card" wx:for="{{rightWorks}}" wx:key="id" data-id="{{item.id}}" bindtap="openWork">
+        <view class="work-card__media {{item.isVideo ? 'is-video' : ''}}">
+          <video wx:if="{{item.isVideo}}" class="work-card__video" src="{{item.image}}" controls="{{false}}" show-center-play-btn="{{true}}" object-fit="contain" />
+          <image
+            wx:else
+            class="work-card__image {{item.imageReady ? 'work-card__image--ready' : ''}}"
+            src="{{item.image}}"
+            mode="widthFix"
+            lazy-load="{{true}}"
+            data-id="{{item.id}}"
+            bindload="handleWorkImageLoad"
+            binderror="handleWorkImageError"
+          />
+          <view wx:if="{{!item.isVideo && (!item.imageReady || item.imageError)}}" class="work-card__placeholder {{item.imageError ? 'work-card__placeholder--error' : ''}}">
+            <image class="work-card__placeholder-cat" src="{{assets.menuCat}}" mode="aspectFit" />
+            <text>{{item.imageError ? '加载失败' : '加载中…'}}</text>
+          </view>
+          <text class="work-card__tag">{{item.categoryLabel}}</text>
         </view>
-        <text class="work-card__time">生成于 {{item.createdAtLabel}}</text>
+        <view class="work-card__foot">
+          <view class="work-card__cat">
+            <view class="ui-paw-icon ui-paw-icon--sm work-card__paw"></view>
+            <text class="work-card__cat-name">{{item.catName}}</text>
+          </view>
+          <text class="work-card__time">{{item.shortTimeLabel}}</text>
+        </view>
       </view>
     </view>
   </view>
+
   <view wx:if="{{loadingMore}}" class="works-more">正在加载更多作品…</view>
   <view wx:elif="{{hasMore}}" class="works-more">上拉加载更多</view>
 
   <view class="empty-state" wx:if="{{!filteredWorks.length}}">
-    <text class="empty-title">{{works.length ? '这个分类还没有喵作' : '喵作还空着'}}</text>
-    <text class="empty-desc">{{works.length ? '换一个分类看看，或者继续为猫咪创作。' : '拍一张照片，给它做一张专属小贴纸。'}}</text>
-    <button class="primary-button" bindtap="goCreate">开始第一次创作</button>
+    <text class="empty-title">{{works.length ? '这个分类还没有喵作' : '喵作集还空着'}}</text>
+    <text class="empty-desc">{{works.length ? '换个分类看看，或者继续为小猫咪创作。' : '拍一张照片，给它做一张专属奇幻大片。'}}</text>
+    <button class="empty-cta" bindtap="goCreate">开始第一次创作</button>
   </view>
 </view>
 <bottom-nav active="works" />

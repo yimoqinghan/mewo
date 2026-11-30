@@ -1,7 +1,7 @@
 {
   "navigationBarTitleText": "反馈与共创",
   "navigationStyle": "custom",
-  "navigationBarBackgroundColor": "#B8D7FF",
-  "navigationBarTextStyle": "black",
-  "enablePullDownRefresh": false
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header"
+  }
 }

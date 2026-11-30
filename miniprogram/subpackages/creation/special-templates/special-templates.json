@@ -1,4 +1,6 @@
 {
   "navigationStyle": "custom",
-  "navigationBarTextStyle": "black"
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header"
+  }
 }

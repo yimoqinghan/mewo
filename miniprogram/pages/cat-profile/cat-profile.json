@@ -1,4 +1,8 @@
 {
   "navigationBarTitleText": "猫咪档案",
-  "navigationBarBackgroundColor": "#B8D7FF"
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header",
+    "share-sheet": "/components/share-sheet/share-sheet"
+  }
 }

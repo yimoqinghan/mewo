@@ -1,3 +1,6 @@
 {
+  "navigationBarTitleText": "生成结果",
+  "navigationBarBackgroundColor": "#B8D7FF",
+  "navigationBarTextStyle": "black",
   "usingComponents": {}
 }

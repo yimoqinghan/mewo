@@ -1,9 +1,5 @@
 <view class="cat-card-page">
-  <view class="cat-card-topbar">
-    <button class="cat-card-back" bindtap="back">‹</button>
-    <view class="cat-card-topbar__copy"><text class="cat-card-eyebrow">MEOW CARD</text><text class="cat-card-title">喵卡片</text></view>
-    <text class="cat-card-topbar__hint">一张认识它</text>
-  </view>
+  <page-header title="喵卡片" subtitle="一张认识它" />
 
   <view wx:if="{{cardPath}}" class="cat-card-preview" bindtap="preview"><image src="{{cardPath}}" mode="widthFix" /></view>
   <view wx:elif="{{generating || loading}}" class="cat-card-loading"><text class="cat-card-loading__star">✦</text><text>正在把喵的资料做成一张卡…</text></view>

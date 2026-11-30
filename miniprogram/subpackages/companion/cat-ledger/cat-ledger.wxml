@@ -1,0 +1,264 @@
+<view class="ledger-page">
+  <!-- 1. 顶部月度养喵开销看板 -->
+  <view class="summary-card">
+    <view class="summary-card__top">
+      <view class="month-switcher">
+        <text class="month-switcher__btn" data-delta="-1" bindtap="shiftMonth">‹</text>
+        <text class="month-switcher__label">{{monthLabel}}</text>
+        <text class="month-switcher__btn" data-delta="1" bindtap="shiftMonth">›</text>
+      </view>
+      <text class="summary-card__count">共 {{entryCount}} 笔</text>
+    </view>
+
+    <view class="summary-card__amount-wrap">
+      <text class="summary-card__eyebrow">本月养喵总开销</text>
+      <view class="summary-card__amount-row">
+        <text class="summary-card__currency">¥</text>
+        <text class="summary-card__amount">{{totalAmountText}}</text>
+      </view>
+    </view>
+
+    <!-- 多猫筛选胶囊 -->
+    <scroll-view wx:if="{{cats.length}}" scroll-x class="cat-filter-scroll" show-scrollbar="{{false}}">
+      <view class="cat-filter-row">
+        <view class="cat-filter-pill {{!selectedCatId ? 'cat-filter-pill--active' : ''}}" data-id="" bindtap="selectFilterCat">
+          <text>全部吾家喵</text>
+        </view>
+        <view
+          wx:for="{{cats}}"
+          wx:key="id"
+          class="cat-filter-pill {{selectedCatId === item.id ? 'cat-filter-pill--active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="selectFilterCat"
+        >
+          <image class="cat-filter-pill__avatar" src="{{item.avatar}}" mode="aspectFill" />
+          <text>{{item.name}}</text>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- 2. 三大快捷记账入口（AI 扫单 / AI 一句话 / 手动记） -->
+  <view class="quick-entry-row">
+    <view class="entry-btn entry-btn--scan" bindtap="scanReceiptBill">
+      <text class="entry-btn__icon">📷</text>
+      <view class="entry-btn__copy">
+        <text class="entry-btn__title">扫描账单</text>
+        <text class="entry-btn__sub">拍小票/订单图</text>
+      </view>
+    </view>
+    <view class="entry-btn entry-btn--ai" bindtap="openAiSheet">
+      <text class="entry-btn__icon">✦</text>
+      <view class="entry-btn__copy">
+        <text class="entry-btn__title">AI 一句话记</text>
+        <text class="entry-btn__sub">智能拆单分类</text>
+      </view>
+    </view>
+    <view class="entry-btn entry-btn--manual" bindtap="openManualSheet">
+      <text class="entry-btn__icon">＋</text>
+      <view class="entry-btn__copy">
+        <text class="entry-btn__title">手动记一笔</text>
+        <text class="entry-btn__sub">自定义明细</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 3. 分类开销占比统计 -->
+  <view wx:if="{{categorySummary.length}}" class="stats-card">
+    <text class="card-title">分类开销占比</text>
+    <view class="bar-stack">
+      <view
+        wx:for="{{categorySummary}}"
+        wx:key="key"
+        class="bar-stack__seg"
+        style="width: {{item.percent}}%; background: {{item.color}};"
+      ></view>
+    </view>
+    <view class="cat-stat-list">
+      <view wx:for="{{categorySummary}}" wx:key="key" class="cat-stat-row">
+        <view class="cat-stat-row__left">
+          <view class="cat-stat-row__dot" style="background: {{item.color}};"></view>
+          <text class="cat-stat-row__icon">{{item.icon}}</text>
+          <text class="cat-stat-row__label">{{item.label}}</text>
+        </view>
+        <view class="cat-stat-row__right">
+          <text class="cat-stat-row__percent">{{item.percent}}%</text>
+          <text class="cat-stat-row__sum">¥{{item.sumText}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 4. 按日期分组的账单流水 -->
+  <view class="ledger-list-section">
+    <text class="card-title">养喵开销明细</text>
+
+    <view wx:if="{{groupedEntries.length}}">
+      <view wx:for="{{groupedEntries}}" wx:key="date" class="day-group">
+        <view class="day-group__head">
+          <text class="day-group__date">{{item.date}}</text>
+          <text class="day-group__sub">当日 ¥{{item.subtotalText}}</text>
+        </view>
+        <view class="day-group__card">
+          <view
+            wx:for="{{item.items}}"
+            wx:for-item="entry"
+            wx:key="id"
+            class="ledger-row"
+            data-id="{{entry.id}}"
+            data-title="{{entry.title}}"
+            bindlongpress="deleteEntry"
+          >
+            <view class="ledger-row__icon" style="background: {{entry.categoryBg}};">{{entry.categoryIcon}}</view>
+            <view class="ledger-row__info">
+              <view class="ledger-row__top">
+                <text class="ledger-row__title">{{entry.title}}</text>
+                <text class="ledger-row__cat">{{entry.catName}}</text>
+              </view>
+              <text wx:if="{{entry.note}}" class="ledger-row__note">{{entry.note}}</text>
+            </view>
+            <image
+              wx:if="{{entry.receiptImage}}"
+              class="ledger-row__thumb"
+              src="{{entry.receiptImage}}"
+              mode="aspectFill"
+              data-url="{{entry.receiptImage}}"
+              catchtap="previewReceipt"
+            />
+            <view class="ledger-row__right">
+              <text class="ledger-row__amount">-¥{{entry.amountText}}</text>
+              <text class="ledger-row__del" data-id="{{entry.id}}" data-title="{{entry.title}}" catchtap="deleteEntry">删除</text>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:else class="empty-card">
+      <text class="empty-card__icon">🧾</text>
+      <text class="empty-card__title">本月还没有养喵账单</text>
+      <text class="empty-card__desc">试试「AI 一句话记」或「扫描账单」，轻松统计小猫咪的吃喝玩乐开销</text>
+    </view>
+  </view>
+
+  <!-- 半屏抽屉 A：AI 一句话 / 扫描账单智能记账 -->
+  <view wx:if="{{showAiSheet}}" class="sheet-mask" catchtap="closeAiSheet">
+    <view class="sheet-panel" catchtap="stopTap">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <text class="sheet-title">✦ AI 智能记账</text>
+        <text class="sheet-close" bindtap="closeAiSheet">×</text>
+      </view>
+
+      <view wx:if="{{aiReceiptImage}}" class="receipt-preview-bar">
+        <image class="receipt-preview-bar__img" src="{{aiReceiptImage}}" mode="aspectFill" data-url="{{aiReceiptImage}}" bindtap="previewReceipt" />
+        <view class="receipt-preview-bar__copy">
+          <text class="receipt-preview-bar__title">{{aiAnalyzing ? '正在扫描账单凭证…' : '账单凭证已附带'}}</text>
+          <text class="receipt-preview-bar__sub">输入一句话自动拆单，或转手动精填</text>
+        </view>
+        <text class="receipt-preview-bar__action" bindtap="convertReceiptToManual">手动填</text>
+      </view>
+
+      <textarea
+        class="ai-textarea"
+        placeholder="直接说一句话，例如：给煤球买了渴望猫粮 328 元，豆腐猫砂 59.9，驱虫 85"
+        value="{{aiInputText}}"
+        bindinput="onAiTextInput"
+      />
+
+      <view class="sample-row">
+        <text
+          wx:for="{{aiSamplePrompts}}"
+          wx:key="*this"
+          class="sample-chip"
+          data-text="{{item}}"
+          bindtap="useAiSample"
+        >{{item}}</text>
+      </view>
+
+      <button class="parse-btn" bindtap="runAiParse">智能识别并拆单</button>
+
+      <view wx:if="{{aiParsedItems.length}}" class="parsed-list">
+        <text class="parsed-list__head">已识别 {{aiParsedItems.length}} 笔开销（可删除误识项）</text>
+        <view wx:for="{{aiParsedItems}}" wx:key="tempId" class="parsed-item">
+          <text class="parsed-item__icon">{{item.categoryIcon}}</text>
+          <view class="parsed-item__copy">
+            <text class="parsed-item__title">{{item.title}}</text>
+            <text class="parsed-item__meta">{{item.categoryLabel}} · {{item.catName}}</text>
+          </view>
+          <text class="parsed-item__amount">¥{{item.amountText}}</text>
+          <text class="parsed-item__remove" data-index="{{index}}" bindtap="removeAiParsedItem">×</text>
+        </view>
+        <button class="sheet-primary-btn" bindtap="confirmAiParsedItems">一键全部入账</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 半屏抽屉 B：手动记一笔 -->
+  <view wx:if="{{showManualSheet}}" class="sheet-mask" catchtap="closeManualSheet">
+    <view class="sheet-panel" catchtap="stopTap">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <text class="sheet-title">手动记一笔</text>
+        <text class="sheet-close" bindtap="closeManualSheet">×</text>
+      </view>
+
+      <view class="cat-grid">
+        <view
+          wx:for="{{categories}}"
+          wx:key="key"
+          class="cat-choice {{manualForm.category === item.key ? 'cat-choice--active' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="selectManualCategory"
+        >
+          <text class="cat-choice__icon">{{item.icon}}</text>
+          <text class="cat-choice__label">{{item.label}}</text>
+        </view>
+      </view>
+
+      <view class="manual-amount-box">
+        <text class="manual-amount-box__prefix">¥</text>
+        <input
+          class="manual-amount-box__input"
+          type="digit"
+          placeholder="0.00"
+          value="{{manualForm.amount}}"
+          data-field="amount"
+          bindinput="onManualInput"
+        />
+      </view>
+
+      <view class="manual-fields">
+        <input
+          class="manual-input"
+          placeholder="项目名称（如：渴望鸡肉猫粮）"
+          value="{{manualForm.title}}"
+          data-field="title"
+          bindinput="onManualInput"
+        />
+        <view class="manual-row-2">
+          <picker class="manual-date-picker" mode="date" value="{{manualForm.date}}" bindchange="onManualDateChange">
+            <view class="manual-date-box">📅 {{manualForm.date}}</view>
+          </picker>
+          <view class="manual-receipt-btn" bindtap="pickManualReceipt">
+            <text>{{manualForm.receiptImage ? '✓ 已附账单图' : '📷 附账单图'}}</text>
+          </view>
+        </view>
+        <scroll-view wx:if="{{cats.length}}" scroll-x class="manual-cat-scroll" show-scrollbar="{{false}}">
+          <view class="manual-cat-row">
+            <view class="manual-cat-chip {{!manualForm.catId ? 'manual-cat-chip--active' : ''}}" data-id="" bindtap="selectManualCat">全员共享</view>
+            <view
+              wx:for="{{cats}}"
+              wx:key="id"
+              class="manual-cat-chip {{manualForm.catId === item.id ? 'manual-cat-chip--active' : ''}}"
+              data-id="{{item.id}}"
+              bindtap="selectManualCat"
+            >{{item.name}}</view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <button class="sheet-primary-btn" bindtap="saveManualEntry">保存这笔账单</button>
+    </view>
+  </view>
+</view>

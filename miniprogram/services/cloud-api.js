@@ -53,7 +53,29 @@ async function syncCats() {
   const data = await listCats();
   const localCats = storage.getCats();
   const localById = new Map(localCats.map((cat) => [cat.id, cat]));
-  const cats = (data.items || []).map((cat) => ({ ...cat, photos: localById.get(cat.id)?.photos || [], humanRole: localById.get(cat.id)?.humanRole || '', speechStyle: localById.get(cat.id)?.speechStyle || '', catchphrase: localById.get(cat.id)?.catchphrase || '' }));
+  const cats = (data.items || []).map((cat) => {
+    const localCat = localById.get(cat.id);
+    if (!localCat) {
+      return { ...cat, photos: [], humanRole: '', speechStyle: '', catchphrase: '' };
+    }
+    return {
+      ...cat,
+      photos: localCat.photos || [],
+      breed: cat.breed || localCat.breed || '',
+      gender: cat.gender || localCat.gender || '',
+      weight: cat.weight || localCat.weight || '',
+      ageText: localCat.ageText || '',
+      humanRole: localCat.humanRole || '',
+      speechStyle: localCat.speechStyle || '',
+      catchphrase: localCat.catchphrase || '',
+      avatar3d: cat.avatar3d || localCat.avatar3d || '',
+      avatar3dWorkId: cat.avatar3dWorkId || localCat.avatar3dWorkId || '',
+      avatarPrompt: localCat.avatarPrompt || '',
+      avatarStyleId: localCat.avatarStyleId || '',
+      avatarOutfitId: localCat.avatarOutfitId || '',
+      avatarPropIds: Array.isArray(localCat.avatarPropIds) ? localCat.avatarPropIds : []
+    };
+  });
   storage.saveCats(cats);
   if (!cats.some((cat) => cat.id === storage.getCurrentCatId())) {
     storage.setCurrentCatId((cats.find((cat) => cat.isDefault) || cats[0] || {}).id || '');

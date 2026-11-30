@@ -3,30 +3,48 @@ const storage = require('../../../utils/storage');
 const { withEnabled, getEnabledStyleIds } = require('../../../utils/creator-styles');
 const { asset } = require('../../../utils/assets');
 
+const SELECTED_STYLE_KEY = 'ym_selected_creator_style';
+
 Page({
-  data: { styles: [], enabledCount: 0, assets: { cloudSoft: asset('design-webp/cloud-soft.webp'), menuCat: asset('design-webp/cat-menu-perched.webp') } },
+  data: {
+    styles: [],
+    activeStyleId: 'sticker-pop',
+    assets: {
+      cloudSoft: asset('design-webp/cloud-soft.webp'),
+      menuCat: asset('design-webp/cat-menu-perched.webp')
+    }
+  },
+
+  onLoad(options = {}) {
+    const saved = adapter.storageGet(SELECTED_STYLE_KEY, '');
+    const activeStyleId = options.active || saved || 'sticker-pop';
+    this.setData({ activeStyleId });
+  },
 
   onShow() {
     const enabledIds = getEnabledStyleIds(storage.getCreatorSkillIds());
     const previousReady = new Map(this.data.styles.map((item) => [item.id, item.imageReady]));
-    const styles = withEnabled(enabledIds).map((item) => ({ ...item, imageReady: previousReady.get(item.id) === true }));
-    this.setData({ styles, enabledCount: enabledIds.length });
+    const styles = withEnabled(enabledIds).map((item) => ({
+      ...item,
+      imageReady: previousReady.get(item.id) === true
+    }));
+    const saved = adapter.storageGet(SELECTED_STYLE_KEY, '');
+    this.setData({
+      styles,
+      activeStyleId: saved || this.data.activeStyleId || (styles[0]?.id || 'sticker-pop')
+    });
   },
 
-  back() { adapter.navigateBack().catch(() => adapter.reLaunch('/subpackages/creation/create/create')); },
-
-  toggleStyle(event) {
+  selectStyle(event) {
     const styleId = event.currentTarget.dataset.style;
-    const enabled = new Set(this.data.styles.filter((item) => item.enabled).map((item) => item.id));
-    if (enabled.has(styleId)) {
-      if (enabled.size === 1) return;
-      enabled.delete(styleId);
-    } else {
-      enabled.add(styleId);
-    }
-    const enabledIds = [...enabled];
-    storage.saveCreatorSkillIds(enabledIds);
-    this.setData({ styles: withEnabled(enabledIds), enabledCount: enabledIds.length });
+    if (!styleId) return;
+    // 确保该模板在启用列表中并持久化当前选择
+    const enabledIds = new Set(getEnabledStyleIds(storage.getCreatorSkillIds()));
+    enabledIds.add(styleId);
+    storage.saveCreatorSkillIds([...enabledIds]);
+    adapter.storageSet(SELECTED_STYLE_KEY, styleId);
+    this.setData({ activeStyleId: styleId });
+    adapter.navigateBack().catch(() => adapter.redirectTo('/subpackages/creation/create/create'));
   },
 
   previewStyle(event) {
@@ -37,6 +55,8 @@ Page({
   onStyleImageLoad(event) {
     const styleId = event.currentTarget.dataset.style;
     if (!styleId) return;
-    this.setData({ styles: this.data.styles.map((item) => item.id === styleId ? { ...item, imageReady: true } : item) });
+    this.setData({
+      styles: this.data.styles.map((item) => (item.id === styleId ? { ...item, imageReady: true } : item))
+    });
   }
 });

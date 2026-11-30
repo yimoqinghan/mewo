@@ -21,6 +21,8 @@ function normalizeVideo(item, source = 'work') {
 
 Page({
   data: {
+    statusBarHeight: 44,
+    activeTab: 'meow',
     videos: [],
     currentIndex: 0,
     isPlaying: true,
@@ -28,6 +30,7 @@ Page({
     error: '',
     notice: '',
     startWorkId: '',
+    tapHearts: [],
     assets: {
       menuCat: asset('design-webp/cat-menu-perched.webp'),
       like: asset('video-icons/heart-outline.svg'),
@@ -39,6 +42,16 @@ Page({
 
   onLoad(options) {
     this.pageAlive = true;
+    this.lastTapTime = 0;
+    this.singleTapTimer = null;
+    try {
+      const info = adapter.getSystemInfoSync();
+      if (info && info.statusBarHeight) {
+        this.setData({ statusBarHeight: info.statusBarHeight });
+      }
+    } catch (error) {
+      // 使用默认安全区高度兜底
+    }
     adapter.showShareMenu().catch(() => {});
     adapter.setNavigationBarColor({ frontColor: '#ffffff', backgroundColor: '#11131e' }).catch(() => {});
     this.setData({ startWorkId: options?.workId || '' });
@@ -118,6 +131,64 @@ Page({
     const next = Number(event.detail.current) || 0;
     this.stopVideo(this.data.currentIndex);
     this.setData({ currentIndex: next, isPlaying: true, error: '' }, () => this.playCurrent());
+  },
+
+  switchTab(event) {
+    const tab = event.currentTarget.dataset.tab;
+    if (tab && tab !== this.data.activeTab) {
+      this.setData({ activeTab: tab });
+    }
+  },
+
+  openCreateSame() {
+    adapter.navigateTo('/subpackages/creation/special-create/special-create?type=video');
+  },
+
+  onPlayerTap(event) {
+    const now = Date.now();
+    if (this.lastTapTime && now - this.lastTapTime < 280) {
+      clearTimeout(this.singleTapTimer);
+      this.singleTapTimer = null;
+      this.lastTapTime = 0;
+      const touch = event.detail || {};
+      const x = Number(touch.x) || 187;
+      const y = Number(touch.y) || 320;
+      this.spawnTapHeart(x, y);
+      this.ensureCurrentLiked();
+      return;
+    }
+    this.lastTapTime = now;
+    clearTimeout(this.singleTapTimer);
+    this.singleTapTimer = setTimeout(() => {
+      this.singleTapTimer = null;
+      this.lastTapTime = 0;
+      this.togglePlay();
+    }, 240);
+  },
+
+  spawnTapHeart(x, y) {
+    const id = `h-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const tilt = Math.round((Math.random() - 0.5) * 34);
+    const next = [...this.data.tapHearts.slice(-4), { id, x, y, tilt }];
+    this.setData({ tapHearts: next });
+    setTimeout(() => {
+      if (!this.pageAlive) return;
+      this.setData({ tapHearts: this.data.tapHearts.filter((item) => item.id !== id) });
+    }, 820);
+  },
+
+  ensureCurrentLiked() {
+    const index = this.data.currentIndex;
+    const item = this.data.videos[index];
+    if (!item) return;
+    const videos = this.data.videos.map((v, i) => (i === index ? { ...v, liked: true, likeAnimating: true } : v));
+    this.setData({ videos });
+    clearTimeout(this.likeTimer);
+    this.likeTimer = setTimeout(() => {
+      if (!this.pageAlive) return;
+      const nextVideos = this.data.videos.map((v, i) => (i === index ? { ...v, likeAnimating: false } : v));
+      this.setData({ videos: nextVideos });
+    }, 720);
   },
 
   togglePlay() {

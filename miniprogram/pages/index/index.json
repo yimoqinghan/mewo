@@ -2,6 +2,7 @@
   "navigationBarTitleText": "言喵",
   "navigationStyle": "custom",
   "usingComponents": {
-    "bottom-nav": "/components/bottom-nav/bottom-nav"
+    "bottom-nav": "/components/bottom-nav/bottom-nav",
+    "share-sheet": "/components/share-sheet/share-sheet"
   }
 }

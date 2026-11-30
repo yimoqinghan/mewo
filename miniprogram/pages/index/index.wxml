@@ -1,121 +1,370 @@
-<view class="page home-prototype {{stateClass}}" bindtouchstart="onTouchStart" bindtouchend="onTouchEnd">
-  <view class="sky-layer" aria-hidden="true">
-    <view class="sky-sun"></view>
-    <image class="sky-cloud sky-cloud--left" src="{{assets.cloudSoft}}" mode="aspectFit" />
-    <image class="sky-cloud sky-cloud--right" src="{{assets.cloudSoft}}" mode="aspectFit" />
-    <image class="lower-hills" src="{{assets.lowerHills}}" mode="scaleToFill" />
-  </view>
+<view class="home-page">
+  <!-- 与 Logo 同源的天空蓝 × 糖果粉 × 奶油黄梦幻渐变层 + 轻盈猫脚印足迹 -->
+  <view class="home-backdrop" aria-hidden="true">
+    <view class="orb orb--sky"></view>
+    <view class="orb orb--cream"></view>
+    <view class="orb orb--pink"></view>
 
-  <view class="top-bar">
-    <image class="brand-logo" src="{{assets.officialLogo}}" mode="aspectFit" />
-    <view class="top-actions">
-      <button class="round-action round-action--voice" aria-label="语音陪伴" bindtap="showVoice" style="position: relative; left: -162rpx; top: -97rpx">
-        <image class="round-action__asset" src="{{assets.voiceIcon}}" mode="aspectFit" />
-      </button>
-      <button class="round-action round-action--mine" aria-label="我的" bindtap="openMine" style="position: relative; left: -150rpx; top: -99rpx">
-        <image class="round-action__asset" src="{{assets.mineIcon}}" mode="aspectFit" />
-      </button>
+    <!-- 灵动猫脚印装饰（柔和低饱和，不抢主舞台视觉） -->
+    <view class="bg-paw bg-paw--1">
+      <view class="bg-paw__pad"></view>
+      <view class="bg-paw__toe bg-paw__toe--1"></view>
+      <view class="bg-paw__toe bg-paw__toe--2"></view>
+      <view class="bg-paw__toe bg-paw__toe--3"></view>
+      <view class="bg-paw__toe bg-paw__toe--4"></view>
+    </view>
+    <view class="bg-paw bg-paw--2">
+      <view class="bg-paw__pad"></view>
+      <view class="bg-paw__toe bg-paw__toe--1"></view>
+      <view class="bg-paw__toe bg-paw__toe--2"></view>
+      <view class="bg-paw__toe bg-paw__toe--3"></view>
+      <view class="bg-paw__toe bg-paw__toe--4"></view>
+    </view>
+    <view class="bg-paw bg-paw--3">
+      <view class="bg-paw__pad"></view>
+      <view class="bg-paw__toe bg-paw__toe--1"></view>
+      <view class="bg-paw__toe bg-paw__toe--2"></view>
+      <view class="bg-paw__toe bg-paw__toe--3"></view>
+      <view class="bg-paw__toe bg-paw__toe--4"></view>
+    </view>
+    <view class="bg-paw bg-paw--4">
+      <view class="bg-paw__pad"></view>
+      <view class="bg-paw__toe bg-paw__toe--1"></view>
+      <view class="bg-paw__toe bg-paw__toe--2"></view>
+      <view class="bg-paw__toe bg-paw__toe--3"></view>
+      <view class="bg-paw__toe bg-paw__toe--4"></view>
+    </view>
+    <view class="bg-paw bg-paw--5">
+      <view class="bg-paw__pad"></view>
+      <view class="bg-paw__toe bg-paw__toe--1"></view>
+      <view class="bg-paw__toe bg-paw__toe--2"></view>
+      <view class="bg-paw__toe bg-paw__toe--3"></view>
+      <view class="bg-paw__toe bg-paw__toe--4"></view>
     </view>
   </view>
 
-  <view class="slogan" wx:if="{{screenState !== 'menu'}}" aria-label="和猫一起，把日子过得可爱一点">
-    <text>和猫一起，</text>
-    <text>把日子过得</text>
-    <text class="slogan__accent">可爱一点。♡</text>
-    <view class="slogan__underline"></view>
+  <!-- 1. 顶部品牌视觉区：官方 Logo + 艺术字 Slogan -->
+  <view class="brand-header" style="padding-top: {{statusBarHeight}}px;">
+    <view class="brand-header__row">
+      <image class="brand-logo-img" src="{{assets.officialLogo}}" mode="aspectFit" />
+    </view>
+    <view class="art-slogan" aria-label="和喵一起，把生活过的可爱一些">
+      <view class="art-slogan__line">
+        <text class="art-slogan__main">和喵一起，把生活过的</text>
+        <text class="art-slogan__accent">可爱一些</text>
+        <text class="art-slogan__heart">🐾</text>
+      </view>
+      <view class="art-slogan__brush"></view>
+    </view>
   </view>
 
-  <view class="cat-stage" catchtap="onCatTap" aria-label="摸摸言喵">
-    <canvas wx:if="{{use3d}}" id="cat-webgl" type="webgl" class="cat-webgl" catchtap="onCatCanvasTap" catchtouchstart="onCatCanvasTouchStart" catchtouchmove="onCatCanvasTouchMove" catchtouchend="onCatCanvasTouchEnd"></canvas>
-    <image wx:if="{{!use3d && introPhase === 'approach'}}" class="cat-figure cat-figure--run {{runFrameClass}}" src="{{runFrameSrc}}" mode="aspectFit" />
-    <block wx:if="{{!use3d && screenState === 'home'}}">
-      <image class="cat-figure cat-figure--home cat-figure--active {{introPhase === 'approach' || blink ? 'cat-figure--hidden' : 'cat-figure--shown'}}" src="{{assets.homeCat}}" mode="aspectFit" />
-      <image class="cat-figure cat-figure--blink-home cat-figure--active {{introPhase === 'approach' || !blink ? 'cat-figure--hidden' : 'cat-figure--shown'}}" src="{{assets.homeCatBlink}}" mode="aspectFit" />
-    </block>
-    <image wx:if="{{!use3d && screenState === 'touch'}}" class="cat-figure cat-figure--touch cat-figure--active" src="{{assets.touchCat}}" mode="aspectFit" lazy-load />
-    <block wx:if="{{!use3d && screenState === 'menu'}}">
-      <image class="cat-figure cat-figure--menu cat-figure--active {{blink ? 'cat-figure--hidden' : 'cat-figure--shown'}}" src="{{assets.menuCat}}" mode="aspectFit" />
-      <image class="cat-figure cat-figure--blink-menu cat-figure--active {{blink ? 'cat-figure--shown' : 'cat-figure--hidden'}}" src="{{assets.menuCatBlink}}" mode="aspectFit" />
-    </block>
-    <view wx:if="{{screenState === 'home' && introPhase === 'ready'}}" class="intro-bubble">
-      <text>戳我呀</text>
-      <image class="intro-bubble__heart" src="{{assets.heart}}" mode="aspectFit" />
-      <view class="intro-bubble__trail" aria-hidden="true">
-        <view class="intro-bubble__dot intro-bubble__dot--large"></view>
-        <view class="intro-bubble__dot intro-bubble__dot--medium"></view>
-        <view class="intro-bubble__dot intro-bubble__dot--small"></view>
+  <!-- 2. 紧凑液态毛玻璃状态行（无多余留白） -->
+  <view class="hero-floating">
+    <view class="pet-ribbon" bindtap="openCurrentCatProfile">
+      <image
+        class="pet-ribbon__avatar"
+        src="{{currentCat ? currentCat.displayVisual : assets.homeCat}}"
+        mode="aspectFill"
+      />
+      <view class="pet-ribbon__copy">
+        <view class="pet-ribbon__name-row">
+          <text class="pet-ribbon__name">{{currentCat ? currentCat.name : '我的猫咪'}}</text>
+          <text wx:if="{{catGenderSymbol}}" class="pet-ribbon__gender {{catGenderSymbol === '♀' ? 'is-female' : 'is-male'}}">{{catGenderSymbol}}</text>
+        </view>
+        <text class="pet-ribbon__meta">{{catMeta}}</text>
+      </view>
+      <view class="pet-ribbon__cal" catchtap="onStatusBadgeTap">
+        <text class="pet-ribbon__cal-dot">●</text>
+        <text>{{calendarBadgeText}}</text>
       </view>
     </view>
-    <image wx:if="{{screenState === 'home' && introPhase === 'ready'}}" class="intro-hand" src="{{assets.touchHand}}" mode="aspectFit" />
-    <view wx:if="{{screenState === 'touch'}}" class="speech-bubble">
-      <text>喵～</text>
-      <view class="speech-bubble__line">
-        <text>好舒服！</text>
-        <image class="speech-bubble__heart" src="{{assets.heart}}" mode="aspectFit" />
+
+    <view class="hero-right-row">
+      <view
+        class="play-pill play-pill--care"
+        catchtap="openCareToolbox"
+        aria-label="养猫工具箱"
+      >
+        <text class="play-pill__spark">✦</text>
+        <text class="play-pill__text">工具箱</text>
+      </view>
+      <view
+        class="play-pill {{showMoreMenu ? 'play-pill--open' : ''}}"
+        catchtap="toggleMoreMenu"
+        aria-label="更多玩法"
+      >
+        <text class="play-pill__spark">✦</text>
+        <text class="play-pill__text">玩法</text>
+        <view class="ui-chevron ui-chevron--sm {{showMoreMenu ? 'ui-chevron--up' : ''}}"></view>
       </view>
     </view>
-    <image wx:if="{{screenState === 'touch'}}" class="touch-hand" src="{{assets.touchHand}}" mode="aspectFit" />
-    <image wx:if="{{screenState === 'touch'}}" class="touch-ring" src="{{assets.touchRipple}}" mode="aspectFit" />
-    <image wx:if="{{screenState !== 'menu'}}" class="cat-spark cat-spark--one" src="{{assets.heart}}" mode="aspectFit" />
-    <view wx:if="{{screenState !== 'menu'}}" class="cat-spark cat-spark--two">〰</view>
-    <view wx:if="{{use3d}}" class="rotate-tip">左右拖动 · 360°查看</view>
   </view>
 
-  <view wx:if="{{screenState === 'menu'}}" class="menu-board" catchtap="stopTap">
-    <view class="menu-handle" bindtap="closeMenu"></view>
-    <view class="menu-head menu-head--{{menuView}}">
-      <button wx:if="{{menuView === 'submodules'}}" class="menu-head__back" bindtap="backToModules">返回</button>
-      <view wx:if="{{menuView === 'modules'}}" class="menu-head__copy">
-        <text class="menu-head__title">今天想玩什么？</text>
+  <!-- 玩法下拉浮层 -->
+  <view wx:if="{{showMoreMenu}}" class="popover-mask" catchtap="closeMoreMenu"></view>
+  <view wx:if="{{showMoreMenu}}" class="more-popover" style="top: calc({{statusBarHeight}}px + 284rpx);" catchtap="stopTap">
+    <view
+      wx:for="{{moreMenuItems}}"
+      wx:key="key"
+      class="more-popover__item"
+      data-key="{{item.key}}"
+      bindtap="onMoreMenuTap"
+    >
+      <view class="more-popover__icon more-popover__icon--{{item.tone}}">
+        <text>{{item.badge}}</text>
       </view>
-      <button class="menu-head__close" bindtap="closeMenu">收起</button>
+      <view class="more-popover__copy">
+        <text class="more-popover__title">{{item.title}}</text>
+        <text class="more-popover__sub">{{item.subtitle}}</text>
+      </view>
     </view>
-    <scroll-view class="menu-list" scroll-y enhanced show-scrollbar="{{false}}" bounces="{{false}}">
-      <view wx:if="{{menuView === 'modules'}}" class="module-grid">
-        <button wx:for="{{modules}}" wx:key="key" class="module-card module-card--{{item.color}} module-card--{{item.key}}" data-key="{{item.key}}" bindtap="openModule">
-          <view class="module-card__copy">
-            <text class="module-card__title">{{item.title}}</text>
-            <text class="module-card__subtitle">{{item.subtitle}}</text>
+  </view>
+
+  <!-- 3. 正中心：纯净大气猫咪主舞台（仅展示猫咪形象） -->
+  <view class="stage-wrap">
+    <view wx:if="{{speechText}}" class="stage-speech">
+      <text>{{speechText}}</text>
+    </view>
+
+    <swiper
+      wx:if="{{cats.length > 0}}"
+      class="stage-swiper"
+      current="{{currentCatIndex}}"
+      previous-margin="{{cats.length > 1 ? '40rpx' : '0rpx'}}"
+      next-margin="{{cats.length > 1 ? '40rpx' : '0rpx'}}"
+      duration="300"
+      bindchange="onStageSwiperChange"
+    >
+      <swiper-item wx:for="{{cats}}" wx:key="id" class="stage-slide">
+        <view
+          class="stage-figure {{index === currentCatIndex ? 'stage-figure--active' : 'stage-figure--side'}}"
+          data-index="{{index}}"
+          catchtap="onSlideTap"
+        >
+          <view wx:if="{{item.hasCustomVisual}}" class="pure-cat-wrap">
+            <image
+              class="pure-cat-img {{item.is3dVisual ? 'pure-cat-img--3d' : 'pure-cat-img--photo'}}"
+              src="{{item.displayVisual}}"
+              mode="{{item.is3dVisual ? 'aspectFit' : 'aspectFill'}}"
+              data-id="{{item.id}}"
+              binderror="onCatVisualError"
+            />
+            <view class="pure-cat-shadow"></view>
           </view>
-          <image wx:if="{{!item.iconFailed}}" class="module-card__image" data-key="{{item.key}}" data-kind="module" src="{{item.icon}}" mode="aspectFit" binderror="onEntryIconError" />
-          <image wx:else class="module-card__image module-card__image--fallback" src="{{assets.menuCat}}" mode="aspectFit" />
-        </button>
-      </view>
-      <view wx:else class="submodule-grid">
-        <button wx:for="{{activeSubmodules}}" wx:key="key" class="submodule-card submodule-card--{{activeModule.color}}" data-key="{{item.key}}" bindtap="handleSubmodule">
-          <image wx:if="{{!item.iconFailed}}" class="submodule-card__image" data-key="{{item.key}}" data-kind="submodule" src="{{item.icon}}" mode="aspectFit" binderror="onEntryIconError" />
-          <image wx:else class="submodule-card__image submodule-card__image--fallback" src="{{assets.menuCat}}" mode="aspectFit" />
-          <view class="submodule-card__copy">
-            <text class="submodule-card__title">{{item.title}}</text>
+
+          <view wx:else class="pure-cat-wrap">
+            <view class="mascot-stage__box">
+              <image
+                wx:if="{{isTouchingCat && index === currentCatIndex}}"
+                class="mascot-stage__img mascot-stage__img--touch"
+                src="{{assets.touchCat}}"
+                mode="aspectFit"
+              />
+              <block wx:else>
+                <image
+                  class="mascot-stage__img {{blink ? 'is-hidden' : 'is-visible'}}"
+                  src="{{assets.homeCat}}"
+                  mode="aspectFit"
+                />
+                <image
+                  class="mascot-stage__img mascot-stage__img--overlay {{blink ? 'is-visible' : 'is-hidden'}}"
+                  src="{{assets.homeCatBlink}}"
+                  mode="aspectFit"
+                />
+              </block>
+            </view>
+            <view class="pure-cat-shadow"></view>
           </view>
-        </button>
+        </view>
+      </swiper-item>
+    </swiper>
+
+    <view wx:else class="stage-empty" catchtap="onCatTap">
+      <view class="pure-cat-wrap">
+        <view class="mascot-stage__box">
+          <image
+            wx:if="{{isTouchingCat}}"
+            class="mascot-stage__img mascot-stage__img--touch"
+            src="{{assets.touchCat}}"
+            mode="aspectFit"
+          />
+          <block wx:else>
+            <image
+              class="mascot-stage__img {{blink ? 'is-hidden' : 'is-visible'}}"
+              src="{{assets.homeCat}}"
+              mode="aspectFit"
+            />
+            <image
+              class="mascot-stage__img mascot-stage__img--overlay {{blink ? 'is-visible' : 'is-hidden'}}"
+              src="{{assets.homeCatBlink}}"
+              mode="aspectFit"
+            />
+          </block>
+        </view>
+        <view class="pure-cat-shadow"></view>
       </view>
-    </scroll-view>
-  </view>
-
-  <view wx:if="{{screenState !== 'menu'}}" class="bottom-controls">
-    <button class="bottom-action" aria-label="相册" bindtap="chooseFromAlbum"><image class="bottom-action__asset" src="{{assets.albumIcon}}" mode="aspectFit" /></button>
-    <button class="camera-action camera-action--video" aria-label="打开喵视频，和喵一起上滑看短片" bindtap="openVideoPlayer">
-      <image class="camera-action__icon" src="{{assets.cameraIcon}}" mode="aspectFit" />
-    </button>
-    <button class="bottom-action" aria-label="和喵聊天" bindtap="showChat"><image class="bottom-action__asset" src="{{assets.chatIcon}}" mode="aspectFit" /></button>
-  </view>
-
-  <view wx:if="{{screenState !== 'menu'}}" class="camera-hint">
-    <image class="camera-hint__icon" src="{{assets.cameraIcon}}" mode="aspectFit" />
-    <text>喵视频开刷啦，上滑换下一条～</text>
-  </view>
-
-  <view wx:if="{{photoPath}}" class="photo-preview" catchtap="closePhotoPreview">
-    <view class="photo-preview__card" catchtap="stopTap">
-      <view class="photo-preview__header">
-        <text>今天的喵</text>
-        <button class="photo-preview__close" bindtap="closePhotoPreview">×</button>
+      <view class="stage-add-cta" catchtap="openAddCat">
+        <text class="stage-add-cta__paw">🐾</text>
+        <text>添加我的第一只喵</text>
+        <text class="stage-add-cta__arrow">→</text>
       </view>
-      <image class="photo-preview__image" src="{{photoPath}}" mode="aspectFit" />
-      <button class="photo-preview__confirm" bindtap="startCreate">继续创作</button>
+    </view>
+
+    <!-- 猫咪右侧悬浮点赞互动柱 + 抖音直播间连点飘心粒子 -->
+    <view class="stage-like-dock" catchtap="onLikeTap" aria-label="给喵点赞">
+      <view class="like-emitter" aria-hidden="true">
+        <text
+          wx:for="{{likeParticles}}"
+          wx:key="id"
+          class="like-particle like-particle--{{item.track}}"
+          style="color: {{item.color}}; font-size: {{item.size}}rpx; margin-left: {{item.offsetX}}rpx;"
+        >{{item.symbol}}</text>
+      </view>
+      <view wx:if="{{likeCombo >= 2}}" class="like-combo-tag">x{{likeCombo}}</view>
+      <view class="stage-like-btn {{likePulse ? 'is-pulse' : ''}}">
+        <view wx:if="{{likePulse}}" class="stage-like-ripple"></view>
+        <text class="stage-like-btn__heart">♥</text>
+      </view>
+      <text class="stage-like-count">{{likeCount}}</text>
+      <text class="stage-like-hint">摸摸赞</text>
+    </view>
+
+    <!-- 多猫迷你头像切换坞 -->
+    <view wx:if="{{cats.length > 1}}" class="cat-switcher-dock" aria-label="切换猫咪">
+      <view
+        wx:for="{{cats}}"
+        wx:key="id"
+        class="switcher-avatar {{index === currentCatIndex ? 'switcher-avatar--active' : ''}}"
+        data-index="{{index}}"
+        bindtap="selectCatByIndex"
+      >
+        <image class="switcher-avatar__img" src="{{item.displayVisual}}" mode="aspectFill" />
+      </view>
+      <view class="switcher-add" bindtap="openAddCat" aria-label="添加猫咪">＋</view>
     </view>
   </view>
 
-  <view wx:if="{{toastText}}" class="toast" role="status">{{toastText}}</view>
+  <!-- 4. 创新破框快门焦点卡 + 毛玻璃趣味卡组 -->
+  <view class="bento-dock">
+    <view class="shutter-hero" bindtap="openCapture">
+      <view class="shutter-hero__sheen"></view>
+      <view class="shutter-hero__top">
+        <view class="shutter-hero__badge">
+          <view class="shutter-hero__live"></view>
+          <text>AI 快门</text>
+        </view>
+        <view class="shutter-hero__ring">
+          <view class="shutter-hero__btn">◎</view>
+        </view>
+      </view>
+      <view class="shutter-hero__body">
+        <text class="shutter-hero__title">拍一张</text>
+        <text class="shutter-hero__desc">一秒变身异形大片</text>
+      </view>
+      <image class="shutter-hero__art" src="{{assets.quickCamera}}" mode="aspectFit" />
+    </view>
+
+    <view class="bento-side">
+      <view class="bento-pair">
+        <view class="bento-mini bento-mini--chat" bindtap="showChat">
+          <image class="bento-mini__icon" src="{{assets.quickChat}}" mode="aspectFit" />
+          <text class="bento-mini__title">和喵聊聊</text>
+        </view>
+        <view class="bento-mini bento-mini--works" bindtap="openWorks">
+          <image class="bento-mini__icon" src="{{assets.quickWorks}}" mode="aspectFit" />
+          <text class="bento-mini__title">喵作收藏</text>
+        </view>
+      </view>
+      <view class="bento-bar" bindtap="openToolbox">
+        <view class="bento-bar__left">
+          <view class="bento-bar__dot"></view>
+          <text class="bento-bar__title">喵玩法库</text>
+          <text class="bento-bar__count">13 项玩法</text>
+        </view>
+        <text class="bento-bar__arrow">↗</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 5. 全站统一毛玻璃悬浮底部导航（保留全部 5 个可爱图标） -->
+  <bottom-nav active="home" />
+
+  <!-- 半屏「养猫工具箱」9 项护理工具抽屉 -->
+  <view wx:if="{{showCareToolbox}}" class="sheet-mask" catchtap="closeCareToolbox">
+    <view class="care-toolbox-sheet" catchtap="stopTap">
+      <view class="toolbox-sheet__handle"></view>
+      <view class="toolbox-sheet__head">
+        <view class="care-toolbox-sheet__title-wrap">
+          <text class="toolbox-sheet__title">工具箱</text>
+          <text class="care-toolbox-sheet__sub">{{currentCat ? '为 ' + currentCat.name + ' 守护健康与成长' : '养猫日常健康与成长记录'}}</text>
+        </view>
+        <view class="toolbox-sheet__close" bindtap="closeCareToolbox" aria-label="关闭">×</view>
+      </view>
+      <view class="care-toolbox-grid">
+        <view
+          wx:for="{{careToolboxItems}}"
+          wx:key="key"
+          class="care-tool-tile care-tool-tile--{{item.tone}}"
+          data-key="{{item.key}}"
+          bindtap="onCareToolboxItemTap"
+        >
+          <view class="care-tool-tile__orb">
+            <image
+              wx:if="{{!item.iconFailed}}"
+              class="care-tool-tile__img"
+              src="{{item.icon}}"
+              data-key="{{item.key}}"
+              mode="aspectFit"
+              binderror="onCareToolIconError"
+            />
+            <text wx:else class="care-tool-tile__glyph">{{item.glyph}}</text>
+          </view>
+          <text class="care-tool-tile__title">{{item.title}}</text>
+          <text class="care-tool-tile__sub">{{item.sub}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 半屏「喵玩法库」抽屉 -->
+  <view wx:if="{{showToolbox}}" class="sheet-mask" catchtap="closeToolbox">
+    <view class="toolbox-sheet" catchtap="stopTap">
+      <view class="toolbox-sheet__handle"></view>
+      <view class="toolbox-sheet__head">
+        <text class="toolbox-sheet__title">喵玩法库</text>
+        <view class="toolbox-sheet__close" bindtap="closeToolbox" aria-label="关闭">×</view>
+      </view>
+      <view class="toolbox-grid">
+        <view
+          wx:for="{{toolboxItems}}"
+          wx:key="key"
+          class="toolbox-item"
+          data-key="{{item.key}}"
+          bindtap="onToolboxItemTap"
+        >
+          <view class="toolbox-item__box">
+            <image
+              class="toolbox-item__icon"
+              src="{{item.iconFailed ? assets.menuCat : item.icon}}"
+              data-key="{{item.key}}"
+              mode="aspectFit"
+              binderror="onToolboxIconError"
+            />
+          </view>
+          <text class="toolbox-item__title">{{item.title}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <share-sheet
+    visible="{{showShareSheet}}"
+    title="分享此刻"
+    imageUrl="{{currentCat ? currentCat.displayVisual : assets.homeCat}}"
+    caption="{{homeShareCaption}}"
+    secondaryText="查看它的喵卡片"
+    showSecondary="{{!!currentCat}}"
+    bind:close="closeHomeShare"
+    bind:secondary="openCurrentCatCard"
+  />
 </view>

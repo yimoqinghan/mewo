@@ -1,7 +1,8 @@
 {
-  "navigationStyle": "custom",
   "navigationBarTitleText": "喵日历",
-  "navigationBarBackgroundColor": "#B8D7FF",
-  "navigationBarTextStyle": "black",
-  "disableScroll": true
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header",
+    "cat-picker-sheet": "/components/cat-picker-sheet/cat-picker-sheet"
+  }
 }

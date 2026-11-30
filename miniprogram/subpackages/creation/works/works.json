@@ -1,6 +1,6 @@
 {
   "navigationBarTitleText": "喵作集",
-  "navigationBarBackgroundColor": "#B8D7FF",
+  "navigationBarBackgroundColor": "#CFE3FF",
   "usingComponents": {
     "bottom-nav": "/components/bottom-nav/bottom-nav"
   }

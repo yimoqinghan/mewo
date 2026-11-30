@@ -2,28 +2,277 @@ const api = require('../../services/api');
 const storage = require('../../utils/storage');
 const adapter = require('../../utils/adapter');
 const { asset } = require('../../utils/assets');
+const { decorateCat } = require('../../utils/cat-profile');
+const { getActiveCats, getPreferredCurrentCatId } = require('../../utils/cat-archive');
+
+function formatMineCat(cat) {
+  const decorated = decorateCat(cat);
+  const displayVisual = decorated.avatar3d || decorated.avatar;
+  const is3dVisual = Boolean(
+    decorated.avatar3d ||
+    String(displayVisual || '').includes('cat-home-cool-stand') ||
+    !decorated.photos ||
+    !decorated.photos.length
+  );
+  return { ...decorated, displayVisual, is3dVisual };
+}
 
 Page({
   data: {
     user: null,
+    userProfile: {
+      nickname: '',
+      avatar: '',
+      signature: ''
+    },
+    showProfileEditor: false,
+    editProfile: {
+      nickname: '',
+      avatar: '',
+      signature: ''
+    },
     loggedIn: false,
     coinIcon: asset('welfare/cat-coin.webp'),
     welfare: { coins: 0, streak: 0, checkedIn: false },
+    cats: [],
+    activeCatIndex: 0,
+    currentCatId: '',
+    currentCat: null,
+    deletingCatId: '',
+    stats: {
+      worksCount: 0,
+      photosCount: 0
+    },
     sections: [
-      { title: '隐私与素材', desc: '照片、声音和家庭空间默认私密' },
-      { title: '生成记录', desc: '查看你的创作与额度使用情况' },
-      { title: '关于言喵', desc: '和猫一起，把日子过得可爱一点' }
+      { key: 'privacy', title: '隐私与素材', desc: '照片、声音和家庭空间默认私密' },
+      { key: 'works', title: '生成记录', desc: '查看你的创作与额度使用情况' },
+      { key: 'about', title: '关于言喵', desc: '和猫一起，把日子过得可爱一点' }
     ]
   },
 
   onShow() {
+    this.renderMineState();
+    if (api.isLoggedIn()) {
+      api.syncCats().then(() => {
+        this.renderMineState();
+      }).catch(() => {});
+    }
+  },
+
+  renderMineState() {
     const welfare = storage.getWelfareState();
     const date = new Date();
     const today = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    this.setData({ user: storage.getUser(), loggedIn: api.isLoggedIn(), welfare: { coins: welfare.coins, streak: welfare.streak, checkedIn: welfare.lastCheckIn === today } });
+    const cats = getActiveCats(storage.getCats()).map(formatMineCat);
+    const currentCatId = getPreferredCurrentCatId(cats, storage.getCurrentCatId());
+    const activeCatIndex = Math.max(0, cats.findIndex((c) => c.id === currentCatId));
+    const currentCat = cats[activeCatIndex] || cats[0] || null;
+    if (currentCat) storage.setCurrentCatId(currentCat.id);
+    const works = storage.getWorks() || [];
+    const catWorks = currentCat
+      ? works.filter((w) => w.catId === currentCat.id || (Array.isArray(w.catIds) && w.catIds.includes(currentCat.id)))
+      : works;
+    const userProfile = storage.getUserProfile();
+    this.setData({
+      user: storage.getUser(),
+      userProfile,
+      loggedIn: api.isLoggedIn(),
+      cats,
+      activeCatIndex,
+      currentCatId: currentCat ? currentCat.id : '',
+      currentCat,
+      deletingCatId: '',
+      stats: {
+        worksCount: catWorks.length,
+        photosCount: currentCat ? (currentCat.photos?.length || 0) : 0
+      },
+      welfare: {
+        coins: welfare.coins,
+        streak: welfare.streak,
+        checkedIn: welfare.lastCheckIn === today
+      }
+    });
   },
 
   login() { api.openLogin(); },
+
+  addCat() {
+    this.exitCatEditMode();
+    adapter.navigateTo('/pages/cat-edit/cat-edit');
+  },
+
+  async onCatVisualError(event) {
+    const catId = event.currentTarget.dataset.id;
+    const cat = this.data.cats.find((c) => c.id === catId);
+    if (!cat || !cat.avatar3d || !api.refreshCatAvatar3d) return;
+    if (!this._refreshedAvatarIds) this._refreshedAvatarIds = new Set();
+    if (this._refreshedAvatarIds.has(catId)) return;
+    this._refreshedAvatarIds.add(catId);
+    const freshUrl = await api.refreshCatAvatar3d(cat).catch(() => '');
+    if (freshUrl) {
+      this.onShow();
+    }
+  },
+
+  redressCat(event) {
+    this.exitCatEditMode();
+    const catId = event.currentTarget.dataset.id || this.data.currentCatId;
+    if (!catId) return;
+    storage.setCurrentCatId(catId);
+    const app = getApp();
+    if (app?.globalData) app.globalData.currentCatId = catId;
+    adapter.navigateTo(`/pages/cat-edit/cat-edit?id=${encodeURIComponent(catId)}&regen3d=1`);
+  },
+
+  enterCatEditMode(event) {
+    const catId = event.currentTarget.dataset.id;
+    if (!catId) return;
+    this.setData({ deletingCatId: catId });
+  },
+
+  exitCatEditMode() {
+    if (this.data.deletingCatId) {
+      this.setData({ deletingCatId: '' });
+    }
+  },
+
+  async deleteCatInEditMode(event) {
+    const catId = event.currentTarget.dataset.id;
+    const catName = event.currentTarget.dataset.name || '这只猫咪';
+    if (!catId) return;
+    try {
+      const res = await adapter.showModal({
+        title: '删除猫咪',
+        content: `确定要删除「${catName}」吗？`,
+        confirmText: '删除',
+        confirmColor: '#F04444'
+      });
+      if (!res || !res.confirm) return;
+    } catch (error) {
+      return;
+    }
+
+    try {
+      const isLocalOnly = String(catId).startsWith('cat-');
+      if (api.isLoggedIn() && api.archiveCat && !isLocalOnly) {
+        await api.archiveCat(catId);
+      }
+      const nextRaw = (storage.getCats() || []).filter((item) => item.id !== catId);
+      storage.saveCats(nextRaw);
+      const cats = getActiveCats(nextRaw).map(formatMineCat);
+      const nextCurrentId = getPreferredCurrentCatId(cats, this.data.currentCatId === catId ? '' : this.data.currentCatId);
+      const currentCat = cats.find((c) => c.id === nextCurrentId) || cats[0] || null;
+      storage.setCurrentCatId(currentCat ? currentCat.id : '');
+      const app = getApp();
+      if (app?.globalData) app.globalData.currentCatId = currentCat ? currentCat.id : '';
+      const works = storage.getWorks() || [];
+      const catWorks = currentCat
+        ? works.filter((w) => w.catId === currentCat.id || (Array.isArray(w.catIds) && w.catIds.includes(currentCat.id)))
+        : works;
+      this.setData({
+        cats,
+        currentCatId: currentCat ? currentCat.id : '',
+        currentCat,
+        deletingCatId: '',
+        stats: {
+          worksCount: catWorks.length,
+          photosCount: currentCat ? (currentCat.photos?.length || 0) : 0
+        }
+      });
+      adapter.showToast(`已删除 ${catName}`);
+    } catch (error) {
+      if (api.isLoginError(error)) return api.openLogin();
+      adapter.showToast(error.message || '删除失败，请稍后重试');
+    }
+  },
+
+  onCatSwiperChange(event) {
+    const index = Number(event.detail?.current) || 0;
+    const currentCat = this.data.cats[index];
+    if (!currentCat || currentCat.id === this.data.currentCatId) return;
+    storage.setCurrentCatId(currentCat.id);
+    const app = getApp();
+    if (app?.globalData) app.globalData.currentCatId = currentCat.id;
+    if (api.isLoggedIn() && api.setDefaultCat) api.setDefaultCat(currentCat.id).catch(() => {});
+    const works = storage.getWorks() || [];
+    const catWorks = works.filter((w) => w.catId === currentCat.id || (Array.isArray(w.catIds) && w.catIds.includes(currentCat.id)));
+    this.setData({
+      activeCatIndex: index,
+      currentCatId: currentCat.id,
+      currentCat,
+      deletingCatId: '',
+      stats: {
+        worksCount: catWorks.length,
+        photosCount: currentCat.photos?.length || 0
+      }
+    });
+  },
+
+  onCatCardTap(event) {
+    if (this.data.deletingCatId) {
+      this.setData({ deletingCatId: '' });
+      return;
+    }
+    const catId = event.currentTarget.dataset.id;
+    if (!catId) return;
+    if (catId === this.data.currentCatId) {
+      adapter.navigateTo(`/pages/cat-profile/cat-profile?id=${encodeURIComponent(catId)}`);
+      return;
+    }
+    const index = Math.max(0, this.data.cats.findIndex((c) => c.id === catId));
+    storage.setCurrentCatId(catId);
+    const app = getApp();
+    if (app?.globalData) app.globalData.currentCatId = catId;
+    if (api.isLoggedIn() && api.setDefaultCat) api.setDefaultCat(catId).catch(() => {});
+    const currentCat = this.data.cats[index] || null;
+    const works = storage.getWorks() || [];
+    const catWorks = currentCat
+      ? works.filter((w) => w.catId === currentCat.id || (Array.isArray(w.catIds) && w.catIds.includes(currentCat.id)))
+      : works;
+    this.setData({
+      activeCatIndex: index,
+      currentCatId: catId,
+      currentCat,
+      stats: {
+        worksCount: catWorks.length,
+        photosCount: currentCat ? (currentCat.photos?.length || 0) : 0
+      }
+    });
+  },
+
+  openCurrentProfile() {
+    if (this.data.currentCatId) {
+      adapter.navigateTo(`/pages/cat-profile/cat-profile?id=${encodeURIComponent(this.data.currentCatId)}`);
+    } else {
+      adapter.navigateTo('/pages/cats/cats');
+    }
+  },
+
+  openWorks() {
+    adapter.navigateTo('/subpackages/creation/works/works');
+  },
+
+  onSectionTap(event) {
+    const key = event.currentTarget.dataset.key;
+    if (key === 'works') return this.openWorks();
+    if (key === 'privacy') {
+      adapter.showModal({
+        title: '隐私与素材保护',
+        content: '猫咪照片、声音、档案资料与 AI 作品默认仅对你本人可见，不会自动公开到社区或信息流。',
+        showCancel: false,
+        confirmText: '我知道了'
+      }).catch(() => {});
+      return;
+    }
+    if (key === 'about') {
+      adapter.showModal({
+        title: '关于言喵 MISS MEOW',
+        content: '和猫一起，把日子过得可爱一点。记录每只小主角的身份与创意瞬间。',
+        showCancel: false,
+        confirmText: '好的'
+      }).catch(() => {});
+    }
+  },
 
   openFeedback(event) {
     const type = event.currentTarget.dataset.type || 'feedback';
@@ -34,8 +283,106 @@ Page({
     adapter.navigateTo('/pages/welfare/welfare');
   },
 
+  openAdoption() {
+    adapter.navigateTo('/subpackages/companion/adoption/adoption');
+  },
+
+  openProfileEditor() {
+    this.exitCatEditMode();
+    const profile = this.data.userProfile || storage.getUserProfile();
+    this.setData({
+      showProfileEditor: true,
+      editProfile: {
+        nickname: profile.nickname || '',
+        avatar: profile.avatar || '',
+        signature: profile.signature || ''
+      }
+    });
+  },
+
+  closeProfileEditor() {
+    this.setData({ showProfileEditor: false });
+  },
+
+  stopTap() {},
+
+  onChooseAvatar(event) {
+    const avatarUrl = event.detail?.avatarUrl;
+    if (!avatarUrl) return;
+    this.setData({ 'editProfile.avatar': avatarUrl });
+  },
+
+  async chooseAvatarFromAlbum() {
+    try {
+      const path = await adapter.chooseImage(['album', 'camera']);
+      if (path) this.setData({ 'editProfile.avatar': path });
+    } catch (error) {
+      if (!adapter.isCancel(error)) adapter.showToast('读取图片失败，请重试');
+    }
+  },
+
+  onProfileNicknameInput(event) {
+    this.setData({ 'editProfile.nickname': String(event.detail?.value || '').slice(0, 20) });
+  },
+
+  onProfileSignatureInput(event) {
+    this.setData({ 'editProfile.signature': String(event.detail?.value || '').slice(0, 40) });
+  },
+
+  randomizeNickname() {
+    this.setData({ 'editProfile.nickname': storage.generateRandomNickname() });
+  },
+
+  saveProfileEditor() {
+    const { nickname, avatar, signature } = this.data.editProfile;
+    const saved = storage.saveUserProfile({
+      nickname: String(nickname || '').trim() || storage.generateRandomNickname(),
+      avatar: avatar || '',
+      signature: String(signature || '').trim()
+    });
+    this.setData({
+      user: storage.getUser(),
+      userProfile: saved,
+      showProfileEditor: false
+    });
+    adapter.showToast('个人资料已更新', 'success');
+  },
+
+  openAccountMenu() {
+    this.exitCatEditMode();
+    adapter.showActionSheet(['切换其他账号', '编辑个人资料', '退出当前登录']).then((res) => {
+      if (res.tapIndex === 0) return this.switchAccount();
+      if (res.tapIndex === 1) return this.openProfileEditor();
+      if (res.tapIndex === 2) return this.logout();
+    }).catch((error) => {
+      if (!adapter.isCancel(error)) adapter.showToast(error.message || '操作失败');
+    });
+  },
+
+  async switchAccount() {
+    try {
+      const res = await adapter.showModal({
+        title: '切换账号',
+        content: '将先退出当前账号，再前往登录页重新授权或切换其他账号。',
+        confirmText: '去切换',
+        cancelText: '取消'
+      });
+      if (!res || !res.confirm) return;
+      await api.logout().catch(() => {});
+      this.renderMineState();
+      api.openLogin();
+    } catch (error) {
+      adapter.showToast(error.message || '切换账号失败，请重试');
+    }
+  },
+
   async logout() {
-    try { await api.logout(); this.setData({ user: null, loggedIn: false }); adapter.showToast('已退出登录'); }
-    catch (error) { adapter.showToast(error.message || '退出失败'); }
+    try {
+      await api.logout();
+      this.renderMineState();
+      adapter.showToast('已退出登录');
+    } catch (error) {
+      adapter.showToast(error.message || '退出失败');
+    }
   }
 });

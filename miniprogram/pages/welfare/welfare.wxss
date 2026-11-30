@@ -99,7 +99,7 @@
 .welfare-task-list { display: flex; flex-direction: column; gap: 14rpx; }
 .welfare-task { display: flex; align-items: center; min-height: 124rpx; padding: 18rpx; border: 3rpx solid #ffffff; border-radius: 24rpx; background: rgba(255, 255, 255, .9); box-shadow: 0 10rpx 22rpx rgba(73, 93, 145, .08); }
 .welfare-task.is-done { opacity: .68; }
-.welfare-task__mark { display: flex; width: 66rpx; height: 66rpx; align-items: center; justify-content: center; flex: 0 0 66rpx; border-radius: 22rpx; background: #e4f0ff; color: #2557d6; font-size: 28rpx; font-weight: 850; }
+.welfare-task__mark { display: flex; width: 66rpx; height: 66rpx; align-items: center; justify-content: center; flex: 0 0 66rpx; border-radius: 22rpx; background: #e4f0ff; color: #5b9bf8; font-size: 28rpx; font-weight: 850; }
 .welfare-task:nth-child(2) .welfare-task__mark { background: #fff0c2; color: #9b6b24; }
 .welfare-task__copy { min-width: 0; margin-left: 16rpx; }
 .welfare-task__title, .welfare-task__desc { display: block; }

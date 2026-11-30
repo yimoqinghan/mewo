@@ -8,6 +8,14 @@ const { decorateCat } = require('../../../utils/cat-profile');
 const { getSpecialSkills, getDefaultExpressionText } = require('../../../services/special-creations');
 const { getActiveCats } = require('../../../utils/cat-archive');
 
+const ASPECT_RATIOS = [
+  { id: '1:1', name: '1:1', desc: '头像表情', box: 'sq' },
+  { id: '3:4', name: '3:4', desc: '竖版海报', box: 'p34' },
+  { id: '4:3', name: '4:3', desc: '横版画册', box: 'l43' },
+  { id: '9:16', name: '9:16', desc: '竖屏满幅', box: 'p916' },
+  { id: '16:9', name: '16:9', desc: '横屏封面', box: 'l169' }
+];
+
 function getDurationNote(duration, model) {
   const target = Number(duration) || 3;
   const min = Number(model?.minDuration || 0);
@@ -34,7 +42,8 @@ Page({
     durationOptions: [3, 5, 8, 10, 15],
     duration: 3,
     durationNote: '默认目标 3 秒；部分模型最低 4 秒，提交时会自动保护。',
-    aspectRatio: '9:16',
+    aspectRatios: ASPECT_RATIOS,
+    aspectRatio: '1:1',
     creationMode: 'template',
     showAllSkills: false,
     visibleSkills: [],
@@ -71,24 +80,27 @@ Page({
     const type = options?.type === 'emoji' ? 'emoji' : 'gif';
     const videoMode = options?.video === '1' && type === 'gif';
     const skills = getSpecialSkills(type, videoMode ? 'short-video' : '');
+    const defaultSkill = skills[0] || null;
+    const defaultCaption = type === 'emoji' && defaultSkill ? getDefaultExpressionText(defaultSkill) : '';
     this.setData({
       type,
       videoMode,
       title: videoMode ? '喵视频' : (type === 'emoji' ? '喵表情' : 'GIF 动起来'),
       subtitle: videoMode ? '围绕喵的日常与想象，创作一段专属短视频。' : (type === 'emoji' ? '把喵的小情绪做成一张有话要说的表情。' : '让喵轻轻动一下，把想说的话也带上。'),
       skills,
-      selectedSkillId: '',
-      selectedSkill: null,
+      selectedSkillId: defaultSkill ? defaultSkill.id : '',
+      selectedSkill: defaultSkill,
       videoModels: [],
       selectedVideoModelId: 'minimax-h3',
       selectedVideoModel: null,
-      duration: 3,
+      duration: Number(defaultSkill?.duration) || 3,
       durationNote: '默认目标 3 秒；部分模型最低 4 秒，提交时会自动保护。',
+      aspectRatio: videoMode ? '9:16' : '1:1',
       creationMode: 'template',
       showAllSkills: false,
       visibleSkills: [],
-      caption: '',
-      captionCount: 0
+      caption: defaultCaption,
+      captionCount: defaultCaption.length
     });
     this.loadModelAvailability(type);
     this.loadCats();
@@ -282,6 +294,12 @@ Page({
     this.setData({ emojiMode, error: '' });
   },
 
+  selectAspectRatio(event) {
+    const aspectRatio = event.currentTarget.dataset.ratio;
+    if (!aspectRatio || this.data.phase === 'generating') return;
+    this.setData({ aspectRatio, error: '' });
+  },
+
   selectedAssetId() {
     const photo = this.data.catPhotos.find((item) => item.path === this.data.sourcePath);
     if (photo?.assetId) return photo.assetId;
@@ -342,7 +360,7 @@ Page({
           prompt: this.data.creationMode === 'custom' ? this.data.caption.trim() : '',
           skillId: this.data.creationMode === 'template' ? this.data.selectedSkill.id : '',
           skillPrompt: this.data.creationMode === 'template' ? this.data.selectedSkill.prompt : '',
-          aspectRatio: this.data.videoMode ? this.data.aspectRatio : '1:1',
+          aspectRatio: this.data.aspectRatio || (this.data.videoMode ? '9:16' : '1:1'),
           duration: this.data.videoMode ? this.data.duration : undefined,
           model: this.data.videoMode ? this.data.selectedVideoModelId : undefined,
           negativePrompt: '水印、乱码、错误的猫咪肢体、重复主体、过度复杂背景'

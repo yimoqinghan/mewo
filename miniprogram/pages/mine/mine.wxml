@@ -1,33 +1,178 @@
-<view class="page mine-page">
-  <view class="profile-card">
-    <view class="profile-card__avatar">{{loggedIn ? '喵' : '言'}}</view>
-    <view>
-      <text class="profile-card__eyebrow">MEOW HOME</text>
-      <text class="profile-card__name">{{loggedIn ? (user.displayName || '言喵用户') : '登录言喵'}}</text>
-      <text class="profile-card__desc">{{loggedIn ? (user.phoneMasked || '账号已同步') : '登录后同步宠物与作品'}}</text>
-    </view>
-    <button wx:if="{{!loggedIn}}" class="profile-login" bindtap="login">登录</button>
-    <button wx:else class="profile-login" bindtap="logout">退出</button>
-  </view>
-
-  <view class="welfare-entry-card" bindtap="openWelfare">
-    <view class="welfare-entry-card__top">
-      <view>
-        <text class="welfare-entry-card__eyebrow">MEOW REWARDS</text>
-        <text class="welfare-entry-card__title">每日福利</text>
+<view class="page mine-page" bindtap="exitCatEditMode">
+  <!-- 1. 顶部轻盈氛围身份条（点击编辑资料，默认喵脚印占位与随机昵称，右侧支持切换账号） -->
+  <view class="mine-hero-bar">
+    <view class="mine-hero-bar__user" catchtap="openProfileEditor">
+      <view class="mine-hero-bar__avatar {{userProfile.avatar ? 'has-img' : ''}}">
+        <image wx:if="{{userProfile.avatar}}" class="mine-hero-bar__avatar-img" src="{{userProfile.avatar}}" mode="aspectFill" />
+        <view wx:else class="mine-hero-bar__paw ui-paw-icon"></view>
       </view>
-      <view class="welfare-entry-card__coin"><image class="welfare-entry-card__coin-icon" src="{{coinIcon}}" mode="aspectFit" /><text>{{welfare.coins}} 喵币</text></view>
+      <view class="mine-hero-bar__copy">
+        <view class="mine-hero-bar__name-row">
+          <text class="mine-hero-bar__name">{{userProfile.nickname || '言喵铲屎官'}}</text>
+          <text class="mine-hero-bar__edit-icon">✎</text>
+        </view>
+        <text class="mine-hero-bar__desc">{{userProfile.signature || '点击设置个人签名，和猫一起把日子过可爱'}}</text>
+      </view>
     </view>
-    <text class="welfare-entry-card__desc">签到和参加喵活动，攒下专属喵币</text>
-    <view class="welfare-entry-card__bottom">
-      <text>{{welfare.checkedIn ? '今日已签到' : '今日签到 +20 喵币'}}</text>
-      <text class="welfare-entry-card__arrow">去赚喵币 ›</text>
+    <view class="mine-hero-bar__right">
+      <view class="mine-hero-bar__coin" catchtap="openWelfare">
+        <image class="mine-hero-bar__coin-img" src="{{coinIcon}}" mode="aspectFit" />
+        <text>{{welfare.coins}}</text>
+      </view>
+      <button wx:if="{{!loggedIn}}" class="mine-hero-bar__auth" catchtap="login">登录</button>
+      <button wx:else class="mine-hero-bar__auth mine-hero-bar__auth--ghost" catchtap="openAccountMenu">切换账号</button>
     </view>
   </view>
 
-  <view class="settings-list">
-    <view class="setting-row" wx:for="{{sections}}" wx:key="title">
+  <!-- 2. C 位主角舞台：吾家喵盲盒立牌陈列台 + 主角操作舱（融合数据指标） -->
+  <view class="my-cats-stage">
+    <view class="my-cats-card__head">
       <view>
+        <text class="my-cats-card__title">吾家喵</text>
+        <text class="my-cats-card__sub">轻点切换主角 · 长按可删除</text>
+      </view>
+      <button class="my-cats-card__add" catchtap="addCat">＋ 添加猫咪</button>
+    </view>
+
+    <block wx:if="{{cats.length}}">
+      <view class="standee-shelf {{cats.length === 1 ? 'standee-shelf--single' : (cats.length === 2 ? 'standee-shelf--duo' : 'standee-shelf--multi')}}">
+        <view
+          wx:for="{{cats}}"
+          wx:key="id"
+          class="standee-card {{item.id === currentCatId ? 'is-active' : ''}} {{deletingCatId === item.id ? 'mine-cat-tile--editing' : ''}}"
+          data-id="{{item.id}}"
+          catchtap="onCatCardTap"
+          bindlongpress="enterCatEditMode"
+        >
+          <view
+            wx:if="{{deletingCatId === item.id}}"
+            class="mine-cat-tile__delete"
+            data-id="{{item.id}}"
+            data-name="{{item.name}}"
+            catchtap="deleteCatInEditMode"
+            aria-label="删除猫咪"
+          >×</view>
+
+          <view wx:if="{{item.id === currentCatId}}" class="standee-card__paw ui-paw-badge ui-paw-badge--sm" aria-label="已选中">
+            <view class="ui-paw-icon ui-paw-icon--sm"></view>
+          </view>
+
+          <view class="standee-card__stage {{item.is3dVisual ? 'is-3d' : ''}}">
+            <view class="standee-card__glow"></view>
+            <image
+              class="standee-card__img"
+              src="{{item.displayVisual}}"
+              mode="{{item.is3dVisual ? 'aspectFit' : 'aspectFill'}}"
+              data-id="{{item.id}}"
+              binderror="onCatVisualError"
+            />
+            <view wx:if="{{item.is3dVisual}}" class="standee-card__floor"></view>
+          </view>
+
+          <view class="standee-card__pedestal">
+            <text class="standee-card__name">{{item.name}}</text>
+            <text wx:if="{{item.id === currentCatId}}" class="standee-card__dot"></text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 主角操作舱 + 融合小档案数据条 -->
+      <view wx:if="{{currentCat}}" class="standee-dock">
+        <view class="standee-dock__top">
+          <view class="standee-dock__info" catchtap="openCurrentProfile">
+            <view class="standee-dock__title-row">
+              <text class="standee-dock__name">{{currentCat.name}}</text>
+              <text class="standee-dock__tag">当前主角</text>
+            </view>
+            <text class="standee-dock__meta">{{currentCat.breed || '言喵小主角'}} · {{currentCat.ageText}}</text>
+          </view>
+          <view class="standee-dock__actions">
+            <view class="standee-dock__btn standee-dock__btn--ghost" catchtap="openCurrentProfile">档案</view>
+            <view
+              class="standee-dock__btn standee-dock__btn--dress"
+              data-id="{{currentCat.id}}"
+              catchtap="redressCat"
+            >✦ {{currentCat.avatar3d ? '换装' : '生成 3D'}}</view>
+          </view>
+        </view>
+
+        <view class="standee-dock__metrics">
+          <view class="dock-metric" catchtap="openWorks">
+            <text class="dock-metric__val">{{stats.worksCount}}</text>
+            <text class="dock-metric__label">AI 作品</text>
+          </view>
+          <view class="dock-metric__sep"></view>
+          <view class="dock-metric" catchtap="openCurrentProfile">
+            <text class="dock-metric__val">{{stats.photosCount}}</text>
+            <text class="dock-metric__label">档案照片</text>
+          </view>
+          <view class="dock-metric__sep"></view>
+          <view class="dock-metric" catchtap="openWelfare">
+            <text class="dock-metric__val">{{welfare.streak}}天</text>
+            <text class="dock-metric__label">连续陪伴</text>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <view wx:else class="my-cats-empty" catchtap="addCat">
+      <text>点击右上角，添加你的第一只吾家喵</text>
+    </view>
+  </view>
+
+  <!-- 3. 不对称 Bento 复合功能区：左大卡（每日福利）+ 右双小卡（反馈/共创） -->
+  <view class="mine-bento-grid">
+    <view class="bento-welfare" bindtap="openWelfare">
+      <view class="bento-welfare__head">
+        <text class="bento-welfare__eyebrow">REWARDS</text>
+        <view class="bento-welfare__pill">{{welfare.checkedIn ? '已签到' : '+20 喵币'}}</view>
+      </view>
+      <text class="bento-welfare__title">每日福利</text>
+      <text class="bento-welfare__desc">签到领喵币，解锁更多玩法</text>
+      <view class="bento-welfare__foot">
+        <view class="bento-welfare__coin">
+          <image class="bento-welfare__coin-icon" src="{{coinIcon}}" mode="aspectFit" />
+          <text class="bento-welfare__coin-num">{{welfare.coins}}</text>
+        </view>
+        <text class="bento-welfare__go">去领取 ›</text>
+      </view>
+    </view>
+
+    <view class="bento-side-col">
+      <view class="bento-mini bento-mini--blue" data-type="feedback" bindtap="openFeedback">
+        <view class="bento-mini__top">
+          <text class="bento-mini__title">问题反馈</text>
+          <text class="bento-mini__arrow">›</text>
+        </view>
+        <text class="bento-mini__desc">Bug · 体验报错</text>
+      </view>
+      <view class="bento-mini bento-mini--pink" data-type="suggestion" bindtap="openFeedback">
+        <view class="bento-mini__top">
+          <text class="bento-mini__title">产品共创</text>
+          <text class="bento-mini__arrow">›</text>
+        </view>
+        <text class="bento-mini__desc">功能许愿 · 脑洞投稿</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 3.5 爱心领养 / 喵缘转送专栏入口 -->
+  <view class="adoption-banner" bindtap="openAdoption">
+    <view class="adoption-banner__heart">♥</view>
+    <view class="adoption-banner__copy">
+      <view class="adoption-banner__title-row">
+        <text class="adoption-banner__title">爱心领养 · 喵缘转送</text>
+        <text class="adoption-banner__tag">社区专栏</text>
+      </view>
+      <text class="adoption-banner__desc">无法继续陪伴时，在这里为小喵寻找温暖有缘人并留言交流</text>
+    </view>
+    <text class="adoption-banner__cta">去看看 ›</text>
+  </view>
+
+  <!-- 4. 极简磨砂设置组 -->
+  <view class="settings-list">
+    <view class="setting-row" wx:for="{{sections}}" wx:key="key" data-key="{{item.key}}" bindtap="onSectionTap">
+      <view class="setting-row__copy">
         <text class="setting-row__title">{{item.title}}</text>
         <text class="setting-row__desc">{{item.desc}}</text>
       </view>
@@ -35,31 +180,58 @@
     </view>
   </view>
 
-  <view class="feedback-entry-card">
-    <view class="feedback-entry-card__head">
-      <view>
-        <text class="feedback-entry-card__title">一起把言喵变好玩</text>
-        <text class="feedback-entry-card__desc">遇到问题，或有新的猫咪脑洞，都可以告诉我们</text>
-      </view>
-      <text class="feedback-entry-card__mark">共创</text>
-    </view>
-    <view class="feedback-entry-actions">
-      <view class="feedback-entry-action" data-type="feedback" bindtap="openFeedback">
-        <text class="feedback-entry-action__title">问题反馈</text>
-        <text class="feedback-entry-action__desc">Bug · 体验报错</text>
-        <text class="feedback-entry-action__arrow">›</text>
-      </view>
-      <view class="feedback-entry-action feedback-entry-action--pink" data-type="suggestion" bindtap="openFeedback">
-        <text class="feedback-entry-action__title">产品建议</text>
-        <text class="feedback-entry-action__desc">功能许愿 · 脑洞投稿</text>
-        <text class="feedback-entry-action__arrow">›</text>
-      </view>
-    </view>
+  <!-- 5. 底部轻盈安心注脚 -->
+  <view class="mine-privacy-foot">
+    <text class="mine-privacy-foot__text">✦ 照片、档案与作品默认仅你可见，主动分享才会离开言喵的小窝</text>
   </view>
 
-  <view class="notice-card">
-    <text class="notice-card__title">给你的安心说明</text>
-    <text class="notice-card__text">照片、宠物资料和生成作品默认只对你可见。只有当你主动下载或分享时，它才会离开言喵的小窝。</text>
+  <!-- 个人信息编辑半屏抽屉 -->
+  <view wx:if="{{showProfileEditor}}" class="profile-sheet-mask" catchtap="closeProfileEditor">
+    <view class="profile-sheet" catchtap="stopTap">
+      <view class="profile-sheet__head">
+        <text class="profile-sheet__cancel" catchtap="closeProfileEditor">取消</text>
+        <text class="profile-sheet__title">编辑个人资料</text>
+        <text class="profile-sheet__save" catchtap="saveProfileEditor">保存</text>
+      </view>
+
+      <view class="profile-sheet__avatar-wrap">
+        <button class="profile-sheet__avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+          <image wx:if="{{editProfile.avatar}}" class="profile-sheet__avatar-img" src="{{editProfile.avatar}}" mode="aspectFill" />
+          <view wx:else class="profile-sheet__avatar-paw ui-paw-icon"></view>
+          <text class="profile-sheet__avatar-tip">换头像</text>
+        </button>
+        <text class="profile-sheet__album-link" catchtap="chooseAvatarFromAlbum">从相册选择照片</text>
+      </view>
+
+      <view class="profile-sheet__field">
+        <view class="profile-sheet__label-row">
+          <text class="profile-sheet__label">昵称</text>
+          <text class="profile-sheet__random" catchtap="randomizeNickname">✦ 随机换一个</text>
+        </view>
+        <input
+          class="profile-sheet__input"
+          type="nickname"
+          maxlength="20"
+          placeholder="输入你的言喵昵称"
+          value="{{editProfile.nickname}}"
+          bindinput="onProfileNicknameInput"
+        />
+      </view>
+
+      <view class="profile-sheet__field">
+        <view class="profile-sheet__label-row">
+          <text class="profile-sheet__label">个人签名</text>
+          <text class="profile-sheet__count">{{editProfile.signature.length}}/40</text>
+        </view>
+        <textarea
+          class="profile-sheet__textarea"
+          maxlength="40"
+          placeholder="写一句和猫咪有关的小签名吧～"
+          value="{{editProfile.signature}}"
+          bindinput="onProfileSignatureInput"
+        />
+      </view>
+    </view>
   </view>
 </view>
 <bottom-nav active="mine" />

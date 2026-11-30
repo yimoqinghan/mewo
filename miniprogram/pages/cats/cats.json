@@ -1,6 +1,6 @@
 {
   "navigationBarTitleText": "猫咪档案",
-  "navigationBarBackgroundColor": "#B8D7FF",
+  "navigationBarBackgroundColor": "#D4E8FF",
   "usingComponents": {
     "bottom-nav": "/components/bottom-nav/bottom-nav"
   }

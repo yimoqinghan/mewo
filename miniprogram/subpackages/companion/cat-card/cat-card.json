@@ -1,4 +1,7 @@
 {
   "navigationStyle": "custom",
-  "disableScroll": false
+  "disableScroll": false,
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header"
+  }
 }

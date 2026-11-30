@@ -20,6 +20,23 @@ function formatWorkTime(value) {
   return `${date.getFullYear()}年${pad(date.getMonth() + 1)}月${pad(date.getDate())}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+function formatShortWorkTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (number) => String(number).padStart(2, '0');
+  return `${date.getMonth() + 1}月${date.getDate()}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function splitMasonryColumns(items = []) {
+  const left = [];
+  const right = [];
+  items.forEach((item, index) => {
+    if (index % 2 === 0) left.push(item);
+    else right.push(item);
+  });
+  return { leftWorks: left, rightWorks: right };
+}
+
 function getCategoryId(work) {
   const key = String(work.templateKey || work.type || '').toLowerCase();
   if (work.outputMime === 'video/mp4' || key.includes('video')) return 'video';
@@ -43,9 +60,10 @@ function decorateWork(work) {
     imageReady: Boolean(work.imageReady),
     imageError: Boolean(work.imageError),
     templateName: work.templateName || work.title || '宠物创作',
-    catName: work.catName || (work.cats || []).map((cat) => cat.name).join('、') || '当前猫咪',
+    catName: work.catName || (work.cats || []).map((cat) => cat.name).join('、') || '小猫咪',
     text: work.text || work.body || '把今天的可爱留住。',
-    createdAtLabel: formatWorkTime(work.createdAt || work.created_at)
+    createdAtLabel: formatWorkTime(work.createdAt || work.created_at),
+    shortTimeLabel: formatShortWorkTime(work.createdAt || work.created_at)
   };
 }
 
@@ -53,6 +71,8 @@ Page({
   data: {
     works: [],
     filteredWorks: [],
+    leftWorks: [],
+    rightWorks: [],
     selectedCategory: 'all',
     categories: CATEGORY_META.map((item) => ({ ...item, count: 0 })),
     loadingMore: false,
@@ -69,7 +89,8 @@ Page({
       ...item,
       count: item.id === 'all' ? normalized.length : normalized.filter((work) => work.categoryId === item.id).length
     }));
-    this.setData({ works: normalized, filteredWorks, categories, selectedCategory });
+    const { leftWorks, rightWorks } = splitMasonryColumns(filteredWorks);
+    this.setData({ works: normalized, filteredWorks, leftWorks, rightWorks, categories, selectedCategory });
   },
 
   selectCategory(event) {
@@ -91,8 +112,9 @@ Page({
       : item);
     const works = update(this.data.works);
     const filteredWorks = update(this.data.filteredWorks);
+    const { leftWorks, rightWorks } = splitMasonryColumns(filteredWorks);
     storage.saveWorks(works);
-    this.setData({ works, filteredWorks });
+    this.setData({ works, filteredWorks, leftWorks, rightWorks });
   },
 
   handleWorkImageLoad(event) {

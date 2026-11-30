@@ -1,12 +1,19 @@
 const adapter = require('../../utils/adapter');
 const { asset } = require('../../utils/assets');
 
+const TAB_ROUTES = {
+  home: '/pages/index/index',
+  cats: '/pages/cats/cats',
+  works: '/subpackages/creation/works/works',
+  mine: '/pages/mine/mine'
+};
+
 Component({
   data: {
     assets: {
       home: asset('design-webp/ui/bottom-nav-home-generated.png'),
       archive: asset('design-webp/ui/bottom-nav-archive-generated.png'),
-      create: asset('design-webp/ui/bottom-nav-create-generated.png'),
+      video: asset('design-webp/ui/bottom-nav-video-paw-v2.png'),
       works: asset('design-webp/ui/bottom-nav-works-generated.png'),
       mine: asset('design-webp/ui/bottom-nav-mine-generated.png')
     }
@@ -15,29 +22,46 @@ Component({
   properties: {
     active: {
       type: String,
-      value: 'create'
+      value: 'home'
     }
   },
 
   methods: {
+    switchPrimary(key) {
+      if (this.properties.active === key || this._switching) return;
+      const url = TAB_ROUTES[key];
+      if (!url) return;
+      this._switching = true;
+      // 使用 redirectTo 替代 reLaunch，避免销毁整个页面栈导致白屏闪烁
+      adapter.redirectTo(url)
+        .catch(() => adapter.reLaunch(url).catch(() => {}))
+        .finally(() => {
+          this._switching = false;
+        });
+    },
+
     goHome() {
-      adapter.reLaunch('/pages/index/index').catch(() => {});
+      this.switchPrimary('home');
     },
 
     goCats() {
-      adapter.reLaunch('/pages/cats/cats').catch(() => {});
+      this.switchPrimary('cats');
     },
 
     goWorks() {
-      adapter.reLaunch('/subpackages/creation/works/works').catch(() => {});
+      this.switchPrimary('works');
     },
 
     goMine() {
-      adapter.reLaunch('/pages/mine/mine').catch(() => {});
+      this.switchPrimary('mine');
     },
 
-    goCreate() {
-      adapter.navigateTo('/subpackages/creation/create/create').catch(() => {});
+    goVideo() {
+      if (this.properties.active === 'video') return;
+      adapter.navigateTo('/subpackages/creation/video-feed/video-feed', {
+        animationType: 'none',
+        animationDuration: 0
+      }).catch(() => {});
     }
   }
 });

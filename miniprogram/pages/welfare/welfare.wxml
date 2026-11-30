@@ -1,12 +1,5 @@
 <view class="welfare-page">
-  <view class="welfare-topbar">
-    <button class="welfare-back" bindtap="goBack" aria-label="返回">‹</button>
-    <view class="welfare-topbar__copy">
-      <text class="welfare-eyebrow">MEOW REWARDS</text>
-      <text class="welfare-title">每日福利</text>
-    </view>
-    <text class="welfare-topbar__tag">喵币簿</text>
-  </view>
+  <page-header title="每日福利" subtitle="签到和参与活动，攒下专属喵币" />
 
   <view class="welfare-balance-card">
     <view class="welfare-balance-card__head">

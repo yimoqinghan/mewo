@@ -5,6 +5,19 @@ const { TOP_CHAT_MODELS, personaText } = require('../../../services/chat');
 const { asset } = require('../../../utils/assets');
 const { mergeMessages, sortMessages } = require('../../../utils/chat-history');
 const { getActiveCats } = require('../../../utils/cat-archive');
+const { decorateCat } = require('../../../utils/cat-profile');
+
+function formatShortTime(timestamp) {
+  const ts = Number(timestamp);
+  if (!ts) return '';
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) return '';
+  const now = new Date();
+  const pad = (v) => String(v).padStart(2, '0');
+  const sameDay = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+  if (sameDay) return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${date.getMonth() + 1}月${date.getDate()}日`;
+}
 
 function safeMessage(text, role) {
   return {
@@ -33,6 +46,8 @@ const THINKING_LINES = [
 
 Page({
   data: {
+    viewMode: 'list', // list | room
+    conversations: [],
     cats: [],
     currentCat: null,
     messages: [],
@@ -41,6 +56,7 @@ Page({
     selectedModelId: TOP_CHAT_MODELS[0].id,
     selectedModel: TOP_CHAT_MODELS[0],
     showModelPicker: false,
+    showCatPicker: false,
     lastMessageId: '',
     locked: false,
     isVip: false,
@@ -56,14 +72,48 @@ Page({
 
   async onShow() {
     if (!this.loaded) await this.loadCats();
-    else if (this.data.currentCat && !this.sending) this.refreshChatHistory(this.data.currentCat.id);
+    else if (this.data.viewMode === 'room' && this.data.currentCat && !this.sending) {
+      this.refreshChatHistory(this.data.currentCat.id);
+    } else if (this.data.cats.length) {
+      this.setData({ conversations: this.buildConversationList(this.data.cats) });
+    }
     this.loadQuota();
+  },
+
+  buildConversationList(cats = []) {
+    const fallback = asset('design-webp/cat-home-cool-stand.webp');
+    const items = cats.map((cat) => {
+      const decorated = decorateCat(cat);
+      const displayAvatar = decorated.avatar3d || decorated.avatar || fallback;
+      const is3d = Boolean(decorated.avatar3d || String(displayAvatar).includes('cat-home-cool-stand'));
+      const history = sortMessages(storage.getChatMessages(cat.id) || []);
+      const last = history[history.length - 1] || null;
+      const lastText = last ? String(last.text || '').replace(/\s+/g, ' ') : '还没有聊过天，点我打声招呼吧～';
+      const lastTs = Number(last?.createdAt) || 0;
+      const pickerMeta = last ? lastText.slice(0, 18) : (decorated.personality || decorated.breed || '点击开始专属聊天');
+      return {
+        ...decorated,
+        avatar: displayAvatar,
+        displayAvatar,
+        is3d,
+        lastMessage: lastText,
+        lastTimeText: formatShortTime(lastTs),
+        lastTs,
+        messageCount: history.length,
+        pickerMeta
+      };
+    });
+    return items.sort((a, b) => (b.lastTs || 0) - (a.lastTs || 0));
   },
 
   async refreshChatHistory(catId) {
     const messages = await this.loadChatHistory(catId);
     if (this.data.currentCat?.id !== catId) return;
-    this.setData({ messages, lastMessageId: this.lastMessageId(messages) });
+    this.setData({
+      messages,
+      lastMessageId: this.lastMessageId(messages),
+      conversations: this.buildConversationList(this.data.cats)
+    });
   },
 
   async loadQuota() {
@@ -92,28 +142,75 @@ Page({
     }
 
     if (!cats.length) {
-      this.setData({ cats: [], currentCat: null, locked: true });
+      this.setData({ cats: [], conversations: [], currentCat: null, locked: true });
       return;
     }
 
-    const currentId = this.requestedCatId || storage.getCurrentCatId() || cats[0].id;
-    const rawCat = cats.find((cat) => cat.id === currentId) || cats[0];
-    const currentCat = { ...rawCat, avatar: rawCat.avatar?.url || rawCat.avatar || asset('design-webp/cat-home.webp') };
-    storage.setCurrentCatId(currentCat.id);
     const storedModelId = storage.getChatModel();
     const selectedModel = TOP_CHAT_MODELS.find((model) => model.id === storedModelId) || TOP_CHAT_MODELS[0];
     const selectedModelId = selectedModel.id;
-    // 旧版本保存过展示名别名，升级后统一迁移到真实上游模型 ID。
     if (storedModelId !== selectedModelId) storage.setChatModel(selectedModelId);
-    const messages = await this.loadChatHistory(currentCat.id);
+
+    const conversations = this.buildConversationList(cats);
+
+    // 若携带指定 catId 则直达专属聊天室，否则默认先进入「喵消息列表」
+    if (this.requestedCatId) {
+      const target = conversations.find((c) => c.id === this.requestedCatId) || conversations[0];
+      const messages = await this.loadChatHistory(target.id);
+      this.setData({
+        cats: conversations,
+        conversations: this.buildConversationList(conversations),
+        currentCat: target,
+        viewMode: 'room',
+        locked: false,
+        messages,
+        lastMessageId: this.lastMessageId(messages),
+        selectedModelId: selectedModel.id,
+        selectedModel
+      });
+      return;
+    }
+
     this.setData({
-      cats,
-      currentCat,
+      cats: conversations,
+      conversations,
+      currentCat: null,
+      viewMode: 'list',
       locked: false,
-      messages,
-      lastMessageId: this.lastMessageId(messages),
+      messages: [],
+      lastMessageId: '',
       selectedModelId: selectedModel.id,
       selectedModel
+    });
+  },
+
+  async openConversation(event) {
+    const catId = event.currentTarget.dataset.id;
+    if (!catId) return;
+    const target = this.data.cats.find((c) => c.id === catId);
+    if (!target) return;
+    this.setData({
+      currentCat: target,
+      viewMode: 'room',
+      showModelPicker: false,
+      showCatPicker: false,
+      messages: this.decorateMessages(sortMessages(storage.getChatMessages(catId) || []))
+    });
+    const messages = await this.loadChatHistory(catId);
+    if (this.data.currentCat?.id !== catId) return;
+    this.setData({
+      messages,
+      lastMessageId: this.lastMessageId(messages),
+      conversations: this.buildConversationList(this.data.cats)
+    });
+  },
+
+  backToList() {
+    this.setData({
+      viewMode: 'list',
+      showModelPicker: false,
+      showCatPicker: false,
+      conversations: this.buildConversationList(this.data.cats)
     });
   },
 
@@ -188,26 +285,71 @@ Page({
 
   async selectCat(event) {
     const catId = event.currentTarget.dataset.id;
-    const rawCat = this.data.cats.find((cat) => cat.id === catId);
-    const currentCat = rawCat && { ...rawCat, avatar: rawCat.avatar?.url || rawCat.avatar || asset('design-webp/cat-home.webp') };
+    const currentCat = this.data.cats.find((cat) => cat.id === catId);
     if (!currentCat) return;
-    storage.setCurrentCatId(catId);
     const messages = await this.loadChatHistory(catId);
-    this.setData({ currentCat, messages, lastMessageId: this.lastMessageId(messages) });
+    this.setData({
+      currentCat,
+      messages,
+      lastMessageId: this.lastMessageId(messages),
+      conversations: this.buildConversationList(this.data.cats)
+    });
+  },
+
+  openCatPicker() {
+    this.setData({
+      cats: this.buildConversationList(this.data.cats),
+      showCatPicker: true,
+      showModelPicker: false
+    });
+  },
+
+  closeCatPicker() {
+    this.setData({ showCatPicker: false });
+  },
+
+  async onPickCat(event) {
+    const catId = event.detail?.id;
+    this.setData({ showCatPicker: false });
+    if (!catId || catId === this.data.currentCat?.id) return;
+    const target = this.data.cats.find((cat) => cat.id === catId);
+    if (!target) return;
+    // 仅切换本页聊天对象及其专属记录，绝不改动外部全局主角
+    this.setData({
+      currentCat: target,
+      messages: this.decorateMessages(sortMessages(storage.getChatMessages(catId) || []))
+    });
+    const messages = await this.loadChatHistory(catId);
+    if (this.data.currentCat?.id !== catId) return;
+    this.setData({
+      messages,
+      lastMessageId: this.lastMessageId(messages),
+      conversations: this.buildConversationList(this.data.cats)
+    });
   },
 
   async selectCatFromPicker(event) {
     const index = Number(event.detail.value);
-    const currentCat = this.data.cats[index];
-    if (!currentCat) return;
-    storage.setCurrentCatId(currentCat.id);
-    const messages = await this.loadChatHistory(currentCat.id);
-    this.setData({ currentCat: { ...currentCat, avatar: currentCat.avatar?.url || currentCat.avatar || asset('design-webp/cat-home.webp') }, messages, lastMessageId: this.lastMessageId(messages) });
+    const target = this.data.cats[index];
+    if (!target) return;
+    const messages = await this.loadChatHistory(target.id);
+    this.setData({
+      currentCat: target,
+      messages,
+      lastMessageId: this.lastMessageId(messages),
+      conversations: this.buildConversationList(this.data.cats)
+    });
   },
 
   lastMessageId(messages) {
-    const item = messages && messages[messages.length - 1];
+    const item = messages && messages.length ? messages[messages.length - 1] : null;
     return item ? `message-${item.id}` : '';
+  },
+
+  sendQuickPrompt(event) {
+    const text = String(event.currentTarget.dataset.text || '').trim();
+    if (!text || this.data.sending) return;
+    this.setData({ draft: text }, () => this.send());
   },
 
   toggleModelPicker() {

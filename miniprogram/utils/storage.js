@@ -36,6 +36,25 @@ function addWelfareReward(state, amount, label, source) {
   };
 }
 
+const RANDOM_NICKNAME_PREFIXES = [
+  '奶盖铲屎官',
+  '肉垫收藏家',
+  '橘座小跟班',
+  '踩奶观察员',
+  '罐头调度师',
+  '呼噜记录员',
+  '喵星信号员',
+  '软垫投喂官',
+  '小鱼干大王',
+  '午睡陪护员'
+];
+
+function generateRandomNickname() {
+  const prefix = RANDOM_NICKNAME_PREFIXES[Math.floor(Math.random() * RANDOM_NICKNAME_PREFIXES.length)];
+  const code = String(Math.floor(1000 + Math.random() * 9000));
+  return `${prefix}·${code}`;
+}
+
 function write(name, value) {
   if (!adapter.storageSet(key(name), value)) throw new Error('设备存储空间不足，请清理后重试');
 }
@@ -43,6 +62,41 @@ module.exports = {
   getUser: currentUser,
   setUser(user) { if (!adapter.storageSet('ym_user', user)) throw new Error('登录信息保存失败'); },
   clearUser() { adapter.storageRemove('ym_user'); photoDraft = ''; },
+  generateRandomNickname,
+  getUserProfile() {
+    const saved = adapter.storageGet(key('user_profile'), null);
+    if (saved && typeof saved === 'object' && saved.nickname) {
+      return {
+        nickname: String(saved.nickname || '').trim(),
+        avatar: String(saved.avatar || '').trim(),
+        signature: String(saved.signature || '').trim()
+      };
+    }
+    const user = currentUser();
+    const rawName = String(user?.displayName || '').trim();
+    const isGeneric = !rawName || rawName === '言喵用户' || rawName === '微信用户';
+    const initial = {
+      nickname: isGeneric ? generateRandomNickname() : rawName,
+      avatar: String(user?.avatarUrl || saved?.avatar || '').trim(),
+      signature: String(saved?.signature || '').trim()
+    };
+    try { write('user_profile', initial); } catch (error) { /* 忽略存储异常 */ }
+    return initial;
+  },
+  saveUserProfile(patch = {}) {
+    const prev = module.exports.getUserProfile();
+    const next = {
+      nickname: String(patch.nickname !== undefined ? patch.nickname : prev.nickname).trim() || generateRandomNickname(),
+      avatar: String(patch.avatar !== undefined ? patch.avatar : prev.avatar).trim(),
+      signature: String(patch.signature !== undefined ? patch.signature : prev.signature).trim().slice(0, 40)
+    };
+    write('user_profile', next);
+    const user = currentUser();
+    if (user && typeof user === 'object') {
+      adapter.storageSet('ym_user', { ...user, displayName: next.nickname, avatarUrl: next.avatar || user.avatarUrl || '' });
+    }
+    return next;
+  },
   getCats: () => adapter.storageGet(key('cats'), []),
   saveCats: cats => write('cats', cats),
   mergeCatLocal(catId, patch) {
@@ -71,6 +125,86 @@ module.exports = {
   saveFeedbackRecords: records => write('feedback_records', records),
   getCalendarEvents: () => adapter.storageGet(key('calendar_events'), []),
   saveCalendarEvents: events => write('calendar_events', Array.isArray(events) ? events : []),
+  getLedgerEntries: () => adapter.storageGet(key('cat_ledger_entries'), []),
+  saveLedgerEntries: entries => write('cat_ledger_entries', Array.isArray(entries) ? entries : []),
+  getCareRecords(catId, tool) {
+    const all = adapter.storageGet(key('cat_care_records'), {});
+    const bucket = all && typeof all === 'object' ? all[`${catId || 'default'}_${tool || 'vaccine'}`] : [];
+    return Array.isArray(bucket) ? bucket : [];
+  },
+  addCareRecord(catId, tool, record) {
+    const all = adapter.storageGet(key('cat_care_records'), {});
+    const safeAll = all && typeof all === 'object' ? { ...all } : {};
+    const bucketKey = `${catId || 'default'}_${tool || 'vaccine'}`;
+    const prev = Array.isArray(safeAll[bucketKey]) ? safeAll[bucketKey] : [];
+    const entry = {
+      id: `care-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      createdAt: Date.now(),
+      ...record
+    };
+    const next = [entry, ...prev].slice(0, 60);
+    safeAll[bucketKey] = next;
+    write('cat_care_records', safeAll);
+    return next;
+  },
+  deleteCareRecord(catId, tool, recordId) {
+    const all = adapter.storageGet(key('cat_care_records'), {});
+    const safeAll = all && typeof all === 'object' ? { ...all } : {};
+    const bucketKey = `${catId || 'default'}_${tool || 'vaccine'}`;
+    const prev = Array.isArray(safeAll[bucketKey]) ? safeAll[bucketKey] : [];
+    const next = prev.filter((item) => item.id !== recordId);
+    safeAll[bucketKey] = next;
+    write('cat_care_records', safeAll);
+    return next;
+  },
+  getAdoptionPosts() {
+    const list = adapter.storageGet('ym_community_adoption_posts', []);
+    return Array.isArray(list) ? list : [];
+  },
+  saveAdoptionPosts(posts) {
+    if (!adapter.storageSet('ym_community_adoption_posts', Array.isArray(posts) ? posts : [])) {
+      throw new Error('保存领养信息失败');
+    }
+  },
+  addAdoptionPost(post) {
+    const list = module.exports.getAdoptionPosts();
+    const entry = {
+      id: `adopt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      status: 'open',
+      comments: [],
+      createdAt: Date.now(),
+      ...post
+    };
+    const next = [entry, ...list].slice(0, 60);
+    module.exports.saveAdoptionPosts(next);
+    return next;
+  },
+  addAdoptionComment(postId, comment) {
+    const list = module.exports.getAdoptionPosts();
+    const next = list.map((item) => {
+      if (item.id !== postId) return item;
+      const comments = Array.isArray(item.comments) ? item.comments : [];
+      return {
+        ...item,
+        comments: [
+          {
+            id: `cmt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            createdAt: Date.now(),
+            ...comment
+          },
+          ...comments
+        ].slice(0, 50)
+      };
+    });
+    module.exports.saveAdoptionPosts(next);
+    return next;
+  },
+  updateAdoptionPostStatus(postId, status) {
+    const list = module.exports.getAdoptionPosts();
+    const next = list.map((item) => (item.id === postId ? { ...item, status } : item));
+    module.exports.saveAdoptionPosts(next);
+    return next;
+  },
   getTraceRecords: () => adapter.storageGet(key('trace_records'), []),
   saveTraceRecords: records => write('trace_records', Array.isArray(records) ? records : []),
   getWelfareState: () => normalizeWelfareState(adapter.storageGet(key('welfare_state'), null)),
@@ -138,6 +272,30 @@ module.exports = {
   saveChatMessages: (catId, messages) => write(`chat_messages_${catId}`, messages),
   getChatModel: () => adapter.storageGet(key('chat_model'), ''),
   setChatModel: modelId => write('chat_model', modelId),
+  getCustomBreeds: () => {
+    const list = adapter.storageGet(key('custom_breeds'), []);
+    return Array.isArray(list) ? list.filter((item) => item && item.name) : [];
+  },
+  addCustomBreed(name, icon = '') {
+    const cleanName = String(name || '').trim().slice(0, 20);
+    if (!cleanName) return module.exports.getCustomBreeds();
+    const existing = module.exports.getCustomBreeds().filter((item) => item.name !== cleanName);
+    const next = [{ name: cleanName, icon: icon || '', custom: true, createdAt: Date.now() }, ...existing].slice(0, 30);
+    write('custom_breeds', next);
+    return next;
+  },
+  getCustomTags: () => {
+    const list = adapter.storageGet(key('custom_personality_tags'), []);
+    return Array.isArray(list) ? list.filter((item) => typeof item === 'string' && item.trim()) : [];
+  },
+  addCustomTag(tag) {
+    const clean = String(tag || '').trim().slice(0, 8);
+    if (!clean) return module.exports.getCustomTags();
+    const existing = module.exports.getCustomTags().filter((item) => item !== clean);
+    const next = [clean, ...existing].slice(0, 20);
+    write('custom_personality_tags', next);
+    return next;
+  },
   setPhotoDraft(path) { photoDraft = path || ''; },
   takePhotoDraft() { const path = photoDraft; photoDraft = ''; return path; }
 };

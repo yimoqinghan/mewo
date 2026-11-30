@@ -1,0 +1,39 @@
+<view wx:if="{{visible}}" class="cps-mask" catchtap="onClose">
+  <view class="cps-sheet" catchtap="stopTap">
+    <view class="cps-handle"></view>
+    <view class="cps-head">
+      <view>
+        <text class="cps-title">{{title}}</text>
+        <text class="cps-sub">{{subtitle}}</text>
+      </view>
+      <view class="cps-close" bindtap="onClose" aria-label="关闭">×</view>
+    </view>
+
+    <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="cps-scroll">
+      <view class="cps-grid">
+        <view
+          wx:for="{{displayCats}}"
+          wx:key="id"
+          class="cps-card {{activeId === item.id ? 'is-active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onSelect"
+        >
+          <view class="cps-card__media {{item.is3d ? 'is-3d' : ''}}">
+            <image
+              class="cps-card__img"
+              src="{{item.visual}}"
+              mode="{{item.is3d ? 'aspectFit' : 'aspectFill'}}"
+            />
+            <view wx:if="{{activeId === item.id}}" class="cps-card__badge" aria-label="已选中">
+              <view class="cps-paw-icon"></view>
+            </view>
+          </view>
+          <view class="cps-card__info">
+            <text class="cps-card__name">{{item.name}}</text>
+            <text class="cps-card__meta">{{item.sub}}</text>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+</view>

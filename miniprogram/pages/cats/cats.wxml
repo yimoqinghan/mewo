@@ -1,42 +1,112 @@
-<view class="page cats-page">
-  <view class="topbar">
+<view class="page cats-gallery-page">
+  <!-- 顶部轻盈眉标 -->
+  <view class="gallery-head">
     <view>
-      <text class="page-title">猫咪档案</text>
-      <text class="page-subtitle">每一只猫，都值得被好好记住。</text>
+      <text class="gallery-head__title">吾家喵</text>
+      <text class="gallery-head__sub">{{cats.length ? '共 ' + cats.length + ' 位小猫咪 · 点击切换当前主角' : '给家里的小主角留一张封面大片'}}</text>
     </view>
-    <button class="add-button" bindtap="addCat">＋ 建档</button>
+    <button class="gallery-add-btn" bindtap="addCat">＋ 新建</button>
   </view>
 
-  <view class="cats-summary"><text>我的小主角</text><text>{{cats.length}} 位猫咪成员</text></view>
+  <block wx:if="{{heroCat}}">
+    <!-- 1. 当前主角超大封面画报（图片占 75%+） -->
+    <view class="hero-poster" data-id="{{heroCat.id}}" bindtap="viewCat">
+      <view class="hero-poster__media {{heroCat.is3dVisual ? 'is-3d' : ''}}">
+        <image
+          class="hero-poster__img"
+          src="{{heroCat.displayVisual}}"
+          mode="{{heroCat.is3dVisual ? 'aspectFit' : 'aspectFill'}}"
+          data-id="{{heroCat.id}}"
+          binderror="onCatVisualError"
+        />
+        <view class="hero-poster__scrim"></view>
 
-  <view class="cat-list" wx:if="{{cats.length}}">
-    <view class="cat-card {{item.id === currentCatId ? 'cat-card--active' : ''}}" wx:for="{{cats}}" wx:key="id" bindtap="selectCat" data-id="{{item.id}}">
-      <image class="cat-card__avatar" src="{{item.avatar}}" mode="aspectFill" />
-      <view class="cat-card__body">
-        <view class="cat-card__title-row">
-          <text class="cat-card__name">{{item.name}}</text>
-          <text class="cat-card__status" wx:if="{{item.id === currentCatId}}">当前主角</text>
+        <!-- 左上：小喵脚印选中徽章 -->
+        <view class="hero-poster__crown ui-paw-badge" aria-label="已选中">
+          <view class="ui-paw-icon"></view>
         </view>
-        <text class="cat-card__meta">{{item.ageText}} · {{item.traits}}</text>
-        <text class="cat-card__personality">{{item.personality}}</text>
+
+        <!-- 右上：更多管理圆钮 -->
+        <view class="hero-poster__more" data-id="{{heroCat.id}}" catchtap="manageCat" aria-label="管理">•••</view>
+
+        <!-- 底部叠层：毛玻璃身份铭牌 -->
+        <view class="hero-poster__overlay">
+          <view class="hero-poster__identity">
+            <text class="hero-poster__name">{{heroCat.name}}</text>
+            <text class="hero-poster__meta">{{heroCat.breed || '言喵主角'}} · {{heroCat.ageText}}</text>
+          </view>
+          <view wx:if="{{heroCat.tagList.length}}" class="hero-poster__tags">
+            <text wx:for="{{heroCat.tagList}}" wx:key="*this" class="hero-poster__tag">{{item}}</text>
+          </view>
+        </view>
       </view>
-      <view class="cat-card__actions">
-        <button class="cat-card__profile" catchtap="viewCat" data-id="{{item.id}}">档案</button>
-        <button class="cat-card__edit" catchtap="editCat" data-id="{{item.id}}">编辑</button>
-        <button class="cat-card__manage" catchtap="manageCat" data-id="{{item.id}}">管理</button>
+
+      <!-- 底部轻盈操作条 -->
+      <view class="hero-poster__bar">
+        <view class="hero-poster__action" data-id="{{heroCat.id}}" catchtap="viewCat">查看档案 ›</view>
+        <view class="hero-poster__divider"></view>
+        <view class="hero-poster__action" data-id="{{heroCat.id}}" catchtap="redressCat">✦ {{heroCat.avatar3d ? '换装' : '生成 3D'}}</view>
+        <view class="hero-poster__divider"></view>
+        <view class="hero-poster__action" data-id="{{heroCat.id}}" catchtap="editCat">编辑资料</view>
       </view>
     </view>
-  </view>
 
-  <view class="empty-state" wx:else>
-    <text class="empty-title">还没有猫咪档案</text>
-    <text class="empty-desc">先给家里的小主角留一个位置吧。</text>
-    <button class="secondary-button" bindtap="addCat">创建第一位主角</button>
-  </view>
+    <!-- 2. 其他吾家喵：灵动双列写真照片墙 -->
+    <view wx:if="{{otherCats.length}}" class="wall-section">
+      <view class="wall-head">
+        <text class="wall-head__title">其他成员</text>
+        <text class="wall-head__hint">轻点卡片即可切换为首页主角</text>
+      </view>
 
-  <view class="tip-card">
-    <text class="tip-card__title">创作会认得它</text>
-    <text class="tip-card__text">每次拍照、生成和保存，都会绑定当前选中的猫咪。换一只猫，就从它的故事开始。</text>
+      <view class="photo-wall">
+        <view
+          wx:for="{{otherCats}}"
+          wx:key="id"
+          class="wall-card"
+          data-id="{{item.id}}"
+          bindtap="selectCat"
+        >
+          <view class="wall-card__media {{item.is3dVisual ? 'is-3d' : ''}}">
+            <image
+              class="wall-card__img"
+              src="{{item.displayVisual}}"
+              mode="{{item.is3dVisual ? 'aspectFit' : 'aspectFill'}}"
+            />
+            <view class="wall-card__scrim"></view>
+            <view class="wall-card__more" data-id="{{item.id}}" catchtap="manageCat">•••</view>
+            <view class="wall-card__foot">
+              <text class="wall-card__name">{{item.name}}</text>
+              <text class="wall-card__sub">{{item.breed || item.ageText}}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 灵动虚线新成员卡 -->
+        <view class="wall-card wall-card--add" bindtap="addCat">
+          <view class="wall-add__circle">＋</view>
+          <text class="wall-add__title">迎接新成员</text>
+          <text class="wall-add__sub">定制专属形象</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 只有 1 只猫时的轻巧添加引导 -->
+    <view wx:else class="single-add-strip" bindtap="addCat">
+      <text class="single-add-strip__plus">＋</text>
+      <view class="single-add-strip__copy">
+        <text class="single-add-strip__title">家里还有其他小猫咪吗？</text>
+        <text class="single-add-strip__sub">添加后可在首页自由滑动切换主角</text>
+      </view>
+      <text class="single-add-strip__arrow">›</text>
+    </view>
+  </block>
+
+  <!-- 空态 -->
+  <view wx:else class="gallery-empty">
+    <text class="gallery-empty__icon">🐾</text>
+    <text class="gallery-empty__title">还没有吾家喵封面</text>
+    <text class="gallery-empty__desc">上传一张正脸萌照，为你的小猫咪定制专属画报档案</text>
+    <button class="gallery-empty__btn" bindtap="addCat">＋ 创建第一只喵</button>
   </view>
 </view>
 <bottom-nav active="cats" />

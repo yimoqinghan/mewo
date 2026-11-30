@@ -1,0 +1,12 @@
+<view class="ph-wrap ph-wrap--{{theme}}" style="padding-top: {{statusBarHeight}}px;">
+  <view class="ph-bar">
+    <view class="ph-side ph-side--left">
+      <view wx:if="{{showBack}}" class="ph-back" bindtap="onBack" aria-label="返回">
+        <view class="ph-back__arrow"></view>
+      </view>
+    </view>
+    <text class="ph-title">{{title}}</text>
+    <view class="ph-side ph-side--right"></view>
+  </view>
+  <text wx:if="{{subtitle}}" class="ph-subtitle">{{subtitle}}</text>
+</view>

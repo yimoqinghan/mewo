@@ -1,413 +1,555 @@
 const storage = require('../../utils/storage');
+const api = require('../../services/api');
 const adapter = require('../../utils/adapter');
 const { asset } = require('../../utils/assets');
 const { getActiveCats } = require('../../utils/cat-archive');
+const { decorateCat } = require('../../utils/cat-profile');
+
+const LIKE_STORAGE_KEY = 'ym_home_cat_likes';
 
 const pageAssets = {
-  cloudSoft: asset('design-webp/cloud-soft.webp'), lowerHills: asset('design-webp/lower-hills.webp'), officialLogo: asset('design-webp/official-logo.webp'),
-  voiceIcon: asset('design-webp/ui/voice-icon-generated.webp'), mineIcon: asset('design-webp/ui/mine-icon-generated.webp'),
-  homeCat: asset('design-webp/cat-home-cool-stand.webp'), homeCatBlink: asset('design-webp/cat-home-cool-stand-blink.webp'),
-  touchCat: asset('design-webp/cat-touch.webp'), menuCat: asset('design-webp/cat-menu-perched.webp'), menuCatBlink: asset('design-webp/cat-menu-perched-blink.webp'),
-  heart: asset('design/heart.svg'), touchHand: asset('design-webp/touch-hand.webp'), touchRipple: asset('design/touch-ripple.svg'),
-  albumIcon: asset('design-webp/ui/album-icon-generated.webp'), cameraIcon: asset('design-webp/ui/camera-icon-generated.webp'), chatIcon: asset('design-webp/ui/chat-icon-generated.webp'),
-  moduleCreate: asset('module-entries/create.webp'), modulePresence: asset('module-entries/presence.webp'),
-  modulePlay: asset('module-entries/play.webp'), moduleContent: asset('module-entries/content.webp'), moduleHome: asset('module-entries/home.webp'), moduleCareer: asset('module-entries/career.webp'),
-  traceMapIcon: asset('design-webp/ui/stray-cat-trace-marker-generated.png')
+  officialLogo: asset('design-webp/official-logo.webp'),
+  homeCat: asset('design-webp/cat-home-cool-stand.webp'),
+  homeCatBlink: asset('design-webp/cat-home-cool-stand-blink.webp'),
+  touchCat: asset('design-webp/cat-touch.webp'),
+  menuCat: asset('design-webp/cat-menu-perched.webp'),
+  quickCamera: asset('submodule-icons-v2/create-camera.webp'),
+  quickChat: asset('submodule-icons-v2/presence-chat.webp'),
+  quickWorks: asset('submodule-icons-v2/create-works.webp'),
+  quickToolbox: asset('module-entries/play.webp')
 };
 
-const entryIcon = (relativePath) => asset(relativePath);
-
-const modules = [
-  {
-    key: 'create', title: '喵创作', eyebrow: '把猫咪变成作品', subtitle: '拍照 · 生成', color: 'pink', icon: pageAssets.moduleCreate,
-    submodules: [
-      { key: 'camera', title: '喵喵相机', subtitle: '美颜拍照，模板直接用', icon: entryIcon('submodule-icons-v2/create-camera.webp'), variant: 'split' },
-      { key: 'ai', title: 'AI 漫画', subtitle: '把日常变成专属漫画', icon: entryIcon('submodule-icons-v2/create-comic.webp'), variant: 'poster' },
-      { key: 'video', title: '喵视频', subtitle: '猫咪短片，一键成片', icon: entryIcon('submodule-icons-v2/create-video.webp'), variant: 'edge' },
-      { key: 'gif', title: 'GIF 动起来', subtitle: '做动效和循环短片', icon: entryIcon('submodule-icons-v2/create-gif.webp'), variant: 'stage' },
-      { key: 'emoji', title: '喵表情', subtitle: '做聊天里的专属表情', icon: entryIcon('submodule-icons-v2/create-emoji.webp'), variant: 'stage' },
-      { key: 'works', title: '喵作收藏', subtitle: '看看最近生成的作品', icon: entryIcon('submodule-icons-v2/create-works.webp'), variant: 'compact' }
-    ]
-  },
-  {
-    key: 'presence', title: '有喵在', eyebrow: '记录关系与日常陪伴', subtitle: '关系 · 陪伴', color: 'rose', icon: pageAssets.modulePresence,
-    submodules: [
-      { key: 'cats', title: '喵档案', subtitle: '多只猫咪，分别管理', icon: entryIcon('submodule-icons-v2/presence-cats.webp'), variant: 'portrait' },
-      { key: 'chat', title: '和喵说话', subtitle: '陪喵聊聊心里话', icon: entryIcon('submodule-icons-v2/presence-chat.webp'), variant: 'split' },
-      { key: 'calendar', title: '喵日历', subtitle: '生日、驱虫、疫苗提醒', icon: entryIcon('submodule-icons-v2/presence-calendar.webp'), variant: 'edge' },
-      { key: 'voice', title: '喵声', subtitle: '听见喵的声音和回应', icon: entryIcon('submodule-icons-v2/presence-voice.webp'), variant: 'poster' },
-      { key: 'daily', title: '喵日常', subtitle: '把今天的小事留下来', icon: entryIcon('submodule-icons-v2/presence-daily.webp'), variant: 'stage' },
-      { key: 'trace-map', title: '喵迹地图', subtitle: '记录遇见过的流浪猫', icon: pageAssets.traceMapIcon, variant: 'poster' }
-    ]
-  },
-  {
-    key: 'play', title: '来玩喵', eyebrow: '轻量玩法与随机惊喜', subtitle: '好运 · 游戏', color: 'yellow', icon: pageAssets.modulePlay,
-    submodules: [
-      { key: 'fortune', title: '喵老仙', subtitle: '问一问今天的喵运', icon: entryIcon('submodule-icons-v2/play-fortune.webp'), variant: 'portrait' },
-      { key: 'cyber-blessing', title: '赛博祈福', subtitle: '轻敲一下，给今天加点好运', icon: entryIcon('design-webp/ui/cyber-blessing/wood-fish-generated.png'), variant: 'poster' },
-      { key: 'daily-luck', title: '今日喵运', subtitle: '抽一张今日好运签', icon: entryIcon('submodule-icons-v2/play-luck.webp'), variant: 'edge' },
-      { key: 'blindbox', title: '职业盲盒', subtitle: '看看喵今天做什么', icon: entryIcon('submodule-icons-v2/play-blindbox.webp'), variant: 'split' },
-      { key: 'coins', title: '喵币小铺', subtitle: '用趣味奖励换点好东西', icon: entryIcon('submodule-icons-v2/play-shop.webp'), variant: 'stage' }
-    ]
-  },
-  {
-    key: 'content', title: '喵有料', eyebrow: '知识、故事与内容灵感', subtitle: '知识 · 灵感', color: 'blue', icon: pageAssets.moduleContent,
-    submodules: [
-      { key: 'knowledge', title: '猫咪知识', subtitle: '养猫小知识，随手查', icon: entryIcon('submodule-icons-v2/content-knowledge.webp'), variant: 'portrait' },
-      { key: 'cat-translator', title: '猫咪翻译', subtitle: '看动作，听喵声', icon: entryIcon('submodule-icons-v2/content-cat-translator.webp'), variant: 'split' },
-      { key: 'jokes', title: '喵笑话', subtitle: '今天也要笑一下', icon: entryIcon('submodule-icons-v2/content-jokes.webp'), variant: 'edge' },
-      { key: 'stories', title: '猫咪话本', subtitle: '抽象、荒诞、搞怪小剧场', icon: entryIcon('submodule-icons-v2/content-stories.webp'), variant: 'poster' },
-      { key: 'seasons', title: '四季灵感', subtitle: '把季节做成一张作品', icon: entryIcon('submodule-icons-v2/content-seasons.webp'), variant: 'stage' },
-      { key: 'goodies', title: '好物分享', subtitle: '猫咪生活里的实用发现', icon: entryIcon('submodule-icons-v2/content-goodies.webp'), variant: 'split' }
-    ]
-  },
-  {
-    key: 'home', title: '喵居里', eyebrow: '共同生活与长期沉淀', subtitle: '生活 · 记忆', color: 'purple', icon: pageAssets.moduleHome,
-    submodules: [
-      { key: 'cloud-home', title: '云上家', subtitle: '我们的温暖小窝', icon: entryIcon('submodule-icons-v2/home-house.webp'), variant: 'portrait' },
-      { key: 'family', title: '猫咪家谱', subtitle: '把家里的关系理清楚', icon: entryIcon('submodule-icons-v2/home-family.webp'), variant: 'split' },
-      { key: 'album', title: '全家福', subtitle: '和每一只喵合张影', icon: entryIcon('submodule-icons-v2/home-album.webp'), variant: 'poster' },
-      { key: 'memory', title: '共同记忆', subtitle: '收藏那些舍不得忘的瞬间', icon: entryIcon('submodule-icons-v2/home-memory.webp'), variant: 'edge' },
-      { key: 'memorial', title: '纪念空间', subtitle: '给重要的喵留一盏灯', icon: entryIcon('submodule-icons-v2/home-memorial.webp'), variant: 'stage' }
-    ]
-  },
-  {
-    key: 'career', title: '职场喵', eyebrow: '职业身份与喵公司', subtitle: '职业 · 喵公司', color: 'orange', icon: pageAssets.moduleCareer,
-    submodules: [
-      { key: 'career-card', title: '职业盲盒', subtitle: '抽一张喵咪职业身份卡', icon: entryIcon('submodule-icons-v2/career-card.webp'), variant: 'split' },
-      { key: 'company', title: '喵公司', subtitle: '让喵咪入职，开启新一天', icon: entryIcon('submodule-icons-v2/career-company.webp'), variant: 'stage' },
-      { key: 'office-story', title: '职场喵剧场', subtitle: '看看今天办公室发生什么', icon: entryIcon('submodule-icons-v2/career-story.webp'), variant: 'poster' },
-      { key: 'career-card-wall', title: '身份卡墙', subtitle: '收藏喵咪的职业履历', icon: entryIcon('submodule-icons-v2/career-wall.webp'), variant: 'edge' }
-    ]
-  }
+const MORE_MENU_ITEMS = [
+  { key: 'ai', title: 'AI 创意生图', subtitle: '给小猫咪生成异形/漫画大片', badge: '✦', tone: 'ink' },
+  { key: 'emoji', title: '贴纸与动图', subtitle: '制作专属表情包与 GIF', badge: '☺', tone: 'cream' },
+  { key: 'video', title: '喵视频短片', subtitle: '上滑刷短片或一键成片', badge: '▶', tone: 'rose' },
+  { key: 'share', title: '分享此刻', subtitle: '让更多人看到它的可爱', badge: '↗', tone: 'sky' }
 ];
 
-// Render the editable Blender GLB through Three.js by default. The transparent
-// character layers remain an initialization fallback only.
-// Keep the Three.js/GLB path in the project for the later 3D phase, but use
-// the approved flat design layers for the current homepage fidelity pass.
-const ENABLE_3D_CAT_MODEL = false;
+const CARE_TOOLBOX_ITEMS = [
+  { key: 'vaccine', title: '疫苗接种', sub: '免疫护盾', glyph: '💉', tone: 'mint', icon: asset('care-tools/vaccine.png') },
+  { key: 'cat-ledger', title: '开销记录', sub: '喵咪账本', glyph: '👛', tone: 'blue', icon: asset('care-tools/expense.png') },
+  { key: 'weight', title: '体重记录', sub: '趋势曲线', glyph: '⚖️', tone: 'amber', icon: asset('care-tools/weight.png') },
+  { key: 'medicine', title: '吃药记录', sub: '药盒打卡', glyph: '💊', tone: 'lilac', icon: asset('care-tools/medicine.png') },
+  { key: 'deworm', title: '驱虫记录', sub: '防护周期', glyph: '🛡️', tone: 'coral', icon: asset('care-tools/deworm.png') },
+  { key: 'groom', title: '洗护记录', sub: '香香SPA', glyph: '🫧', tone: 'sky', icon: asset('care-tools/groom.png') },
+  { key: 'calendar', title: '日历视图', sub: '日程总览', glyph: '📅', tone: 'violet', icon: asset('care-tools/calendar.png') },
+  { key: 'growth', title: '成长记录', sub: '拍立得墙', glyph: '📸', tone: 'rose', icon: asset('care-tools/growth.png') },
+  { key: 'body', title: '体型记录', sub: 'BCS评估', glyph: '📏', tone: 'peach', icon: asset('care-tools/body.png') }
+];
+
+const TOOLBOX_ITEMS = [
+  { key: 'camera', title: '喵喵相机', icon: asset('submodule-icons-v2/create-camera.webp') },
+  { key: 'ai', title: 'AI 漫画', icon: asset('submodule-icons-v2/create-comic.webp') },
+  { key: 'emoji', title: '喵表情', icon: asset('submodule-icons-v2/create-emoji.webp') },
+  { key: 'gif', title: 'GIF 动图', icon: asset('submodule-icons-v2/create-gif.webp') },
+  { key: 'video', title: '喵视频', icon: asset('submodule-icons-v2/create-video.webp') },
+  { key: 'seasons', title: '四季灵感', icon: asset('submodule-icons-v2/content-seasons.webp') },
+  { key: 'calendar', title: '喵日历', icon: asset('submodule-icons-v2/presence-calendar.webp') },
+  { key: 'cat-ledger', title: '喵记账', icon: asset('welfare/cat-coin.webp') },
+  { key: 'cat-translator', title: '猫咪翻译', icon: asset('submodule-icons-v2/content-cat-translator.webp') },
+  { key: 'trace-map', title: '喵迹地图', icon: asset('design-webp/ui/stray-cat-trace-marker-generated.png') },
+  { key: 'fortune', title: '喵老仙', icon: asset('submodule-icons-v2/play-fortune.webp') },
+  { key: 'cyber-blessing', title: '赛博祈福', icon: asset('design-webp/ui/cyber-blessing/wood-fish-generated.png') },
+  { key: 'adoption', title: '爱心领养', icon: asset('design-webp/cat-home-cool-stand.webp') },
+  { key: 'welfare', title: '每日福利', icon: asset('submodule-icons-v2/play-shop.webp') }
+];
+
+const PET_REPLIES = [
+  '喵～好舒服！',
+  '再摸一下嘛 ♡',
+  '咕噜咕噜～',
+  '今天也要开心呀！'
+];
+
+function isCustomVisual(cat) {
+  if (!cat) return false;
+  if (cat.avatar3d) return true;
+  if (Array.isArray(cat.photos) && cat.photos.length > 0) return true;
+  const avatar = String(cat.avatar || '');
+  return Boolean(avatar) && !avatar.includes('cat-home.webp');
+}
+
+function buildCatMeta(cat) {
+  if (!cat) return '添加你的第一只喵';
+  const parts = [];
+  if (cat.breed) parts.push(cat.breed);
+  if (cat.ageText && cat.ageText !== '年龄未记录') parts.push(cat.ageText);
+  if (cat.weightText && cat.weightText !== '未记录') parts.push(cat.weightText);
+  return parts.length ? parts.join(' · ') : '点此完善它的档案';
+}
+
+function buildGenderSymbol(gender) {
+  if (gender === 'male' || gender === '小王子' || gender === '公') return '♂';
+  if (gender === 'female' || gender === '小公主' || gender === '母') return '♀';
+  return '';
+}
+
+function buildCalendarBadge(catId) {
+  const events = storage.getCalendarEvents();
+  if (!Array.isArray(events) || !events.length) {
+    return { text: '记日程', hasPending: false };
+  }
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const relevant = events.filter((item) => {
+    const matchCat = !catId || !item.catId || item.catId === catId;
+    const isUpcoming = !item.date || item.date >= todayStr;
+    return matchCat && isUpcoming;
+  });
+  if (relevant.length) {
+    const next = relevant[0];
+    const label = next.title ? String(next.title).slice(0, 5) : `${relevant.length}项待办`;
+    return { text: label, hasPending: true };
+  }
+  return { text: '喵日历', hasPending: false };
+}
 
 Page({
   data: {
     assets: pageAssets,
-    screenState: 'home',
-    stateClass: 'is-home',
-    introPhase: 'approach',
-    runFrame: 0,
-    runFrameClass: 'run-frame--0',
-    runStep: 0,
-    runSequence: [0, 1, 2, 3, 3],
-    runFrames: [
-      asset('design-webp/cat-run-01.webp'),
-      asset('design-webp/cat-run-02.webp'),
-      asset('design-webp/cat-run-03.webp'),
-      asset('design-webp/cat-run-04.webp')
-    ],
-    runFrameSrc: asset('design-webp/cat-run-01.webp'),
+    statusBarHeight: 44,
+    cats: [],
+    currentCat: null,
+    currentCatIndex: 0,
+    catMeta: '添加你的第一只喵',
+    catGenderSymbol: '',
+    calendarBadgeText: '去建档',
+    likeCount: 0,
+    likePulse: false,
+    likeCombo: 0,
+    likeParticles: [],
     blink: false,
-    use3d: false,
-    toastText: '',
-    photoPath: '',
-    touchStartY: 0,
-    modules,
-    menuView: 'modules',
-    activeModule: null,
-    activeSubmodules: []
+    isTouchingCat: false,
+    speechText: '',
+    showMoreMenu: false,
+    showToolbox: false,
+    showCareToolbox: false,
+    showShareSheet: false,
+    homeShareCaption: '和喵一起，把生活过的可爱一些。',
+    moreMenuItems: MORE_MENU_ITEMS,
+    toolboxItems: TOOLBOX_ITEMS,
+    careToolboxItems: CARE_TOOLBOX_ITEMS
+  },
+
+  onLoad() {
+    try {
+      const info = adapter.getSystemInfoSync();
+      if (info && info.statusBarHeight) {
+        this.setData({ statusBarHeight: info.statusBarHeight });
+      }
+    } catch (error) {
+      // 使用默认安全区高度兜底
+    }
   },
 
   onShow() {
-    const preserveMenu = this.data.screenState === 'menu' && this.data.menuView === 'submodules' && this.data.activeModule;
-    // Keep stale WebGL instances from covering the approved design layers.
-    this.setData({ use3d: ENABLE_3D_CAT_MODEL });
-    this.initCat3D();
-    if (!this.introStarted) {
-      this.startIntroSequence();
-    } else {
-      this.stopIdleMotion();
-      this.setState(preserveMenu ? 'menu' : 'home');
-      this.setData({ introPhase: preserveMenu ? 'menu' : 'ready', blink: false });
-      this.startBlinkLoop();
+    this._refreshedAvatarIds = new Set();
+    this.syncHomeData();
+    this.startBlinkLoop();
+    if (api.isLoggedIn()) {
+      api.syncCats().then(() => {
+        this.syncHomeData();
+      }).catch(() => {});
     }
-    const cats = getActiveCats(storage.getCats());
-    if (!cats.length) return;
-    const currentCatId = storage.getCurrentCatId() || cats[0].id;
-    storage.setCurrentCatId(currentCatId);
-  },
-
-  onReady() {
-    // The canvas node is available after the first WXML layout pass.
-    setTimeout(() => this.initCat3D(), 0);
   },
 
   onHide() {
-    this.stopIdleMotion();
-    if (this.cat3d) this.cat3d.pause();
+    this.stopTimers();
   },
 
   onUnload() {
-    this.stopIdleMotion();
-    if (this.cat3d) this.cat3d.dispose();
+    this.stopTimers();
   },
 
-  onEntryIconError(event) {
-    const key = event.currentTarget.dataset.key;
-    const kind = event.currentTarget.dataset.kind;
-    if (!key) return;
-    if (kind === 'module') {
-      const modules = this.data.modules.map((item) => item.key === key ? { ...item, iconFailed: true } : item);
-      this.setData({ modules });
+  stopTimers() {
+    clearInterval(this.blinkTimer);
+    clearTimeout(this.blinkOffTimer);
+    clearTimeout(this.touchTimer);
+    clearTimeout(this.likePulseTimer);
+    clearTimeout(this.likeComboTimer);
+    clearTimeout(this.particleCleanTimer);
+  },
+
+  syncHomeData() {
+    const rawCats = getActiveCats(storage.getCats()).map((cat) => {
+      const decorated = decorateCat(cat);
+      const displayVisual = decorated.avatar3d || decorated.avatar;
+      return {
+        ...decorated,
+        hasCustomVisual: isCustomVisual(decorated),
+        is3dVisual: Boolean(decorated.avatar3d),
+        displayVisual,
+        metaText: buildCatMeta(decorated),
+        genderSymbol: buildGenderSymbol(decorated.gender)
+      };
+    });
+
+    if (!rawCats.length) {
+      this.setData({
+        cats: [],
+        currentCat: null,
+        currentCatIndex: 0,
+        catMeta: '添加你的第一只喵',
+        catGenderSymbol: '',
+        calendarBadgeText: '去建档',
+        likeCount: this.getLikeCount('mascot'),
+        homeShareCaption: '和喵一起，把生活过的可爱一些。'
+      });
       return;
     }
-    const activeSubmodules = this.data.activeSubmodules.map((item) => item.key === key ? { ...item, iconFailed: true } : item);
-    this.setData({ activeSubmodules });
-  },
 
-  initCat3D() {
-    if (!ENABLE_3D_CAT_MODEL) return;
-    const { makeCat3D } = require('../../utils/cat3d');
-    if (this.cat3d || this.cat3dInitStarted) return;
-    this.cat3dInitStarted = true;
-    adapter.createSelectorQuery().in(this).select('#cat-webgl').node().exec((result) => {
-      const canvas = result && result[0] && result[0].node;
-      if (!canvas) {
-        this.cat3dInitStarted = false;
-        return;
-      }
-      try {
-        const info = adapter.getSystemInfoSync();
-        this.cat3d = makeCat3D(canvas, {
-          width: canvas.width || info.windowWidth,
-          height: canvas.height || info.windowHeight
-        });
-        this.setData({ use3d: true });
-      } catch (error) {
-        this.cat3dInitStarted = false;
-        this.setData({ use3d: false });
-        console.warn('言喵 3D 猫咪初始化失败，使用本地视觉兜底：', error);
-      }
+    const storedId = storage.getCurrentCatId();
+    let idx = rawCats.findIndex((c) => c.id === storedId);
+    if (idx < 0) idx = 0;
+    const currentCat = rawCats[idx];
+    storage.setCurrentCatId(currentCat.id);
+    const badge = buildCalendarBadge(currentCat.id);
+
+    this.setData({
+      cats: rawCats,
+      currentCat,
+      currentCatIndex: idx,
+      catMeta: currentCat.metaText,
+      catGenderSymbol: currentCat.genderSymbol,
+      calendarBadgeText: badge.text,
+      likeCount: this.getLikeCount(currentCat.id),
+      homeShareCaption: `我家「${currentCat.name}」正在言喵营业中，快来看看它的可爱瞬间！`
     });
   },
 
-  stopIdleMotion() {
-    clearTimeout(this.introTimer);
-    clearTimeout(this.blinkOffTimer);
-    clearInterval(this.blinkTimer);
-    clearInterval(this.runFrameTimer);
-    this.setData({ blink: false });
+  async onCatVisualError(event) {
+    const catId = event.currentTarget.dataset.id;
+    const cat = this.data.cats.find((c) => c.id === catId);
+    if (!cat || !cat.avatar3d || !api.refreshCatAvatar3d) return;
+    if (!this._refreshedAvatarIds) this._refreshedAvatarIds = new Set();
+    if (this._refreshedAvatarIds.has(catId)) return;
+    const freshUrl = await api.refreshCatAvatar3d(cat).catch(() => '');
+    if (freshUrl) {
+      this._refreshedAvatarIds.add(catId);
+      this.syncHomeData();
+    }
   },
 
-  startIntroSequence() {
-    this.introStarted = true;
-    clearTimeout(this.introTimer);
-    clearInterval(this.runFrameTimer);
-    this.setData({ introPhase: 'approach', blink: false });
-    this.setData({ runStep: 0, runFrame: 0, runFrameClass: 'run-frame--0', runFrameSrc: this.data.runFrames[0] });
-    this.runFrameTimer = setInterval(() => {
-      const nextStep = this.data.runStep + 1;
-      if (nextStep < this.data.runSequence.length) {
-        const nextFrame = this.data.runSequence[nextStep];
-        this.setData({ runStep: nextStep, runFrame: nextFrame, runFrameClass: `run-frame--${nextFrame}`, runFrameSrc: this.data.runFrames[nextFrame] });
-        return;
-      }
-      clearInterval(this.runFrameTimer);
-      this.runFrameTimer = null;
-      this.introTimer = setTimeout(() => {
-        if (this.data.screenState !== 'home') return;
-        this.setData({ introPhase: 'ready', runFrame: 0, runFrameClass: 'run-frame--0', runFrameSrc: this.data.runFrames[0] });
-        this.startBlinkLoop();
-      }, 220);
-    }, 380);
+  getLikeMap() {
+    const map = adapter.storageGet(LIKE_STORAGE_KEY, {});
+    return map && typeof map === 'object' ? map : {};
+  },
+
+  getLikeCount(key) {
+    const map = this.getLikeMap();
+    return Math.max(0, Number(map[key]) || 0);
+  },
+
+  incrementLike() {
+    const key = this.data.currentCat ? this.data.currentCat.id : 'mascot';
+    const map = this.getLikeMap();
+    const next = Math.max(0, Number(map[key]) || 0) + 1;
+    map[key] = next;
+    adapter.storageSet(LIKE_STORAGE_KEY, map);
+
+    // 抖音直播间连点飘心粒子 + 连击计数
+    const now = Date.now();
+    const nextCombo = (this.lastLikeAt && now - this.lastLikeAt < 1300) ? this.data.likeCombo + 1 : 1;
+    this.lastLikeAt = now;
+
+    const symbols = ['♥', '✦', '🐾', '♡', '♥'];
+    const colors = ['#f66e9c', '#ff5c8a', '#ffe27a', '#78b4fb', '#ff8fb8'];
+    const tracks = ['a', 'b', 'c'];
+    const burstCount = nextCombo >= 3 ? 3 : 2;
+    const newParticles = [];
+    for (let i = 0; i < burstCount; i++) {
+      const seed = (next + i + Math.floor(Math.random() * 10));
+      newParticles.push({
+        id: `p-${now}-${i}-${Math.random().toString(36).slice(2, 5)}`,
+        symbol: symbols[seed % symbols.length],
+        color: colors[(seed + i) % colors.length],
+        track: tracks[(seed + i) % tracks.length],
+        size: 30 + (seed % 3) * 10,
+        offsetX: (i - 1) * 18
+      });
+    }
+    const mergedParticles = [...this.data.likeParticles, ...newParticles].slice(-16);
+
+    clearTimeout(this.likePulseTimer);
+    clearTimeout(this.likeComboTimer);
+    clearTimeout(this.particleCleanTimer);
+
+    this.setData({
+      likeCount: next,
+      likePulse: true,
+      likeCombo: nextCombo,
+      likeParticles: mergedParticles
+    });
+
+    this.likePulseTimer = setTimeout(() => {
+      this.setData({ likePulse: false });
+    }, 260);
+    this.likeComboTimer = setTimeout(() => {
+      this.setData({ likeCombo: 0 });
+    }, 1400);
+    this.particleCleanTimer = setTimeout(() => {
+      this.setData({ likeParticles: [] });
+    }, 1250);
   },
 
   startBlinkLoop() {
     clearInterval(this.blinkTimer);
     this.blinkTimer = setInterval(() => {
-      const { screenState, introPhase } = this.data;
-      if (screenState === 'home' && introPhase !== 'ready' && introPhase !== 'menu') return;
-      if (screenState !== 'home' && screenState !== 'menu') {
-        this.setData({ blink: false });
-        return;
-      }
+      if (this.data.isTouchingCat) return;
       this.setData({ blink: true });
       clearTimeout(this.blinkOffTimer);
-      this.blinkOffTimer = setTimeout(() => this.setData({ blink: false }), 280);
-    }, 3600);
+      this.blinkOffTimer = setTimeout(() => {
+        this.setData({ blink: false });
+      }, 240);
+    }, 5200);
   },
 
-  setState(screenState) {
-    this.setData({ screenState, stateClass: `is-${screenState}` });
-    if (this.cat3d) this.cat3d.setMode(screenState === 'touch' ? 'pet' : screenState === 'menu' ? 'menu' : 'idle', screenState === 'touch' ? 1050 : 500);
+  onStageSwiperChange(event) {
+    const index = Number(event.detail?.current);
+    if (Number.isNaN(index) || index === this.data.currentCatIndex) return;
+    this.switchToCatIndex(index);
   },
 
-  onCatTap() {
-    if (this.data.screenState === 'menu') return;
-      this.setData({ introPhase: 'ready', runStep: 0, runFrame: 0, runFrameClass: 'run-frame--0', runFrameSrc: this.data.runFrames[0], blink: false });
-    this.openMenu();
-    if (this.cat3d) this.cat3d.setMode('menu', 520);
-  },
-
-  onCatCanvasTap() {
-    if (this.suppressCatTap) {
-      this.suppressCatTap = false;
+  onSlideTap(event) {
+    const index = Number(event.currentTarget.dataset.index);
+    if (!Number.isNaN(index) && index !== this.data.currentCatIndex) {
+      this.switchToCatIndex(index);
       return;
     }
     this.onCatTap();
   },
 
-  onCatCanvasTouchStart(event) {
-    const touch = event.touches && event.touches[0];
-    if (!touch) return;
-    this.catDrag = { x: touch.clientX || touch.pageX, moved: false };
+  selectCatByIndex(event) {
+    const index = Number(event.currentTarget.dataset.index);
+    if (Number.isNaN(index)) return;
+    this.switchToCatIndex(index);
   },
 
-  onCatCanvasTouchMove(event) {
-    if (!this.catDrag || !this.cat3d) return;
-    const touch = event.touches && event.touches[0];
-    if (!touch) return;
-    const x = touch.clientX || touch.pageX;
-    const delta = x - this.catDrag.x;
-    if (Math.abs(delta) > 1) this.catDrag.moved = true;
-    this.catDrag.x = x;
-    this.cat3d.turnBy(delta, 0.014);
+  switchToCatIndex(index) {
+    const cats = this.data.cats;
+    if (!cats.length || index < 0 || index >= cats.length) return;
+    const nextCat = cats[index];
+    storage.setCurrentCatId(nextCat.id);
+    const app = getApp();
+    if (app?.globalData) app.globalData.currentCatId = nextCat.id;
+    const badge = buildCalendarBadge(nextCat.id);
+    this.setData({
+      currentCat: nextCat,
+      currentCatIndex: index,
+      catMeta: nextCat.metaText,
+      catGenderSymbol: nextCat.genderSymbol,
+      calendarBadgeText: badge.text,
+      likeCount: this.getLikeCount(nextCat.id),
+      speechText: '',
+      isTouchingCat: false,
+      homeShareCaption: `我家「${nextCat.name}」正在言喵营业中，快来看看它的可爱瞬间！`
+    });
   },
 
-  onCatCanvasTouchEnd() {
-    if (this.catDrag && this.catDrag.moved) this.suppressCatTap = true;
-    this.catDrag = null;
+  onCatTap() {
+    if (this.data.showMoreMenu) {
+      this.setData({ showMoreMenu: false });
+      return;
+    }
+    this.triggerPetInteraction();
   },
 
-  onTouchStart(event) {
-    this.setData({ touchStartY: event.changedTouches[0].clientY });
+  onLikeTap() {
+    this.triggerPetInteraction();
   },
 
-  onTouchEnd(event) {
-    const distance = event.changedTouches[0].clientY - this.data.touchStartY;
-    if (distance < -70) this.openMenu();
-    if (distance > 70 && this.data.screenState === 'menu') this.closeMenu();
+  triggerPetInteraction() {
+    this.incrementLike();
+    const cat = this.data.currentCat;
+    const reply = cat && cat.catchphrase && this.data.likeCount % 2 === 1
+      ? cat.catchphrase
+      : PET_REPLIES[this.data.likeCount % PET_REPLIES.length];
+    clearTimeout(this.touchTimer);
+    this.setData({
+      isTouchingCat: true,
+      blink: false,
+      speechText: reply
+    });
+    this.touchTimer = setTimeout(() => {
+      this.setData({
+        isTouchingCat: false,
+        speechText: ''
+      });
+    }, 1700);
+  },
+
+  openCurrentCatProfile() {
+    const id = this.data.currentCat?.id;
+    if (!id) return this.openAddCat();
+    adapter.navigateTo(`/pages/cat-profile/cat-profile?id=${encodeURIComponent(id)}`);
+  },
+
+  onStatusBadgeTap() {
+    if (!this.data.currentCat) {
+      return this.openAddCat();
+    }
+    adapter.navigateTo('/subpackages/companion/calendar/calendar');
+  },
+
+  openAddCat() {
+    adapter.navigateTo('/pages/cat-edit/cat-edit');
+  },
+
+  toggleMoreMenu() {
+    this.setData({
+      showMoreMenu: !this.data.showMoreMenu,
+      showToolbox: false
+    });
+  },
+
+  closeMoreMenu() {
+    if (this.data.showMoreMenu) {
+      this.setData({ showMoreMenu: false });
+    }
+  },
+
+  safeNavigate(url, options = {}) {
+    if (!url) return;
+    return adapter.navigateTo(url, options).catch(() => adapter.redirectTo(url).catch(() => {}));
+  },
+
+  onMoreMenuTap(event) {
+    const key = event.currentTarget.dataset.key;
+    this.setData({ showMoreMenu: false });
+    if (key === 'ai') return this.safeNavigate('/subpackages/creation/create/create');
+    if (key === 'emoji') return this.safeNavigate('/subpackages/creation/special-create/special-create?type=emoji');
+    if (key === 'video') return this.safeNavigate('/subpackages/creation/video-feed/video-feed', { animationType: 'none', animationDuration: 0 });
+    if (key === 'share') this.openHomeShare();
+  },
+
+  openCapture() {
+    this.closeMoreMenu();
+    this.safeNavigate('/subpackages/creation/capture/capture?target=create');
+  },
+
+  openWorks() {
+    this.closeMoreMenu();
+    this.safeNavigate('/subpackages/creation/works/works');
+  },
+
+  openToolbox() {
+    this.closeMoreMenu();
+    this.setData({ showToolbox: true, showCareToolbox: false });
+  },
+
+  closeToolbox() {
+    this.setData({ showToolbox: false });
+  },
+
+  openCareToolbox() {
+    this.closeMoreMenu();
+    this.setData({ showCareToolbox: true, showToolbox: false });
+  },
+
+  closeCareToolbox() {
+    this.setData({ showCareToolbox: false });
+  },
+
+  onCareToolboxItemTap(event) {
+    const key = event.currentTarget.dataset.key;
+    this.setData({ showCareToolbox: false });
+    if (!key) return;
+    if (key === 'cat-ledger') return this.safeNavigate('/subpackages/companion/cat-ledger/cat-ledger');
+    if (key === 'calendar') return this.safeNavigate('/subpackages/companion/calendar/calendar');
+    return this.safeNavigate(`/subpackages/companion/care-tool/care-tool?tool=${encodeURIComponent(key)}`);
+  },
+
+  onCareToolIconError(event) {
+    const key = event.currentTarget.dataset.key;
+    const careToolboxItems = this.data.careToolboxItems.map((item) => (
+      item.key === key ? { ...item, iconFailed: true } : item
+    ));
+    this.setData({ careToolboxItems });
+  },
+
+  onToolboxItemTap(event) {
+    const key = event.currentTarget.dataset.key;
+    this.setData({ showToolbox: false });
+    if (key === 'camera') return this.safeNavigate('/subpackages/creation/capture/capture?target=create');
+    if (key === 'ai') return this.safeNavigate('/subpackages/creation/create/create');
+    if (key === 'emoji' || key === 'gif') return this.safeNavigate(`/subpackages/creation/special-create/special-create?type=${key}`);
+    if (key === 'video') return this.safeNavigate('/subpackages/creation/video-feed/video-feed', { animationType: 'none', animationDuration: 0 });
+    if (key === 'seasons') return this.safeNavigate('/subpackages/creation/style-templates/style-templates');
+    if (key === 'calendar') return this.safeNavigate('/subpackages/companion/calendar/calendar');
+    if (key === 'cat-ledger') return this.safeNavigate('/subpackages/companion/cat-ledger/cat-ledger');
+    if (key === 'cat-translator') return this.safeNavigate('/subpackages/companion/cat-translator/cat-translator');
+    if (key === 'trace-map') return this.safeNavigate('/subpackages/companion/trace-map/trace-map');
+    if (key === 'fortune') return this.safeNavigate('/subpackages/companion/fortune/fortune');
+    if (key === 'cyber-blessing') return this.safeNavigate('/subpackages/companion/cyber-blessing/cyber-blessing');
+    if (key === 'adoption') return this.safeNavigate('/subpackages/companion/adoption/adoption');
+    if (key === 'welfare') return this.safeNavigate('/pages/welfare/welfare');
+  },
+
+  onToolboxIconError(event) {
+    const key = event.currentTarget.dataset.key;
+    const toolboxItems = this.data.toolboxItems.map((item) => (
+      item.key === key ? { ...item, iconFailed: true } : item
+    ));
+    this.setData({ toolboxItems });
+  },
+
+  showChat() {
+    this.closeMoreMenu();
+    const cats = getActiveCats(storage.getCats());
+    if (!cats.length) {
+      adapter.showToast('先创建喵档案，才能和喵聊天');
+      return this.safeNavigate('/pages/cat-edit/cat-edit');
+    }
+    return this.safeNavigate('/subpackages/companion/chat/chat');
+  },
+
+  openHomeShare() {
+    this.setData({ showShareSheet: true });
+  },
+
+  closeHomeShare() {
+    this.setData({ showShareSheet: false });
+  },
+
+  openCurrentCatCard() {
+    this.setData({ showShareSheet: false });
+    const id = this.data.currentCat?.id;
+    if (!id) return;
+    adapter.navigateTo(`/subpackages/companion/cat-card/cat-card?id=${encodeURIComponent(id)}`);
+  },
+
+  goNavHome() {
+    this.setData({ showMoreMenu: false, showToolbox: false });
+  },
+
+  goNavCats() {
+    adapter.reLaunch('/pages/cats/cats').catch(() => {});
+  },
+
+  goNavWorks() {
+    adapter.reLaunch('/subpackages/creation/works/works').catch(() => {});
+  },
+
+  goNavMine() {
+    adapter.reLaunch('/pages/mine/mine').catch(() => {});
   },
 
   stopTap() {},
 
-  openMenu() {
-    clearTimeout(this.touchTimer);
-    this.setState('menu');
-    this.setData({ introPhase: 'menu', blink: false, menuView: 'modules', activeModule: null, activeSubmodules: [] });
-    this.startBlinkLoop();
+  onShareAppMessage() {
+    const cat = this.data.currentCat;
+    return {
+      title: this.data.homeShareCaption || '和喵一起，把生活过的可爱一些。',
+      path: '/pages/index/index',
+      imageUrl: cat?.displayVisual || cat?.avatar || ''
+    };
   },
 
-  closeMenu() {
-    this.setState('home');
-    this.setData({ introPhase: 'ready', blink: false, menuView: 'modules', activeModule: null, activeSubmodules: [] });
-    this.startBlinkLoop();
-  },
-
-  openModule(event) {
-    const key = event.currentTarget.dataset.key;
-    const activeModule = this.data.modules.find((item) => item.key === key);
-    if (!activeModule) return;
-    this.setData({ menuView: 'submodules', activeModule, activeSubmodules: activeModule.submodules });
-  },
-
-  backToModules() {
-    this.setData({ menuView: 'modules', activeModule: null, activeSubmodules: [] });
-  },
-
-  showToast(text) {
-    clearTimeout(this.toastTimer);
-    this.setData({ toastText: text });
-    this.toastTimer = setTimeout(() => this.setData({ toastText: '' }), 2200);
-  },
-
-  showVoice() {
-    this.showToast('喵～今天也辛苦啦！');
-  },
-
-  openMine() {
-    return adapter.navigateTo('/pages/mine/mine');
-  },
-
-  showChat() {
-    const cats = getActiveCats(storage.getCats());
-    if (!cats.length) {
-      this.showToast('先创建喵档案，才能和喵聊天');
-      return adapter.navigateTo('/pages/cat-edit/cat-edit');
-    }
-    const currentCatId = storage.getCurrentCatId() || cats[0].id;
-    storage.setCurrentCatId(currentCatId);
-    return adapter.navigateTo(`/subpackages/companion/chat/chat?catId=${encodeURIComponent(currentCatId)}`);
-  },
-
-  choosePhoto() { this.chooseAndCreate('camera'); },
-  openWorks() { return adapter.navigateTo('/subpackages/creation/works/works'); },
-  chooseFromAlbum() { return this.openWorks(); },
-  async chooseAndCreate(source) {
-    if(this.choosingPhoto)return;
-    this.choosingPhoto=true;
-    try {
-      if (source === 'camera') return await adapter.navigateTo('/subpackages/creation/capture/capture?target=create');
-      const path=await adapter.chooseImage([source]);
-      storage.setPhotoDraft(path);
-      await adapter.navigateTo('/subpackages/creation/create/create');
-    }
-    catch(error){if(!adapter.isCancel(error))adapter.showToast('未能读取照片，请检查相机或相册权限');}
-    finally{this.choosingPhoto=false;}
-  },
-  closePhotoPreview() { this.setData({photoPath:''}); },
-  startCreate() {storage.setPhotoDraft(this.data.photoPath);adapter.navigateTo('/subpackages/creation/create/create');this.setData({photoPath:''});},
-
-  openShortVideo() {
-    if (this.data.screenState === 'menu') this.closeMenu();
-    return adapter.navigateTo('/subpackages/creation/special-create/special-create?type=gif&video=1');
-  },
-
-  openVideoPlayer() {
-    if (this.data.screenState === 'menu') this.closeMenu();
-    return adapter.navigateTo('/subpackages/creation/video-feed/video-feed', { animationType: 'none', animationDuration: 0 });
-  },
-
-  handleSubmodule(event) {
-    const key = event.currentTarget.dataset.key;
-    if (key === 'camera') return this.choosePhoto();
-    if (key === 'video') return this.openShortVideo();
-    if (key === 'chat') return this.showChat();
-    if (key === 'cat-translator') {
-      return adapter.navigateTo('/subpackages/companion/cat-translator/cat-translator');
-    }
-    if (key === 'calendar') {
-      return adapter.navigateTo('/subpackages/companion/calendar/calendar');
-    }
-    if (key === 'trace-map') {
-      return adapter.navigateTo('/subpackages/companion/trace-map/trace-map');
-    }
-    if (key === 'fortune') {
-      return adapter.navigateTo('/subpackages/companion/fortune/fortune');
-    }
-    if (key === 'cyber-blessing') {
-      return adapter.navigateTo('/subpackages/companion/cyber-blessing/cyber-blessing');
-    }
-    if (key === 'gif' || key === 'emoji') {
-      return adapter.navigateTo(`/subpackages/creation/special-create/special-create?type=${key}`);
-    }
-    if (key === 'ai') {
-      return adapter.navigateTo('/subpackages/creation/create/create');
-    }
-    if (key === 'works' || key === 'album' || key === 'memory') {
-      return this.openWorks();
-    }
-    if (key === 'cats') {
-      return adapter.navigateTo('/pages/cats/cats');
-    }
-    if (key === 'voice') return this.showVoice();
-    if (key === 'seasons') {
-      return adapter.navigateTo('/subpackages/creation/style-templates/style-templates');
-    }
-    if (key === 'career-card' || key === 'company' || key === 'office-story' || key === 'career-card-wall') {
-      this.closeMenu();
-      this.showToast('职场喵正在筹备中，很快就能上班啦');
-      return;
-    }
-    this.closeMenu();
-    this.showToast('这个入口正在准备中，先去逛逛其他喵功能吧');
+  onShareTimeline() {
+    const cat = this.data.currentCat;
+    return {
+      title: this.data.homeShareCaption || '言喵 · 和喵一起，把生活过的可爱一些。',
+      imageUrl: cat?.displayVisual || cat?.avatar || ''
+    };
   }
 });

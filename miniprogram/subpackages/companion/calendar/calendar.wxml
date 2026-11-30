@@ -1,11 +1,5 @@
 <view class="calendar-page">
-  <view class="calendar-topbar">
-    <button class="calendar-back" bindtap="goBack" aria-label="返回">‹</button>
-    <view class="calendar-heading">
-      <text class="calendar-title">喵日历</text>
-      <text class="calendar-subtitle">把重要的日子记下来</text>
-    </view>
-  </view>
+  <page-header title="喵日历" subtitle="把重要的日子记下来" />
 
   <scroll-view class="calendar-scroll" scroll-y enhanced show-scrollbar="{{false}}" bounces="{{false}}">
     <view wx:if="{{!hasCats}}" class="calendar-empty">
@@ -16,15 +10,23 @@
     </view>
 
     <block wx:else>
-      <picker mode="selector" range="{{catNames}}" value="{{catIndex}}" bindchange="onCatChange">
-        <view class="cat-switcher">
-          <view>
-            <text class="cat-switcher__label">当前主角</text>
-            <text class="cat-switcher__name">{{currentCatName}}</text>
+      <!-- 单行当前猫咪条（不平铺，点击弹出猫咪形象卡片抽屉，且不影响外部主角） -->
+      <view class="cat-switcher" bindtap="openCatPicker">
+        <view class="cat-switcher__left">
+          <view class="cat-switcher__avatar-wrap">
+            <image
+              class="cat-switcher__avatar"
+              src="{{currentCat.displayAvatar}}"
+              mode="{{currentCat.is3d ? 'aspectFit' : 'aspectFill'}}"
+            />
           </view>
-          <text class="cat-switcher__action">切换喵咪⌄</text>
+          <view class="cat-switcher__copy">
+            <text class="cat-switcher__name">{{currentCatName}}</text>
+            <text class="cat-switcher__label">{{currentCat && currentCat.eventCount ? currentCat.eventCount + ' 条日程提醒' : '当前查看的日历'}}</text>
+          </view>
         </view>
-      </picker>
+        <view class="cat-switcher__action"><text>切换喵咪</text><view class="ui-chevron ui-chevron--sm"></view></view>
+      </view>
 
       <view class="calendar-card">
         <view class="calendar-card__head">
@@ -62,6 +64,16 @@
       <view class="calendar-note"><text>提醒会按当前猫咪分别保存，照片和资料不会公开。</text></view>
     </block>
   </scroll-view>
+
+  <cat-picker-sheet
+    visible="{{showCatPicker}}"
+    cats="{{cats}}"
+    active-id="{{currentCatId}}"
+    title="选择要查看的日历"
+    subtitle="仅切换本页日历视图，不影响外部当前主角"
+    bind:select="onPickCat"
+    bind:close="closeCatPicker"
+  />
 
   <view wx:if="{{showEditor}}" class="editor-mask" catchtap="closeEditor">
     <view class="editor-sheet" catchtap="stopTap">

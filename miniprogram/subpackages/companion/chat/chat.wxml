@@ -1,12 +1,17 @@
 <view class="chat-page">
-  <view class="chat-topbar">
-    <button class="back-button" bindtap="back" aria-label="返回">‹</button>
-    <view class="chat-heading">
-      <text class="chat-heading__eyebrow">MEOW TALK</text>
-      <text class="chat-heading__title">和喵聊聊</text>
-    </view>
-    <button wx:if="{{!locked}}" class="clear-button" bindtap="clearChat">清空</button>
+  <!-- 柔和猫脚印背景底纹 -->
+  <view class="chat-backdrop" aria-hidden="true">
+    <view class="chat-paw chat-paw--1"><view class="cp-pad"></view><view class="cp-toe cp-toe--1"></view><view class="cp-toe cp-toe--2"></view><view class="cp-toe cp-toe--3"></view><view class="cp-toe cp-toe--4"></view></view>
+    <view class="chat-paw chat-paw--2"><view class="cp-pad"></view><view class="cp-toe cp-toe--1"></view><view class="cp-toe cp-toe--2"></view><view class="cp-toe cp-toe--3"></view><view class="cp-toe cp-toe--4"></view></view>
+    <view class="chat-paw chat-paw--3"><view class="cp-pad"></view><view class="cp-toe cp-toe--1"></view><view class="cp-toe cp-toe--2"></view><view class="cp-toe cp-toe--3"></view><view class="cp-toe cp-toe--4"></view></view>
   </view>
+
+  <page-header
+    title="{{viewMode === 'room' && currentCat ? currentCat.name : '喵消息'}}"
+    subtitle="{{viewMode === 'room' ? '专属聊天室' : '选一只小猫咪开始聊天'}}"
+    custom-back="{{viewMode === 'room'}}"
+    bind:back="backToList"
+  />
 
   <view wx:if="{{locked}}" class="chat-lock">
     <view class="lock-cat-wrap"><image src="{{assets.brandCat}}" mode="aspectFit" /></view>
@@ -16,26 +21,69 @@
     <button class="text-button" bindtap="openCats">查看我的喵</button>
   </view>
 
-  <block wx:else>
-    <view class="cat-switcher">
-      <view class="cat-current">
-        <image class="cat-current__avatar" src="{{currentCat.avatar || assets.fallbackCat}}" mode="aspectFill" />
-        <view class="cat-current__copy">
-          <text class="cat-current__label">正在和它聊天</text>
-          <text class="cat-current__name">{{currentCat.name}}</text>
+  <!-- 视图 1：喵消息列表 -->
+  <scroll-view wx:elif="{{viewMode === 'list'}}" class="conv-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+    <view class="conv-list">
+      <view
+        wx:for="{{conversations}}"
+        wx:key="id"
+        class="conv-item"
+        data-id="{{item.id}}"
+        bindtap="openConversation"
+      >
+        <view class="conv-avatar-wrap">
+          <image
+            class="conv-avatar"
+            src="{{item.displayAvatar}}"
+            mode="{{item.is3d ? 'aspectFit' : 'aspectFill'}}"
+          />
+          <view class="online-dot"></view>
+        </view>
+        <view class="conv-body">
+          <view class="conv-top">
+            <view class="conv-name-group">
+              <text class="conv-name">{{item.name}}</text>
+              <text wx:if="{{item.breed}}" class="conv-breed">{{item.breed}}</text>
+            </view>
+            <text wx:if="{{item.lastTimeText}}" class="conv-time">{{item.lastTimeText}}</text>
+          </view>
+          <view class="conv-bottom">
+            <text class="conv-preview">{{item.lastMessage}}</text>
+            <text wx:if="{{item.messageCount}}" class="conv-count">{{item.messageCount}}</text>
+          </view>
         </view>
       </view>
-      <picker class="cat-picker" range="{{cats}}" range-key="name" bindchange="selectCatFromPicker">
-        <view class="switch-cat-button">换一只 <text class="dropdown-arrow" aria-hidden="true"></text></view>
-      </picker>
     </view>
+    <text class="conv-footer-note">每只小猫咪的聊天记录独立保存，互不干扰</text>
+  </scroll-view>
 
-    <view class="model-row">
-      <view class="model-row__copy">
-        <text class="model-row__label">聊天模型</text>
-        <text class="model-row__name">{{selectedModel.name}} · {{selectedModel.badge}}</text>
+  <!-- 视图 2：单猫专属聊天室 -->
+  <block wx:else>
+    <!-- 单行紧凑在线陪伴栏（合并猫咪切换 + 模型选择 + 清空） -->
+    <view class="companion-bar">
+      <view class="companion-left">
+        <view class="companion-avatar-wrap">
+          <image class="companion-avatar" src="{{currentCat.avatar || assets.fallbackCat}}" mode="aspectFill" />
+          <view class="online-dot"></view>
+        </view>
+        <view class="companion-info">
+          <view class="companion-name-row">
+            <text class="companion-name">{{currentCat.name}}</text>
+            <text class="companion-status">在线陪你</text>
+          </view>
+          <view class="model-pill" bindtap="toggleModelPicker">
+            <text class="model-pill__text">✦ {{selectedModel.name}}</text>
+            <view class="ui-chevron ui-chevron--sm {{showModelPicker ? 'ui-chevron--up' : ''}}"></view>
+          </view>
+        </view>
       </view>
-      <button class="model-button" bindtap="toggleModelPicker">选择模型 <text class="dropdown-arrow" aria-hidden="true"></text></button>
+
+      <view class="companion-actions">
+        <view class="switch-cat-button" bindtap="openCatPicker"><text>切换喵咪</text><view class="ui-chevron ui-chevron--sm"></view></view>
+        <button class="clear-button" bindtap="clearChat">清空</button>
+      </view>
+
+      <!-- 模型下拉菜单 -->
       <view wx:if="{{showModelPicker}}" class="model-menu">
         <view class="model-menu__title">灵泉 AI 聊天榜前 6</view>
         <view wx:for="{{models}}" wx:key="id" class="model-option {{item.id === selectedModelId ? 'model-option--active' : ''}}" data-id="{{item.id}}" bindtap="selectModel">
@@ -44,33 +92,58 @@
         </view>
       </view>
     </view>
-    <view wx:if="{{isVip}}" class="chat-quota-note">VIP · 无限畅聊</view><view wx:else class="chat-quota-note">今日聊天剩余 {{chatRemaining}} / {{chatDailyLimit}}</view>
 
+    <!-- 聊天对话主画布 -->
     <scroll-view class="message-scroll" scroll-y show-scrollbar="{{false}}" enhanced="{{true}}" bounces="{{false}}" scroll-into-view="{{lastMessageId}}">
       <view wx:if="{{!messages.length}}" class="welcome-card">
-        <view class="welcome-card__spark">✦</view>
-        <text class="welcome-card__title">{{currentCat.name}} 已上线</text>
-        <text class="welcome-card__desc">它会按照自己的性格和小习惯回应你。今天想和它说点什么？</text>
-        <view class="persona-line" wx:if="{{currentCat.personality}}"><text>角色</text><text>{{currentCat.personality}}</text></view>
-        <view class="quick-prompts">
-          <text>“今天有点累”</text><text>“我想你了”</text><text>“晚安，喵”</text>
-        </view>
+        <image class="welcome-card__avatar" src="{{currentCat.avatar || assets.fallbackCat}}" mode="aspectFill" />
+        <text class="welcome-card__title">{{currentCat.name}} 晃着尾巴上线啦</text>
+        <text class="welcome-card__desc">它会按自己的小脾气和习惯陪你聊聊天。今天有什么想对它说的？</text>
+        <view class="persona-line" wx:if="{{currentCat.personality}}"><text>性格</text><text>{{currentCat.personality}}</text></view>
       </view>
+
       <view wx:for="{{messages}}" wx:key="id" class="message-group">
-        <text wx:if="{{item.showTime}}" class="message-time">{{item.timeLabel}}</text>
+        <view wx:if="{{item.showTime}}" class="message-time-wrap">
+          <text class="message-time">{{item.timeLabel}}</text>
+        </view>
         <view id="message-{{item.id}}" class="message-row message-row--{{item.role}}">
           <image wx:if="{{item.role === 'assistant'}}" class="message-avatar" src="{{currentCat.avatar || assets.fallbackCat}}" mode="aspectFill" />
-          <view class="message-bubble {{item.pending ? 'message-bubble--pending' : ''}}"><text>{{item.text}}</text><view wx:if="{{item.pending}}" class="typing-dots"><i></i><i></i><i></i></view></view>
+          <view class="message-bubble {{item.pending ? 'message-bubble--pending' : ''}}">
+            <text selectable="{{true}}">{{item.text}}</text>
+            <view wx:if="{{item.pending}}" class="typing-dots"><i></i><i></i><i></i></view>
+          </view>
         </view>
       </view>
+      <view class="scroll-bottom-spacer"></view>
     </scroll-view>
 
+    <!-- 底部：快捷撩猫话题 + 悬浮毛玻璃输入框 -->
     <view class="composer-wrap">
+      <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="quick-bar">
+        <view class="quick-bar__inner">
+          <text class="quick-chip" data-text="今天乖不乖呀？" bindtap="sendQuickPrompt">今天乖不乖呀？</text>
+          <text class="quick-chip" data-text="抱抱充电一下～" bindtap="sendQuickPrompt">抱抱充电一下～</text>
+          <text class="quick-chip" data-text="想不想吃小罐头？" bindtap="sendQuickPrompt">想不想吃小罐头？</text>
+          <text class="quick-chip" data-text="刚刚在家里干嘛呢" bindtap="sendQuickPrompt">刚刚在家里干嘛呢</text>
+          <text class="quick-chip" data-text="晚安啦小猫咪" bindtap="sendQuickPrompt">晚安啦小猫咪</text>
+        </view>
+      </scroll-view>
+
       <view class="composer">
-        <input class="composer__input" value="{{draft}}" placeholder="和{{currentCat.name}}说点什么…" confirm-type="send" bindinput="onInput" bindconfirm="send" />
+        <input class="composer__input" value="{{draft}}" placeholder="和{{currentCat.name}}说点悄悄话…" placeholder-class="composer__ph" confirm-type="send" bindinput="onInput" bindconfirm="send" />
         <button class="send-button {{draft ? 'send-button--ready' : ''}}" bindtap="send" disabled="{{!draft || sending}}">↑</button>
       </view>
-      <text class="privacy-note">聊天记录会保存到云端，只有你主动清空才会删除</text>
+      <text class="privacy-note">{{isVip ? 'VIP · 无限畅聊' : '今日剩余 ' + chatRemaining + '/' + chatDailyLimit + ' 条'}} · 聊天记录仅你可见</text>
     </view>
   </block>
+
+  <cat-picker-sheet
+    visible="{{showCatPicker}}"
+    cats="{{cats}}"
+    active-id="{{currentCat.id}}"
+    title="选择聊天对象"
+    subtitle="轻点小猫咪卡片，马上和它聊聊天"
+    bind:select="onPickCat"
+    bind:close="closeCatPicker"
+  />
 </view>

@@ -28,7 +28,7 @@ cleanup() { rm -f "$ARCHIVE"; }
 trap cleanup EXIT
 
 USE_RSYNC_PUBLIC=0
-if command -v rsync >/dev/null 2>&1 && ssh -p "$SERVER_PORT" "${SSH_KEY_ARGS[@]}" "$SSH_TARGET" "command -v rsync >/dev/null 2>&1"; then
+if command -v rsync >/dev/null 2>&1 && ssh -p "$SERVER_PORT" ${SSH_KEY_ARGS[@]+"${SSH_KEY_ARGS[@]}"} "$SSH_TARGET" "command -v rsync >/dev/null 2>&1"; then
   USE_RSYNC_PUBLIC=1
 fi
 
@@ -45,9 +45,9 @@ else
   tar -czf "$ARCHIVE" -C "$ROOT_DIR/server" src public scripts package.json package-lock.json legal
 fi
 
-scp -P "$SERVER_PORT" "${SSH_KEY_ARGS[@]}" "$ARCHIVE" "$SSH_TARGET:$REMOTE_ARCHIVE"
+scp -P "$SERVER_PORT" ${SSH_KEY_ARGS[@]+"${SSH_KEY_ARGS[@]}"} "$ARCHIVE" "$SSH_TARGET:$REMOTE_ARCHIVE"
 
-ssh -p "$SERVER_PORT" "${SSH_KEY_ARGS[@]}" "$SSH_TARGET" \
+ssh -p "$SERVER_PORT" ${SSH_KEY_ARGS[@]+"${SSH_KEY_ARGS[@]}"} "$SSH_TARGET" \
   "SERVER_PATH='$SERVER_PATH' REMOTE_ARCHIVE='$REMOTE_ARCHIVE' BACKUP_KEEP='$BACKUP_KEEP' bash -s" <<'REMOTE_SCRIPT'
 set -Eeuo pipefail
 cd "$SERVER_PATH"

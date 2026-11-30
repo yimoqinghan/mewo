@@ -142,10 +142,10 @@ page {
   right: 20rpx;
   bottom: 46rpx;
   padding: 12rpx 20rpx;
-  border: 2rpx solid rgba(37, 87, 214, .12);
+  border: 2rpx solid rgba(91, 155, 248, .12);
   border-radius: 999rpx;
   background: rgba(255, 255, 255, .92);
-  color: #2557d6;
+  color: #5b9bf8;
   font-size: 22rpx;
   line-height: 1.2;
   box-shadow: 0 8rpx 18rpx rgba(72, 101, 160, .14);
@@ -470,7 +470,7 @@ page {
   padding: 13rpx 18rpx;
   border-radius: 999rpx;
   background: #edf3ff;
-  color: #2557d6;
+  color: #5b9bf8;
   font-size: 20rpx;
   line-height: 1.2;
 }
@@ -636,7 +636,7 @@ page {
   flex: 1;
   border-radius: 999rpx;
   background: #edf3ff;
-  color: #2557d6;
+  color: #5b9bf8;
   font-size: 21rpx;
 }
 
@@ -708,7 +708,7 @@ page {
   flex: 1;
   border-radius: 999rpx;
   background: #edf3ff;
-  color: #2557d6;
+  color: #5b9bf8;
   font-size: 21rpx;
 }
 

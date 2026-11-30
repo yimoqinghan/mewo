@@ -61,11 +61,13 @@ function toError(body, statusCode) {
 }
 
 function rawRequest({ path, method = 'GET', data, needAuth = true }) {
+  const upperMethod = String(method || 'GET').toUpperCase();
+  const payload = data === undefined && upperMethod !== 'GET' && upperMethod !== 'HEAD' ? {} : data;
   return adapter
     .request({
       url: `${env.apiBaseUrl}${path}`,
-      method,
-      data,
+      method: upperMethod,
+      data: payload,
       header: {
         'content-type': 'application/json',
         'x-client': adapter.clientTag,

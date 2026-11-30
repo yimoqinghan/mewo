@@ -3,19 +3,25 @@ const storage = require('../../../utils/storage');
 const adapter = require('../../../utils/adapter');
 const { asset } = require('../../../utils/assets');
 const { CREATOR_STYLES, getEnabledStyleIds, withEnabled } = require('../../../utils/creator-styles');
+const SELECTED_STYLE_KEY = 'ym_selected_creator_style';
+
+function findSkill(skills, id) {
+  return (skills || []).find((item) => item.id === id) || (skills || [])[0] || null;
+}
 
 const ASPECT_RATIOS = [
-  { id: '1:1', name: '1:1', desc: '头像 / 贴纸' },
-  { id: '3:4', name: '3:4', desc: '竖版海报' },
-  { id: '4:3', name: '4:3', desc: '横版内容' },
-  { id: '16:9', name: '16:9', desc: '横屏封面' }
+  { id: '1:1', name: '1:1', desc: '头像贴纸', box: 'sq' },
+  { id: '3:4', name: '3:4', desc: '竖版海报', box: 'p34' },
+  { id: '4:3', name: '4:3', desc: '横版画册', box: 'l43' },
+  { id: '9:16', name: '9:16', desc: '手机壁纸', box: 'p916' },
+  { id: '16:9', name: '16:9', desc: '宽屏封面', box: 'l169' }
 ];
 
 Page({
   data: {
     photoPath: '', prompt: '', professionalPrompt: '', creatorMode: 'template', showAdvanced: false,
-    aspectRatios: ASPECT_RATIOS, selectedAspectRatio: '1:1', negativePrompt: '',
-    skills: withEnabled(), enabledSkillIds: CREATOR_STYLES.map((item) => item.id), activeSkillId: 'sticker-pop',
+    aspectRatios: ASPECT_RATIOS, selectedAspectRatio: '1:1', activeAspectRatio: ASPECT_RATIOS[0], showRatioSheet: false, negativePrompt: '',
+    skills: withEnabled(), enabledSkillIds: CREATOR_STYLES.map((item) => item.id), activeSkillId: 'sticker-pop', activeSkill: withEnabled()[0] || null,
     imageModels: [], selectedImageModel: '', phase: 'idle', statusText: '', progressStage: '创作准备中', progressHint: '先准备参考图，随后会进入模型创作。', progress: 0, error: '', remaining: null, dailyLimit: 3,
     loggedIn: false, isVip: false, quotaExhausted: false, showPaywall: false, recordingField: '', voiceBusy: false,
     assets: { cloudSoft: asset('design-webp/cloud-soft.webp'), menuCat: asset('design-webp/cat-menu-perched.webp'), catRunLoading: asset('design/cat-run-loading.gif'), homeCat: asset('design-webp/cat-home.webp'), cameraIcon: asset('design-webp/ui/camera-icon-generated.webp'), albumIcon: asset('design-webp/ui/album-icon-generated.webp') }
@@ -25,15 +31,22 @@ Page({
     storage.clearPendingGeneration();
     const enabledSkillIds = storage.getCreatorSkillIds();
     const selectedSkillIds = getEnabledStyleIds(enabledSkillIds);
+    const skills = withEnabled(selectedSkillIds);
+    const savedSkillId = adapter.storageGet(SELECTED_STYLE_KEY, '') || 'sticker-pop';
+    const activeSkill = findSkill(skills, savedSkillId);
+    const activeSkillId = activeSkill ? activeSkill.id : 'sticker-pop';
     this.visible = true;
     this.epoch = 0;
-    this.setData({ photoPath: storage.takePhotoDraft(), prompt: '', professionalPrompt: '', creatorMode: 'template', showAdvanced: false, selectedAspectRatio: '1:1', negativePrompt: '', enabledSkillIds: selectedSkillIds, skills: withEnabled(selectedSkillIds), activeSkillId: 'sticker-pop', phase: 'idle', error: '', showPaywall: false });
+    this.setData({ photoPath: storage.takePhotoDraft(), prompt: '', professionalPrompt: '', creatorMode: 'template', showAdvanced: false, selectedAspectRatio: '1:1', negativePrompt: '', enabledSkillIds: selectedSkillIds, skills, activeSkillId, activeSkill, phase: 'idle', error: '', showPaywall: false });
   },
 
   async onShow() {
     this.visible = true;
     const enabledSkillIds = getEnabledStyleIds(storage.getCreatorSkillIds());
-    this.setData({ enabledSkillIds, skills: withEnabled(enabledSkillIds) });
+    const skills = withEnabled(enabledSkillIds);
+    const savedSkillId = adapter.storageGet(SELECTED_STYLE_KEY, '') || this.data.activeSkillId || 'sticker-pop';
+    const activeSkill = findSkill(skills, savedSkillId);
+    this.setData({ enabledSkillIds, skills, activeSkillId: activeSkill ? activeSkill.id : 'sticker-pop', activeSkill });
     const loggedIn = api.isLoggedIn();
     this.setData({ loggedIn });
     const config = await api.getConfig().catch(() => ({}));
@@ -103,10 +116,35 @@ Page({
     }
   },
   onNegativePromptInput(event) { this.setData({ negativePrompt: event.detail.value }); },
-  selectAspectRatio(event) { if (this.data.phase === 'idle') this.setData({ selectedAspectRatio: event.currentTarget.dataset.ratio, error: '' }); },
+  openRatioSheet() {
+    if (this.data.phase === 'idle') this.setData({ showRatioSheet: true });
+  },
+  closeRatioSheet() {
+    this.setData({ showRatioSheet: false });
+  },
+  selectAspectRatio(event) {
+    if (this.data.phase !== 'idle') return;
+    const ratioId = event.currentTarget.dataset.ratio;
+    const activeAspectRatio = ASPECT_RATIOS.find((item) => item.id === ratioId) || ASPECT_RATIOS[0];
+    this.setData({
+      selectedAspectRatio: activeAspectRatio.id,
+      activeAspectRatio,
+      showRatioSheet: false,
+      error: ''
+    });
+  },
   selectImageModel(event) { if (this.data.phase === 'idle') this.setData({ selectedImageModel: event.currentTarget.dataset.model || '', error: '' }); },
-  selectSkill(event) { if (this.data.phase === 'idle') this.setData({ activeSkillId: event.currentTarget.dataset.skill || '', error: '' }); },
-  openStyleTemplates() { adapter.navigateTo('/subpackages/creation/style-templates/style-templates'); },
+  selectSkill(event) {
+    if (this.data.phase !== 'idle') return;
+    const id = event.currentTarget.dataset.skill || '';
+    const activeSkill = findSkill(this.data.skills, id);
+    if (!activeSkill) return;
+    adapter.storageSet(SELECTED_STYLE_KEY, activeSkill.id);
+    this.setData({ activeSkillId: activeSkill.id, activeSkill, error: '' });
+  },
+  openStyleTemplates() {
+    adapter.navigateTo(`/subpackages/creation/style-templates/style-templates?active=${encodeURIComponent(this.data.activeSkillId || '')}`);
+  },
 
   async choosePhoto(event) {
     if (this.data.phase !== 'idle') return;

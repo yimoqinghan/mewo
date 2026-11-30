@@ -49,7 +49,8 @@ export default async function generationRoutes(app) {
                 negativePrompt: { type: 'string', maxLength: 300 },
                 seed: { type: 'integer' },
                 model: { type: 'string', maxLength: 128 },
-                duration: { type: 'integer', minimum: 1, maximum: 30 }
+                duration: { type: 'integer', minimum: 1, maximum: 30 },
+                transparentBackground: { type: 'boolean' }
               }
             }
           }

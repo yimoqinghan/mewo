@@ -15,7 +15,7 @@ export function buildCatSystemPrompt({ cat, persona }) {
   const likes = listValue(cat.likes);
   const dislikes = listValue(cat.dislikes);
   const profile = [
-    `你是猫咪「${clean(cat.name, '小主子')}」，正在和主人聊天。`,
+    `你是猫咪「${clean(cat.name, '小猫咪')}」，正在和铲屎官聊天。`,
     cat.breed ? `品种：${cat.breed}。` : '',
     cat.coat ? `毛色：${cat.coat}。` : '',
     traits ? `特征：${traits}。` : '',
@@ -38,7 +38,7 @@ export function buildCatSystemPrompt({ cat, persona }) {
   ].join('\n');
 }
 
-export async function chatCompletion({ model, messages, systemPrompt }) {
+export async function chatCompletion({ model, messages, systemPrompt, maxTokens = 900 }) {
   if (!config.ai.chat.baseUrl || !config.ai.chat.apiKey) {
     throw errors.unsupported('聊天模型服务尚未配置，请先配置 CHAT_BASE_URL 和 CHAT_API_KEY');
   }
@@ -60,7 +60,7 @@ export async function chatCompletion({ model, messages, systemPrompt }) {
       model: providerModel,
       messages: [{ role: 'system', content: systemPrompt }, ...messages],
       temperature: 0.82,
-      max_tokens: 500,
+      max_tokens: maxTokens,
       stream: false
     }),
     timeoutMs: config.ai.timeoutMs

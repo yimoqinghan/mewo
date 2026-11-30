@@ -1,0 +1,7 @@
+{
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "养猫工具箱",
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header"
+  }
+}

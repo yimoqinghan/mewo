@@ -7,7 +7,17 @@ const CAT_FIELDS = `
   likes, dislikes, avatar_asset_id, is_default, archived_at, created_at, updated_at
 `;
 
-function serialize(row, urlMap) {
+function serialize(row, urlMap, avatar3dMap = new Map()) {
+  const historyRaw = avatar3dMap.get(row.id) || [];
+  const avatar3dHistory = historyRaw
+    .map((item) => ({
+      assetId: item.assetId,
+      workId: item.workId,
+      url: urlMap.get(item.assetId) || null,
+      createdAt: item.createdAt
+    }))
+    .filter((item) => Boolean(item.url));
+  const latest3d = avatar3dHistory[0] || null;
   return {
     id: row.id,
     name: row.name,
@@ -23,11 +33,49 @@ function serialize(row, urlMap) {
     avatar: row.avatar_asset_id
       ? { assetId: row.avatar_asset_id, url: urlMap.get(row.avatar_asset_id) || null }
       : null,
+    avatar3d: latest3d,
+    avatar3dHistory,
     isDefault: row.is_default,
     archived: Boolean(row.archived_at),
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
+}
+
+async function loadCat3dAvatarMap(userId, catIds = []) {
+  const validIds = [...new Set(catIds.filter(Boolean))];
+  const map = new Map();
+  if (!validIds.length) return { avatar3dMap: map, assetIds: [] };
+  const idSet = new Set(validIds);
+  const result = await query(
+    `select j.request_key, w.id as work_id, w.cover_asset_id as asset_id, w.created_at
+     from generation_job j
+     join work w on w.job_id = j.id
+     where j.user_id = $1
+       and j.request_key like 'cat3d-%'
+       and w.deleted_at is null
+       and w.cover_asset_id is not null
+     order by w.created_at desc
+     limit 80`,
+    [userId]
+  );
+  const assetIds = [];
+  for (const row of result.rows) {
+    const match = String(row.request_key || '').match(/^cat3d-([0-9a-f-]{36})-/i);
+    if (!match) continue;
+    const catId = match[1];
+    if (!idSet.has(catId)) continue;
+    const list = map.get(catId) || [];
+    if (list.length >= 12) continue;
+    list.push({
+      assetId: row.asset_id,
+      workId: row.work_id,
+      createdAt: row.created_at
+    });
+    map.set(catId, list);
+    assetIds.push(row.asset_id);
+  }
+  return { avatar3dMap: map, assetIds };
 }
 
 async function loadCat(userId, catId) {
@@ -68,8 +116,15 @@ export default async function catRoutes(app) {
        order by is_default desc, created_at asc`,
       [request.user.id]
     );
-    const urlMap = await resolveAssetUrls(result.rows.map((row) => row.avatar_asset_id));
-    return ok({ items: result.rows.map((row) => serialize(row, urlMap)) });
+    const { avatar3dMap, assetIds: avatar3dAssetIds } = await loadCat3dAvatarMap(
+      request.user.id,
+      result.rows.map((row) => row.id)
+    );
+    const urlMap = await resolveAssetUrls([
+      ...result.rows.map((row) => row.avatar_asset_id),
+      ...avatar3dAssetIds
+    ]);
+    return ok({ items: result.rows.map((row) => serialize(row, urlMap, avatar3dMap)) });
   });
 
   app.post(
@@ -126,9 +181,10 @@ export default async function catRoutes(app) {
   app.get('/:id', async (request) => {
     const row = await loadCat(request.user.id, request.params.id);
     const persona = await query('select * from cat_persona where cat_id = $1', [row.id]);
-    const urlMap = await resolveAssetUrls([row.avatar_asset_id]);
+    const { avatar3dMap, assetIds: avatar3dAssetIds } = await loadCat3dAvatarMap(request.user.id, [row.id]);
+    const urlMap = await resolveAssetUrls([row.avatar_asset_id, ...avatar3dAssetIds]);
     return ok({
-      cat: serialize(row, urlMap),
+      cat: serialize(row, urlMap, avatar3dMap),
       persona: persona.rows[0] ? serializePersona(persona.rows[0]) : null
     });
   });
