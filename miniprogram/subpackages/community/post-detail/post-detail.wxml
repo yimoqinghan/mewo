@@ -1,0 +1,185 @@
+<view class="detail-page">
+  <!-- 顶部栏 -->
+  <view class="detail-topbar" style="padding-top: {{statusBarHeight + 8}}px;">
+    <view class="detail-back" bindtap="goBack">‹</view>
+    <view wx:if="{{post}}" class="detail-author">
+      <image class="detail-author__avatar" src="{{post.author.avatarUrl || post.cat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+      <text class="detail-author__name">{{post.author.nickname}}</text>
+    </view>
+    <view wx:if="{{post && !post.isOwner}}" class="detail-follow {{post.isFollowingAuthor ? 'is-following' : ''}}" bindtap="onToggleFollow">
+      <text>{{post.isFollowingAuthor ? '已关注' : '+ 关注'}}</text>
+    </view>
+    <view wx:elif="{{post && post.isOwner}}" class="detail-del" bindtap="onDeletePost">删除</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="detail-loading">加载作品中…</view>
+
+  <block wx:elif="{{post}}">
+    <!-- 大图轮播 -->
+    <view class="detail-gallery">
+      <swiper class="detail-swiper" indicator-dots="{{post.images.length > 1}}" indicator-active-color="#ff8566" bindchange="onSwiperChange">
+        <swiper-item wx:for="{{post.images}}" wx:key="assetId">
+          <image
+            class="detail-swiper__img"
+            src="{{item.url}}"
+            mode="aspectFill"
+            data-url="{{item.url}}"
+            bindtap="previewImages"
+          />
+        </swiper-item>
+      </swiper>
+      <view wx:if="{{post.images.length > 1}}" class="detail-gallery__count">{{currentImageIndex + 1}}/{{post.images.length}}</view>
+    </view>
+
+    <!-- 正文区 -->
+    <view class="detail-content">
+      <text class="detail-title">{{post.title}}</text>
+      <text wx:if="{{post.content}}" class="detail-text">{{post.content}}</text>
+      <view wx:if="{{post.tags.length}}" class="detail-tags">
+        <text wx:for="{{post.tags}}" wx:key="*this" class="detail-tag">#{{item}}</text>
+      </view>
+      <text class="detail-time">发布于 {{post.timeText}}</text>
+    </view>
+
+    <!-- 出镜猫咪名片 & 绑定亲密关系入口 -->
+    <view class="cat-bond-card">
+      <view class="cat-bond-card__left">
+        <image class="cat-bond-card__avatar" src="{{post.cat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+        <view class="cat-bond-card__info">
+          <view class="cat-bond-card__name-row">
+            <text class="cat-bond-card__name">{{post.cat.name}}</text>
+            <text wx:if="{{post.cat.breed}}" class="cat-bond-card__breed">{{post.cat.breed}}</text>
+          </view>
+          <text class="cat-bond-card__sub">{{post.cat.pastLifeRole || post.cat.personality || '喜欢它就和它结成亲密喵友吧'}}</text>
+        </view>
+      </view>
+      <view class="cat-bond-card__btn" bindtap="openBondModal">
+        <text>💞 结伴绑定</text>
+      </view>
+    </view>
+
+    <!-- 评论区 -->
+    <view class="comments-section">
+      <text class="comments-section__title">共 {{post.commentCount}} 条评论</text>
+      <view wx:if="{{comments.length}}" class="comment-list">
+        <view wx:for="{{comments}}" wx:key="id" class="comment-item">
+          <image class="comment-item__avatar" src="{{item.author.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+          <view class="comment-item__body">
+            <view class="comment-item__head">
+              <text class="comment-item__name">{{item.author.nickname}}</text>
+              <text class="comment-item__time">{{item.timeText}}</text>
+            </view>
+            <text class="comment-item__text">{{item.content}}</text>
+          </view>
+          <text wx:if="{{item.canDelete}}" class="comment-item__del" data-id="{{item.id}}" bindtap="onDeleteComment">删</text>
+        </view>
+      </view>
+      <view wx:else class="comments-empty">还没有评论，快来夸夸这只可爱的喵吧～</view>
+    </view>
+  </block>
+
+  <!-- 底部互动栏 -->
+  <view wx:if="{{post}}" class="detail-dock">
+    <view class="detail-dock__input-wrap">
+      <input
+        class="detail-dock__input"
+        placeholder="说点好听的夸夸它…"
+        confirm-type="send"
+        value="{{commentText}}"
+        bindinput="onCommentInput"
+        bindconfirm="submitComment"
+      />
+      <view wx:if="{{commentText}}" class="detail-dock__send" bindtap="submitComment">发送</view>
+    </view>
+    <view class="detail-dock__action {{post.liked ? 'is-liked' : ''}}" bindtap="onToggleLike">
+      <text class="detail-dock__icon">{{post.liked ? '♥' : '♡'}}</text>
+      <text class="detail-dock__num">{{post.likeCount}}</text>
+    </view>
+    <view class="detail-dock__action {{post.favorited ? 'is-fav' : ''}}" bindtap="onToggleFavorite">
+      <text class="detail-dock__icon">{{post.favorited ? '★' : '☆'}}</text>
+      <text class="detail-dock__num">{{post.favoriteCount}}</text>
+    </view>
+    <view class="detail-dock__action" bindtap="openShareSheet">
+      <text class="detail-dock__icon">↗</text>
+      <text class="detail-dock__num">分发</text>
+    </view>
+  </view>
+
+  <!-- 全平台一键分发套件 -->
+  <share-sheet
+    visible="{{showShareSheet}}"
+    targetType="post"
+    targetId="{{postId}}"
+    catId="{{post.cat.id}}"
+    title="{{post.title}}"
+    content="{{post.content}}"
+    catName="{{post.cat.name}}"
+    catBreed="{{post.cat.breed}}"
+    imageUrl="{{post.coverUrl}}"
+    bind:close="closeShareSheet"
+  />
+
+  <!-- 发起亲密关系绑定弹窗 -->
+  <view wx:if="{{showBondModal}}" class="bond-mask" bindtap="closeBondModal">
+    <view class="bond-sheet" catchtap="noop">
+      <view class="bond-sheet__head">
+        <text class="bond-sheet__title">💞 发起猫咪亲密关系</text>
+        <text class="bond-sheet__close" bindtap="closeBondModal">×</text>
+      </view>
+      <text class="bond-sheet__sub">给你的喵与「{{post.cat.name}}」缔结专属羁绊，对方同意后双方都能查看彼此猫咪的档案名片</text>
+
+      <text class="bond-sheet__label">1. 选择我的猫咪</text>
+      <scroll-view class="bond-cats-scroll" scroll-x="true" enable-flex="true">
+        <view class="bond-cats">
+          <view
+            wx:for="{{myCats}}"
+            wx:key="id"
+            class="bond-cat-pill {{selectedMyCatId === item.id ? 'is-active' : ''}}"
+            data-id="{{item.id}}"
+            bindtap="selectMyCat"
+          >
+            <image class="bond-cat-pill__avatar" src="{{item.avatar3d || item.avatar || defaultAvatar}}" mode="aspectFill" />
+            <text>{{item.name}}</text>
+          </view>
+        </view>
+      </scroll-view>
+
+      <text class="bond-sheet__label">2. 选择羁绊关系类型</text>
+      <view class="bond-types">
+        <view
+          wx:for="{{relationTypes}}"
+          wx:key="key"
+          class="bond-type {{selectedRelation === item.key ? 'is-active' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="selectRelation"
+        >
+          <text class="bond-type__badge">{{item.badge}}</text>
+          <text class="bond-type__label">{{item.label}}</text>
+          <text class="bond-type__desc">{{item.desc}}</text>
+        </view>
+      </view>
+
+      <text class="bond-sheet__label">3. 自定义羁绊称号（选填）</text>
+      <input
+        class="bond-input"
+        placeholder="例如：干饭二人组 / 甜心小情侣"
+        maxlength="16"
+        value="{{customTitle}}"
+        bindinput="onCustomTitleInput"
+      />
+
+      <text class="bond-sheet__label">4. 结伴寄语</text>
+      <input
+        class="bond-input"
+        placeholder="写一句打招呼的话吧～"
+        maxlength="100"
+        value="{{bondMessage}}"
+        bindinput="onBondMessageInput"
+      />
+
+      <button class="bond-submit" disabled="{{submittingBond}}" bindtap="submitBondRequest">
+        {{submittingBond ? '发送邀请中…' : '发送亲密关系邀请'}}
+      </button>
+    </view>
+  </view>
+</view>

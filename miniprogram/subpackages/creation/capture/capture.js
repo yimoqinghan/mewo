@@ -1,5 +1,6 @@
 const storage = require('../../../utils/storage');
 const adapter = require('../../../utils/adapter');
+const api = require('../../../services/api');
 const { asset } = require('../../../utils/assets');
 
 const FILTERS = [
@@ -83,11 +84,15 @@ Page({
     templateProgress: 0,
     templateProgressStyle: '',
     activeTemplate: '',
+    activeTemplateName: '',
     downloadedTemplateCount: 0,
     selectedFilter: 'natural',
+    activeFilterName: '原色',
     activeTemplateOverlay: null,
     overlayFrameStyle: '',
     beautyEnabled: true,
+    showGrid: false,
+    topSafePx: 44,
     activeBeautyTool: 'natural',
     activeBeautyToolName: '自然',
     activeBeautyMinLabel: '轻柔',
@@ -110,9 +115,11 @@ Page({
     this.pageAlive = true;
     this.target = options?.target || 'create';
     this.cameraViewport = getCameraViewport();
-    this.setData({ overlayFrameStyle: getOverlayFrameStyle() });
+    const sysInfo = (() => { try { return adapter.getSystemInfoSync() || {}; } catch { return {}; } })();
+    const topSafePx = Math.max(24, (Number(sysInfo.statusBarHeight) || 24) + 6);
+    this.setData({ overlayFrameStyle: getOverlayFrameStyle(), topSafePx });
     this.loadTemplates();
-    adapter.setNavigationBarColor({ frontColor: '#ffffff', backgroundColor: '#111827' }).catch(() => {});
+    adapter.setNavigationBarColor({ frontColor: '#ffffff', backgroundColor: '#090B10' }).catch(() => {});
   },
 
   onReady() {
@@ -154,14 +161,36 @@ Page({
 
   updateTemplateProgress(progress) {
     const value = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
-    this.setData({ templateProgress: value, templateProgressStyle: `background:conic-gradient(#F66E9C ${value}%, rgba(255,255,255,.24) 0);` });
+    this.setData({ templateProgress: value, templateProgressStyle: `background:conic-gradient(#5B8CFF ${value}%, rgba(255,255,255,.22) 0);` });
   },
 
   applyTemplate(template) {
     const beautyValues = { ...this.data.beautyValues, ...(template.beautyValues || {}) };
     const activeTool = this.data.beautyTools.find((item) => item.id === this.data.activeBeautyTool) || this.data.beautyTools[0];
-    this.setData({ selectedFilter: template.filter || 'natural', beautyValues, activeTemplate: template.id || '', activeTemplateOverlay: template.overlay || null, activeBeautyValue: beautyValues[activeTool.id] || 0, error: '' });
+    const filterId = template.filter || 'natural';
+    const filterObj = FILTERS.find((f) => f.id === filterId) || FILTERS[0];
+    this.setData({
+      selectedFilter: filterId,
+      activeFilterName: filterObj.name,
+      beautyValues,
+      activeTemplate: template.id || '',
+      activeTemplateName: template.name || '',
+      activeTemplateOverlay: template.overlay || null,
+      activeBeautyValue: beautyValues[activeTool.id] || 0,
+      error: ''
+    });
     adapter.showToast(`${template.name || '模板'}已应用`);
+  },
+
+  clearTemplate() {
+    this.setData({
+      activeTemplate: '',
+      activeTemplateName: '',
+      activeTemplateOverlay: null,
+      selectedFilter: 'natural',
+      activeFilterName: '原色'
+    });
+    adapter.showToast('已恢复原画效果');
   },
 
   async useTemplate(event) {
@@ -206,11 +235,26 @@ Page({
   },
 
   closeSettings() {
-    this.setData({ showSettings: false, cameraReady: false }, () => {
-      this.cameraContext = adapter.createCameraContext('capture-camera');
+    const inPreview = this.data.previewMode;
+    this.setData({ showSettings: false, cameraReady: inPreview ? this.data.cameraReady : false }, () => {
+      if (inPreview && this.rawPhotoPath) {
+        this.preparePhoto(this.rawPhotoPath, { mirror: this.rawPhotoMirror });
+      } else if (!inPreview) {
+        this.cameraContext = adapter.createCameraContext('capture-camera');
+      }
     });
   },
   stopTap() {},
+
+  openSettingsTab(event) {
+    if (this.data.processing) return;
+    const tab = event.currentTarget.dataset.tab || 'template';
+    this.setData({ showSettings: true, settingsTab: tab, cameraReady: false });
+  },
+
+  toggleGrid() {
+    this.setData({ showGrid: !this.data.showGrid });
+  },
 
   selectSettingsTab(event) {
     if (this.data.processing) return;
@@ -254,7 +298,9 @@ Page({
 
   selectFilter(event) {
     if (this.data.processing) return;
-    this.setData({ selectedFilter: event.currentTarget.dataset.filter || 'natural' });
+    const id = event.currentTarget.dataset.filter || 'natural';
+    const filterObj = FILTERS.find((f) => f.id === id) || FILTERS[0];
+    this.setData({ selectedFilter: id, activeFilterName: filterObj.name });
   },
 
   capturePhoto() {
@@ -278,6 +324,8 @@ Page({
 
   async preparePhoto(path, options = {}) {
     if (!path || !this.pageAlive) return;
+    this.rawPhotoPath = path;
+    this.rawPhotoMirror = Boolean(options.mirror);
     this.setData({ photoPath: path, previewMode: true, processing: true, error: '' });
     let processedPath = path;
     try {
@@ -399,13 +447,21 @@ Page({
 
   retakePhoto() {
     if (this.data.processing) return;
-    this.setData({ photoPath: '', previewMode: false, cameraReady: false, error: '' });
+    this.rawPhotoPath = '';
+    this.rawPhotoMirror = false;
+    this.setData({ photoPath: '', previewMode: false, cameraReady: false, error: '' }, () => {
+      this.cameraContext = adapter.createCameraContext('capture-camera');
+    });
   },
 
   confirmPhoto() {
     if (!this.data.photoPath || this.data.processing) return;
     storage.setPhotoDraft(this.data.photoPath);
-    try { storage.claimWelfareTask('create', '开启一次创作', 30); } catch (rewardError) { /* 喵币记录失败不影响创作 */ }
+    if (api.isLoggedIn && api.isLoggedIn() && api.claimWelfareTask) {
+      api.claimWelfareTask('create').catch(() => {});
+    } else {
+      try { storage.claimWelfareTask('create', '开启一次创作', 30); } catch (rewardError) { /* 喵币记录失败不影响创作 */ }
+    }
     adapter.redirectTo('/subpackages/creation/create/create').catch(() => adapter.navigateTo('/subpackages/creation/create/create'));
   }
 });

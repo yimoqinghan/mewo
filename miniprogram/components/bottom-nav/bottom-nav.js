@@ -1,9 +1,10 @@
 const adapter = require('../../utils/adapter');
+const { requireLogin } = require('../../utils/auth-guard');
 const { asset } = require('../../utils/assets');
 
 const TAB_ROUTES = {
   home: '/pages/index/index',
-  cats: '/pages/cats/cats',
+  plaza: '/subpackages/community/plaza/plaza',
   works: '/subpackages/creation/works/works',
   mine: '/pages/mine/mine'
 };
@@ -12,7 +13,7 @@ Component({
   data: {
     assets: {
       home: asset('design-webp/ui/bottom-nav-home-generated.png'),
-      archive: asset('design-webp/ui/bottom-nav-archive-generated.png'),
+      plaza: asset('design-webp/ui/bottom-nav-plaza-generated.png'),
       video: asset('design-webp/ui/bottom-nav-video-paw-v2.png'),
       works: asset('design-webp/ui/bottom-nav-works-generated.png'),
       mine: asset('design-webp/ui/bottom-nav-mine-generated.png')
@@ -44,11 +45,13 @@ Component({
       this.switchPrimary('home');
     },
 
-    goCats() {
-      this.switchPrimary('cats');
+    goPlaza() {
+      if (!requireLogin('请先授权登录后逛喵广场')) return;
+      this.switchPrimary('plaza');
     },
 
     goWorks() {
+      if (!requireLogin('请先授权登录后查看喵作')) return;
       this.switchPrimary('works');
     },
 
@@ -57,6 +60,7 @@ Component({
     },
 
     goVideo() {
+      if (!requireLogin('请先授权登录后观看喵视频')) return;
       if (this.properties.active === 'video') return;
       adapter.navigateTo('/subpackages/creation/video-feed/video-feed', {
         animationType: 'none',

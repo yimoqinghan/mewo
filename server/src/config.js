@@ -222,7 +222,7 @@ export const config = {
   },
 
   quota: {
-    imageDailyFreeLimit: Math.max(1, num(process.env.IMAGE_DAILY_FREE_LIMIT || process.env.DAILY_FREE_LIMIT, 3)),
+    imageDailyFreeLimit: Math.max(1, num(process.env.IMAGE_DAILY_FREE_LIMIT || process.env.DAILY_FREE_LIMIT, 2)),
     chatDailyFreeLimit: Math.max(1, num(process.env.CHAT_DAILY_FREE_LIMIT, 30))
   },
 
@@ -235,6 +235,16 @@ export const config = {
     concurrency: Math.max(1, num(process.env.WORKER_CONCURRENCY, 1)),
     pollMs: num(process.env.WORKER_POLL_MS, 1500),
     lockTimeoutMs: num(process.env.WORKER_LOCK_TIMEOUT_MS, 300000)
+  },
+
+  admin: {
+    jwtSecret: process.env.ADMIN_JWT_SECRET || (env === 'production' ? '' : 'dev-only-admin-jwt-secret-change-me'),
+    accessTtl: process.env.ADMIN_JWT_ACCESS_TTL || '4h',
+    refreshTtlDays: num(process.env.ADMIN_REFRESH_TTL_DAYS, 7),
+    initUsername: process.env.ADMIN_INIT_USERNAME || 'admin',
+    initPassword: process.env.ADMIN_INIT_PASSWORD || '',
+    lk888RankingsUrl: process.env.LK888_RANKINGS_URL || 'https://may.lk888.ai/api/rankings',
+    lk888AdminToken: process.env.LK888_ADMIN_TOKEN || ''
   }
 };
 

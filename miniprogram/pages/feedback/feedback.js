@@ -1,9 +1,11 @@
 const adapter = require('../../utils/adapter');
 const storage = require('../../utils/storage');
+const api = require('../../services/api');
 
 const TYPES = [
   { id: 'feedback', title: '问题反馈', desc: 'Bug · 体验报错' },
-  { id: 'suggestion', title: '产品建议', desc: '功能许愿 · 脑洞投稿' }
+  { id: 'suggestion', title: '产品建议', desc: '功能许愿 · 脑洞投稿' },
+  { id: 'quota_apply', title: '额度申请', desc: '联系管理员申请更多 AI 创作次数' }
 ];
 
 Page({
@@ -22,7 +24,11 @@ Page({
   onLoad(options) {
     const type = TYPES.some((item) => item.id === options?.type) ? options.type : 'feedback';
     const selected = TYPES.find((item) => item.id === type) || TYPES[0];
-    this.setData({ type, submittedTypeTitle: selected.title });
+    this.setData({
+      type,
+      submittedTypeTitle: selected.title,
+      ...(type === 'quota_apply' ? { title: '申请增加 AI 创作次数' } : {})
+    });
   },
 
   selectType(event) {
@@ -81,7 +87,11 @@ Page({
         createdAt: Date.now()
       };
       storage.saveFeedbackRecords([record, ...records].slice(0, 50));
-      try { storage.claimWelfareTask('feedback', '参与产品共创', 20); } catch (rewardError) { /* 喵币记录失败不影响反馈提交 */ }
+      if (api.isLoggedIn && api.isLoggedIn() && api.claimWelfareTask) {
+        api.claimWelfareTask('feedback').catch(() => {});
+      } else {
+        try { storage.claimWelfareTask('feedback', '参与产品共创', 20); } catch (rewardError) { /* 喵币记录失败不影响反馈提交 */ }
+      }
       this.setData({ submitting: false, submitted: true, submittedTypeTitle: selected.title });
       adapter.showToast('已收到，谢谢你的共创');
     } catch (error) {

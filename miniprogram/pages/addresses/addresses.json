@@ -1,0 +1,7 @@
+{
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "收货地址",
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header"
+  }
+}

@@ -1,6 +1,7 @@
 const api = require('../../services/api');
 const storage = require('../../utils/storage');
 const adapter = require('../../utils/adapter');
+const { isLoggedIn, requireLogin } = require('../../utils/auth-guard');
 const { asset } = require('../../utils/assets');
 const { decorateCat } = require('../../utils/cat-profile');
 const { getActiveCats, getPreferredCurrentCatId } = require('../../utils/cat-archive');
@@ -31,9 +32,10 @@ Page({
       avatar: '',
       signature: ''
     },
-    loggedIn: false,
+    loggedIn: isLoggedIn(),
     coinIcon: asset('welfare/cat-coin.webp'),
     welfare: { coins: 0, streak: 0, checkedIn: false },
+    bondSummary: { acceptedCount: 0, incomingCount: 0 },
     cats: [],
     activeCatIndex: 0,
     currentCatId: '',
@@ -50,12 +52,24 @@ Page({
     ]
   },
 
+  onLoad() {
+    this.setData({ loggedIn: isLoggedIn() });
+  },
+
   onShow() {
     this.renderMineState();
     if (api.isLoggedIn()) {
-      api.syncCats().then(() => {
+      Promise.all([
+        api.syncCats().catch(() => {}),
+        api.syncWelfare ? api.syncWelfare().catch(() => {}) : Promise.resolve(),
+        api.listCatBonds
+          ? api.listCatBonds().then((res) => {
+              if (res?.summary) this.setData({ bondSummary: res.summary });
+            }).catch(() => {})
+          : Promise.resolve()
+      ]).then(() => {
         this.renderMineState();
-      }).catch(() => {});
+      });
     }
   },
 
@@ -63,7 +77,18 @@ Page({
     const welfare = storage.getWelfareState();
     const date = new Date();
     const today = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    const cats = getActiveCats(storage.getCats()).map(formatMineCat);
+    const prevLoadedMap = new Map(
+      (this.data.cats || [])
+        .filter((c) => c && c.visualLoaded && c.displayVisual)
+        .map((c) => [c.id, c.displayVisual])
+    );
+    const cats = getActiveCats(storage.getCats()).map((raw) => {
+      const formatted = formatMineCat(raw);
+      return {
+        ...formatted,
+        visualLoaded: prevLoadedMap.get(formatted.id) === formatted.displayVisual
+      };
+    });
     const currentCatId = getPreferredCurrentCatId(cats, storage.getCurrentCatId());
     const activeCatIndex = Math.max(0, cats.findIndex((c) => c.id === currentCatId));
     const currentCat = cats[activeCatIndex] || cats[0] || null;
@@ -97,8 +122,16 @@ Page({
   login() { api.openLogin(); },
 
   addCat() {
+    if (!requireLogin()) return;
     this.exitCatEditMode();
     adapter.navigateTo('/pages/cat-edit/cat-edit');
+  },
+
+  onCatVisualLoad(event) {
+    const catId = event.currentTarget.dataset.id;
+    const idx = (this.data.cats || []).findIndex((c) => c.id === catId);
+    if (idx < 0 || this.data.cats[idx].visualLoaded) return;
+    this.setData({ [`cats[${idx}].visualLoaded`]: true });
   },
 
   async onCatVisualError(event) {
@@ -275,19 +308,43 @@ Page({
   },
 
   openFeedback(event) {
+    if (!requireLogin()) return;
     const type = event.currentTarget.dataset.type || 'feedback';
     adapter.navigateTo(`/pages/feedback/feedback?type=${type}`);
   },
 
   openWelfare() {
+    if (!requireLogin()) return;
     adapter.navigateTo('/pages/welfare/welfare');
   },
 
   openAdoption() {
+    if (!requireLogin()) return;
     adapter.navigateTo('/subpackages/companion/adoption/adoption');
   },
 
+  openAddresses() {
+    if (!requireLogin()) return;
+    adapter.navigateTo('/pages/addresses/addresses');
+  },
+
+  openBonds() {
+    if (!requireLogin()) return;
+    adapter.navigateTo('/subpackages/community/bonds/bonds');
+  },
+
+  openPlaza() {
+    if (!requireLogin()) return;
+    adapter.navigateTo('/subpackages/community/plaza/plaza');
+  },
+
+  openNotices() {
+    if (!requireLogin()) return;
+    adapter.navigateTo('/subpackages/community/notices/notices');
+  },
+
   openProfileEditor() {
+    if (!requireLogin()) return;
     this.exitCatEditMode();
     const profile = this.data.userProfile || storage.getUserProfile();
     this.setData({
@@ -333,13 +390,44 @@ Page({
     this.setData({ 'editProfile.nickname': storage.generateRandomNickname() });
   },
 
-  saveProfileEditor() {
+  async saveProfileEditor() {
     const { nickname, avatar, signature } = this.data.editProfile;
+    const finalNickname = String(nickname || '').trim() || storage.generateRandomNickname();
     const saved = storage.saveUserProfile({
-      nickname: String(nickname || '').trim() || storage.generateRandomNickname(),
+      nickname: finalNickname,
       avatar: avatar || '',
       signature: String(signature || '').trim()
     });
+    if (api.isLoggedIn() && api.updateMe) {
+      const isLocalTemp = /^(https?:\/\/tmp\/|wxfile:\/\/|ttfile:\/\/|file:\/\/)/i.test(avatar || '');
+      let remoteAvatarUrl = /^https?:\/\//i.test(avatar || '') && !isLocalTemp ? avatar : undefined;
+      let avatarAssetId;
+      if (avatar && !remoteAvatarUrl && api.uploadImage) {
+        try {
+          const uploaded = await api.uploadImage(avatar, 'avatar');
+          const resolvedId = typeof uploaded === 'string' ? uploaded : (uploaded?.assetId || uploaded?.id || '');
+          if (resolvedId) avatarAssetId = resolvedId;
+          else if (uploaded?.url) remoteAvatarUrl = uploaded.url;
+        } catch (e) { /* 上传失败不影响昵称保存 */ }
+      }
+      const meRes = await api.updateMe({
+        displayName: finalNickname,
+        ...(avatarAssetId ? { avatarAssetId } : remoteAvatarUrl ? { avatarUrl: remoteAvatarUrl } : {})
+      }).catch(() => null);
+      if (meRes?.user) {
+        storage.setUser(meRes.user);
+        if (meRes.user.avatarUrl) {
+          storage.saveUserProfile({ ...saved, avatar: meRes.user.avatarUrl });
+        }
+        if (storage.saveLastLoginAccount) {
+          storage.saveLastLoginAccount({
+            id: meRes.user.id || '',
+            nickname: meRes.user.displayName || finalNickname,
+            avatarUrl: meRes.user.avatarUrl || ''
+          });
+        }
+      }
+    }
     this.setData({
       user: storage.getUser(),
       userProfile: saved,

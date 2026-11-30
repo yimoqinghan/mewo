@@ -26,8 +26,17 @@
   <view class="masonry-grid" wx:if="{{filteredWorks.length}}">
     <view class="masonry-col">
       <view class="work-card" wx:for="{{leftWorks}}" wx:key="id" data-id="{{item.id}}" bindtap="openWork">
-        <view class="work-card__media {{item.isVideo ? 'is-video' : ''}}">
+        <view class="work-card__media {{item.isVideo ? 'is-video' : ''}} {{item.isGif ? 'is-gif' : ''}}">
           <video wx:if="{{item.isVideo}}" class="work-card__video" src="{{item.image}}" controls="{{false}}" show-center-play-btn="{{true}}" object-fit="contain" />
+          <image
+            wx:elif="{{item.isGif}}"
+            class="work-card__gif"
+            src="{{item.image}}"
+            mode="aspectFit"
+            data-id="{{item.id}}"
+            bindload="handleWorkImageLoad"
+            binderror="handleWorkImageError"
+          />
           <image
             wx:else
             class="work-card__image {{item.imageReady ? 'work-card__image--ready' : ''}}"
@@ -38,7 +47,7 @@
             bindload="handleWorkImageLoad"
             binderror="handleWorkImageError"
           />
-          <view wx:if="{{!item.isVideo && (!item.imageReady || item.imageError)}}" class="work-card__placeholder {{item.imageError ? 'work-card__placeholder--error' : ''}}">
+          <view wx:if="{{!item.isVideo && !item.isGif && (!item.imageReady || item.imageError)}}" class="work-card__placeholder {{item.imageError ? 'work-card__placeholder--error' : ''}}">
             <image class="work-card__placeholder-cat" src="{{assets.menuCat}}" mode="aspectFit" />
             <text>{{item.imageError ? '加载失败' : '加载中…'}}</text>
           </view>
@@ -56,8 +65,17 @@
 
     <view class="masonry-col">
       <view class="work-card" wx:for="{{rightWorks}}" wx:key="id" data-id="{{item.id}}" bindtap="openWork">
-        <view class="work-card__media {{item.isVideo ? 'is-video' : ''}}">
+        <view class="work-card__media {{item.isVideo ? 'is-video' : ''}} {{item.isGif ? 'is-gif' : ''}}">
           <video wx:if="{{item.isVideo}}" class="work-card__video" src="{{item.image}}" controls="{{false}}" show-center-play-btn="{{true}}" object-fit="contain" />
+          <image
+            wx:elif="{{item.isGif}}"
+            class="work-card__gif"
+            src="{{item.image}}"
+            mode="aspectFit"
+            data-id="{{item.id}}"
+            bindload="handleWorkImageLoad"
+            binderror="handleWorkImageError"
+          />
           <image
             wx:else
             class="work-card__image {{item.imageReady ? 'work-card__image--ready' : ''}}"
@@ -68,7 +86,7 @@
             bindload="handleWorkImageLoad"
             binderror="handleWorkImageError"
           />
-          <view wx:if="{{!item.isVideo && (!item.imageReady || item.imageError)}}" class="work-card__placeholder {{item.imageError ? 'work-card__placeholder--error' : ''}}">
+          <view wx:if="{{!item.isVideo && !item.isGif && (!item.imageReady || item.imageError)}}" class="work-card__placeholder {{item.imageError ? 'work-card__placeholder--error' : ''}}">
             <image class="work-card__placeholder-cat" src="{{assets.menuCat}}" mode="aspectFit" />
             <text>{{item.imageError ? '加载失败' : '加载中…'}}</text>
           </view>

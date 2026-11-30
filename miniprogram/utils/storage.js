@@ -297,5 +297,24 @@ module.exports = {
     return next;
   },
   setPhotoDraft(path) { photoDraft = path || ''; },
-  takePhotoDraft() { const path = photoDraft; photoDraft = ''; return path; }
+  takePhotoDraft() { const path = photoDraft; photoDraft = ''; return path; },
+  getLastLoginAccount() {
+    const raw = adapter.storageGet('ym_last_login_account', null);
+    if (!raw || typeof raw !== 'object' || !raw.nickname) return null;
+    return {
+      id: raw.id || '',
+      nickname: String(raw.nickname || '').trim(),
+      avatarUrl: String(raw.avatarUrl || '').trim()
+    };
+  },
+  saveLastLoginAccount(account) {
+    if (!account || !account.nickname) return null;
+    const val = {
+      id: account.id || '',
+      nickname: String(account.nickname || '').trim(),
+      avatarUrl: String(account.avatarUrl || '').trim()
+    };
+    adapter.storageSet('ym_last_login_account', val);
+    return val;
+  }
 };

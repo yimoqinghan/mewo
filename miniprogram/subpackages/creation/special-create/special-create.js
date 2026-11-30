@@ -1,5 +1,6 @@
 const storage = require('../../../utils/storage');
 const adapter = require('../../../utils/adapter');
+const { promptQuotaApply } = require('../../../utils/quota-guide');
 const api = require('../../../services/api');
 const { asset } = require('../../../utils/assets');
 const env = require('../../../config/env');
@@ -393,6 +394,17 @@ Page({
     } catch (error) {
       this.stopProgressTicker();
       const message = error?.message || error?.errMsg || '';
+      if (error?.code === 'QUOTA_EXCEEDED') {
+        this.setData({
+          phase: 'idle',
+          statusText: '',
+          progressStage: '',
+          progressHint: '',
+          error: '普通用户 AI 创作免费次数已达上限（2次），可联系管理员申请更多额度。'
+        });
+        promptQuotaApply(message);
+        return;
+      }
       this.setData({
         phase: 'error',
         statusText: '',
@@ -430,9 +442,12 @@ Page({
     this.setData({ actionBusy: true, error: '' });
     try {
       const extension = this.data.videoMode ? 'mp4' : (this.data.type === 'gif' || this.data.emojiMode === 'animated' ? 'gif' : 'png');
-      const localPath = await adapter.downloadFile(this.data.resultDownloadPath || this.data.resultPath, { extension });
-      if (this.data.videoMode) await adapter.saveVideoToAlbum(localPath);
-      else await adapter.saveImageToAlbum(localPath);
+      if (this.data.videoMode) {
+        const localPath = await adapter.downloadFile(this.data.resultDownloadPath || this.data.resultPath, { extension });
+        await adapter.saveVideoToAlbum(localPath);
+      } else {
+        await adapter.downloadImageToAlbum(this.data.resultDownloadPath || this.data.resultPath, extension || 'png');
+      }
       adapter.showToast(this.data.videoMode ? '已保存到手机相册' : '已保存到手机相册');
     } catch (error) {
       this.setData({ error: error.message || '保存到手机失败，请检查相册权限。' });
@@ -448,7 +463,9 @@ Page({
     this.setData({ actionBusy: true, error: '' });
     try {
       const extension = this.data.videoMode ? 'mp4' : (this.data.type === 'gif' || this.data.emojiMode === 'animated' ? 'gif' : 'png');
-      const localPath = await adapter.downloadFile(this.data.resultDownloadPath || this.data.resultPath, { extension });
+      const localPath = this.data.videoMode
+        ? await adapter.downloadFile(this.data.resultDownloadPath || this.data.resultPath, { extension })
+        : await adapter.downloadImageForLocal(this.data.resultDownloadPath || this.data.resultPath, extension || 'png');
       if (this.data.videoMode) await adapter.shareVideo(localPath);
       else await adapter.shareImage(localPath);
     } catch (error) {

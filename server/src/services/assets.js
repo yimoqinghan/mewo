@@ -1,15 +1,27 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { config } from '../config.js';
 import { query } from '../db/pool.js';
 import { cdnUrl, signGetUrl } from './storage/index.js';
 import { createVideoStreamUrl } from './video-stream.js';
+
+const LOCAL_STORAGE_ROOT = path.resolve(process.cwd(), '.storage');
+
+function hasLocalDevFile(objectKey) {
+  if (config.isProd || !objectKey) return false;
+  const full = path.resolve(LOCAL_STORAGE_ROOT, objectKey);
+  if (!full.startsWith(LOCAL_STORAGE_ROOT)) return false;
+  return fs.existsSync(full);
+}
 
 /**
  * 把媒体对象键批量转成可访问地址。
  * 生成结果默认私有；启用 COS_CDN_PUBLIC_MEDIA 后，所有已就绪媒体都通过
  * CDN 地址返回，由 CDN/业务侧保护策略负责访问控制。
  */
-export function imagePreviewQuery(mime) {
-  if (!String(mime || '').startsWith('image/')) return null;
+export function imagePreviewQuery(mime, objectKey = '') {
+  const m = String(mime || '').toLowerCase();
+  if (!m.startsWith('image/') || m === 'image/gif' || /\.gif$/i.test(String(objectKey || ''))) return null;
   return { 'imageMogr2/thumbnail/480x/': '' };
 }
 
@@ -18,7 +30,7 @@ export async function resolveAssetUrls(assetIds = [], options = {}) {
   if (!ids.length) return new Map();
 
   const result = await query(
-    `select id, object_key, visibility, status from asset where id = any($1::uuid[])`,
+    `select id, object_key, mime, visibility, status from asset where id = any($1::uuid[])`,
     [ids]
   );
 
@@ -27,6 +39,11 @@ export async function resolveAssetUrls(assetIds = [], options = {}) {
     result.rows.map(async (row) => {
       if (row.status !== 'ready') {
         map.set(row.id, null);
+        return;
+      }
+      // 开发环境兼容：历史本地生成的媒体文件若存在于 .storage/，优先走 /dev-storage 读取，避免 COS 404
+      if (hasLocalDevFile(row.object_key)) {
+        map.set(row.id, `/dev-storage/${row.object_key}`);
         return;
       }
       // 用户媒体统一保持私有，必须使用带时效的 COS 签名地址。
@@ -41,7 +58,7 @@ export async function resolveAssetUrls(assetIds = [], options = {}) {
         }
       }
       try {
-        const query = options.preview ? imagePreviewQuery(row.mime) : null;
+        const query = options.preview ? imagePreviewQuery(row.mime, row.object_key) : null;
         map.set(row.id, await signGetUrl(row.object_key, config.cos.signTtl, query));
       } catch {
         map.set(row.id, null);
@@ -54,6 +71,31 @@ export async function resolveAssetUrls(assetIds = [], options = {}) {
 export function assetRef(assetId, url) {
   if (!assetId) return null;
   return { assetId, url: url || null };
+}
+
+/**
+ * 解析用户头像地址：
+ * - 若数据库存的是 COS 对象键（u/...），动态生成短时签名 URL（本地开发优先 .storage/）
+ * - 若是历史外链（https://...），直接透传
+ */
+export function isLocalTempMediaUrl(raw) {
+  const val = String(raw || '').trim();
+  return /^(https?:\/\/tmp\/|wxfile:\/\/|ttfile:\/\/|file:\/\/)/i.test(val);
+}
+
+export async function resolveUserAvatarUrl(raw) {
+  const val = String(raw || '').trim();
+  if (!val || isLocalTempMediaUrl(val)) return null;
+  if (/^https?:\/\//i.test(val) || val.startsWith('/dev-storage/')) return val;
+  if (val.startsWith('u/')) {
+    if (hasLocalDevFile(val)) return `/dev-storage/${val}`;
+    try {
+      return await signGetUrl(val, config.cos.signTtl, { 'imageMogr2/thumbnail/240x/': '' });
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 /**

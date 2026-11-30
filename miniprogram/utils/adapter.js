@@ -315,6 +315,59 @@ Object.assign(module.exports, {
   setNavigationBarColor: (options = {}) => invoke('setNavigationBarColor', options),
   saveImageToAlbum: (filePath) => invoke('saveImageToPhotosAlbum', { filePath }),
   saveVideoToAlbum: (filePath) => invoke('saveVideoToPhotosAlbum', { filePath }),
+  downloadImageForLocal: async (url, fallbackExt = 'png') => {
+    if (!url) throw new Error('图片地址为空');
+    if (!isRemotePath(url)) return url;
+    try {
+      return await module.exports.downloadFile(url, { extension: fallbackExt });
+    } catch (downloadErr) {
+      const dlMsg = String(downloadErr?.errMsg || downloadErr?.message || '');
+      if (/not in domain/i.test(dlMsg)) {
+        throw new Error('下载域名尚未刷新生效，请在微信开发者工具点「详情-项目配置-刷新」后重试');
+      }
+      if (typeof host.getImageInfo === 'function') {
+        try {
+          const info = await invoke('getImageInfo', { src: url });
+          if (info?.path) return info.path;
+        } catch {}
+      }
+      throw new Error(dlMsg || '图片下载失败，请稍后重试');
+    }
+  },
+  downloadImageToAlbum: async (url, fallbackExt = 'png') => {
+    const localPath = await module.exports.downloadImageForLocal(url, fallbackExt);
+    try {
+      await invoke('saveImageToPhotosAlbum', { filePath: localPath });
+      return localPath;
+    } catch (saveErr) {
+      const msg = String(saveErr?.errMsg || saveErr?.message || '');
+      console.error('[adapter.downloadImageToAlbum] save failed:', msg, localPath);
+      if (!module.exports.isCancel(saveErr) && /privacy/i.test(msg)) {
+        throw new Error('微信隐私指引尚未开启「相册(仅写入)」权限，请在微信公众平台补充并等待审核通过');
+      }
+      if (!module.exports.isCancel(saveErr) && /auth|permission|denied/i.test(msg)) {
+        const setting = await module.exports.showModal({
+          title: '需要相册权限',
+          content: '允许言喵将高清作品保存到你的手机相册吗？',
+          confirmText: '去开启',
+          cancelText: '暂不'
+        }).catch(() => null);
+        if (setting?.confirm) {
+          await module.exports.openSetting().catch(() => {});
+        }
+        throw Object.assign(new Error('请开启相册权限后再试'), { code: 'ALBUM_PERMISSION_DENIED' });
+      }
+      // 某些端对临时文件扩展名敏感，回退一次 getImageInfo 路径重试保存（GIF 不走 getImageInfo，避免被转成静态 PNG）
+      if (fallbackExt !== 'gif' && isRemotePath(url) && typeof host.getImageInfo === 'function') {
+        const info = await invoke('getImageInfo', { src: url }).catch(() => null);
+        if (info?.path && info.path !== localPath) {
+          await invoke('saveImageToPhotosAlbum', { filePath: info.path });
+          return info.path;
+        }
+      }
+      throw new Error(msg ? `保存失败(${msg.slice(0, 60)})` : '保存失败，请重试');
+    }
+  },
   shareImage: (path) => invoke('showShareImageMenu', { path }),
   shareVideo: (path) => invoke('showShareVideoMenu', { path }),
   canShareImage: () => typeof host.showShareImageMenu === 'function',
@@ -335,7 +388,7 @@ Object.assign(module.exports, {
     });
     if (result.statusCode !== 200) throw new Error('媒体下载失败，请重试');
     let extension = String(options.extension || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
-    if (extension && typeof host.getImageInfo === 'function') {
+    if (extension && extension !== 'gif' && typeof host.getImageInfo === 'function') {
       try {
         const info = await invoke('getImageInfo', { src: result.tempFilePath });
         const detectedExtension = String(info.type || '').toLowerCase();
@@ -346,6 +399,11 @@ Object.assign(module.exports, {
     }
     const userDataPath = host.env?.USER_DATA_PATH;
     const fileManager = host.getFileSystemManager?.();
+    const rawTemp = String(result.tempFilePath || '');
+    if (extension === 'gif' && /\.gif$/i.test(rawTemp)) return rawTemp;
+    if (extension !== 'gif' && /\.(png|jpg|jpeg|gif|mp4)$/i.test(rawTemp)) {
+      return rawTemp;
+    }
     if (!extension || !userDataPath || !fileManager?.copyFile) return result.tempFilePath;
     const target = `${userDataPath}/yanmiao-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
     await new Promise((resolve, reject) => fileManager.copyFile({
@@ -361,5 +419,9 @@ Object.assign(module.exports, {
   createVideoContext: (id) => typeof host.createVideoContext === 'function' ? host.createVideoContext(id) : null,
   createInnerAudioContext: () => typeof host.createInnerAudioContext === 'function' ? host.createInnerAudioContext() : null,
   getSystemInfoSync: () => host.getSystemInfoSync(),
+  chooseLocation: () => invoke('chooseLocation', {}),
+  chooseAddress: () => invoke('chooseAddress', {}),
+  getClipboardData: () => invoke('getClipboardData', {}).then((res) => (res && res.data) || ''),
+  setClipboardData: (data) => invoke('setClipboardData', { data: String(data || '') }),
   isCancel: (error) => /cancel/i.test(error && (error.errMsg || error.message) || '')
 });

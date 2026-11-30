@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "发布广场笔记",
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header"
+  }
+}

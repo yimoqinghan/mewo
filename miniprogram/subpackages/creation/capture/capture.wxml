@@ -1,86 +1,292 @@
-<view class="capture-page">
-  <view class="capture-header">
-    <button class="capture-header__back" aria-label="返回" bindtap="handleBack"><view class="capture-control-sprite capture-control-sprite--back" style="background-image:url({{assets.controlStrip}});"></view></button>
-    <view class="capture-header__copy">
-      <text class="capture-header__title">喵喵相机</text>
-      <text class="capture-header__subtitle">猫咪专属美颜拍照</text>
-    </view>
-    <view class="capture-header__spacer"></view>
-  </view>
-
-  <view class="capture-camera-shell">
-    <camera wx:if="{{!previewMode && !showSettings}}" id="capture-camera" class="capture-camera filter-{{selectedFilter}}" device-position="{{devicePosition}}" flash="{{flash}}" frame-size="medium" bindinitdone="onCameraReady" binderror="onCameraError" />
-    <image wx:if="{{previewMode}}" class="capture-photo filter-{{selectedFilter}}" src="{{photoPath}}" mode="aspectFill" />
-    <cover-view wx:if="{{!previewMode && !showSettings && activeTemplateOverlay}}" class="capture-template-overlay-layer"><cover-image class="capture-template-overlay" style="{{overlayFrameStyle}}" src="{{activeTemplateOverlay.src}}" /></cover-view>
-    <image wx:if="{{previewMode && activeTemplateOverlay}}" class="capture-template-overlay capture-template-overlay--preview" style="{{overlayFrameStyle}}" src="{{activeTemplateOverlay.src}}" mode="aspectFill" />
-    <cover-view wx:if="{{!previewMode && !showSettings}}" class="capture-camera-switch" aria-label="切换摄像头" bindtap="toggleCamera"><cover-view class="capture-control-sprite capture-control-sprite--switch" style="background-image:url({{assets.controlStrip}});"></cover-view></cover-view>
-    <cover-view wx:if="{{!previewMode && !showSettings && beautyEnabled}}" class="capture-live-overlay capture-live-overlay--{{selectedFilter}}"></cover-view>
-    <view class="capture-camera-mask" wx:if="{{!previewMode && !showSettings}}"></view>
-    <view class="capture-camera-status" wx:if="{{!previewMode && !showSettings && !cameraReady}}">正在打开镜头…</view>
-    <view class="capture-camera-badge" wx:if="{{previewMode}}">已拍摄 · 可以调整后使用</view>
-    <view class="capture-camera-corner capture-camera-corner--tl"></view>
-    <view class="capture-camera-corner capture-camera-corner--tr"></view>
-    <view class="capture-camera-corner capture-camera-corner--bl"></view>
-    <view class="capture-camera-corner capture-camera-corner--br"></view>
-  </view>
-
-  <view class="capture-panel">
-    <view class="capture-summary">
-      <view class="capture-summary__icon"><image src="{{activeBeautyIcon}}" mode="aspectFit" /></view>
-      <view class="capture-summary__copy"><text class="capture-summary__title">美化已开启</text><text class="capture-summary__desc">{{activeBeautyToolName}} {{activeBeautyValue}}% · {{activeTemplate ? '已套用模板' : '自定义效果'}}</text></view>
-      <button class="capture-settings-button" bindtap="toggleSettings" disabled="{{processing}}">设置</button>
+<view class="cam-page" style="padding-top: {{topSafePx}}px;">
+  <!-- 1. 顶部极简悬浮控制栏（左侧返回 + 中间磨砂功能胶囊，避让右侧微信胶囊） -->
+  <view class="cam-topbar">
+    <view class="cam-topbar__back" aria-label="返回" bindtap="handleBack">
+      <text class="cam-topbar__back-icon">‹</text>
     </view>
 
-    <view class="capture-actions">
-      <button class="capture-album" bindtap="chooseAlbum" disabled="{{processing}}"><view class="capture-control-sprite capture-control-sprite--album" style="background-image:url({{assets.controlStrip}});"></view><text>相册</text></button>
-      <button wx:if="{{!previewMode}}" class="capture-shutter" aria-label="拍摄" bindtap="capturePhoto" disabled="{{processing || !cameraReady}}"><view></view></button>
-      <button wx:if="{{previewMode}}" class="capture-confirm" bindtap="confirmPhoto" disabled="{{processing}}">{{processing ? '正在优化…' : '使用这张'}}</button>
-      <button wx:if="{{previewMode}}" class="capture-retake" bindtap="retakePhoto" disabled="{{processing}}">重拍</button>
-      <button class="capture-flash" bindtap="toggleFlash"><view class="capture-control-sprite capture-control-sprite--flash" style="background-image:url({{assets.controlStrip}});"></view><text>{{flash === 'on' ? '闪光开' : '闪光关'}}</text></button>
+    <view class="cam-topbar__pill">
+      <view
+        class="cam-tool-chip {{flash === 'on' ? 'is-on' : ''}}"
+        bindtap="toggleFlash"
+      >
+        <text class="cam-tool-chip__icon">⚡</text>
+        <text class="cam-tool-chip__txt">{{flash === 'on' ? '开' : '关'}}</text>
+      </view>
+      <view class="cam-tool-sep"></view>
+      <view
+        class="cam-tool-chip {{showGrid ? 'is-on' : ''}}"
+        bindtap="toggleGrid"
+      >
+        <text class="cam-tool-chip__icon">⊞</text>
+        <text class="cam-tool-chip__txt">网格</text>
+      </view>
+      <view class="cam-tool-sep"></view>
+      <view
+        class="cam-tool-chip"
+        bindtap="toggleCamera"
+      >
+        <text class="cam-tool-chip__icon">⇄</text>
+        <text class="cam-tool-chip__txt">{{devicePosition === 'front' ? '前置' : '后置'}}</text>
+      </view>
     </view>
 
-    <text class="capture-privacy">照片只用于本次创作，默认私密；点击“使用这张”后会回到生成页面。</text>
+    <view class="cam-topbar__capsule-spacer"></view>
   </view>
 
-  <view wx:if="{{showSettings}}" class="capture-settings-mask" catchtap="closeSettings">
-    <view class="capture-settings-sheet" catchtap="stopTap">
-      <view class="capture-settings-head"><view><text class="capture-settings-title">喵咪美颜设置</text><text class="capture-settings-subtitle">像美图秀秀一样，给喵选一个感觉</text></view><button class="capture-settings-close" aria-label="关闭设置" bindtap="closeSettings"><image src="{{assets.close}}" mode="aspectFit" /></button></view>
-      <view class="capture-settings-tabs">
-        <button class="capture-settings-tab {{settingsTab === 'beauty' ? 'is-active' : ''}}" data-tab="beauty" bindtap="selectSettingsTab">美颜</button>
-        <button class="capture-settings-tab {{settingsTab === 'template' ? 'is-active' : ''}}" data-tab="template" bindtap="selectSettingsTab">模板</button>
-        <button class="capture-settings-tab {{settingsTab === 'filter' ? 'is-active' : ''}}" data-tab="filter" bindtap="selectSettingsTab">滤镜</button>
+  <!-- 2. 沉浸式 3:4 精工取景器 -->
+  <view class="cam-stage">
+    <camera
+      wx:if="{{!previewMode && !showSettings}}"
+      id="capture-camera"
+      class="cam-camera filter-{{selectedFilter}}"
+      device-position="{{devicePosition}}"
+      flash="{{flash}}"
+      frame-size="medium"
+      bindinitdone="onCameraReady"
+      binderror="onCameraError"
+    />
+    <image
+      wx:if="{{previewMode}}"
+      class="cam-photo filter-{{selectedFilter}}"
+      src="{{photoPath}}"
+      mode="aspectFill"
+    />
+
+    <!-- 模板贴纸/边框覆盖层 -->
+    <cover-view wx:if="{{!previewMode && !showSettings && activeTemplateOverlay}}" class="cam-overlay-layer">
+      <cover-image class="cam-overlay-img" style="{{overlayFrameStyle}}" src="{{activeTemplateOverlay.src}}" />
+    </cover-view>
+    <image
+      wx:if="{{previewMode && activeTemplateOverlay}}"
+      class="cam-overlay-img cam-overlay-img--preview"
+      style="{{overlayFrameStyle}}"
+      src="{{activeTemplateOverlay.src}}"
+      mode="aspectFill"
+    />
+
+    <!-- 实时滤镜轻柔色罩 -->
+    <cover-view wx:if="{{!previewMode && !showSettings && beautyEnabled}}" class="cam-live-tint cam-live-tint--{{selectedFilter}}"></cover-view>
+
+    <!-- 九宫格三分法构图线（按需开启） -->
+    <cover-view wx:if="{{showGrid && !showSettings}}" class="cam-grid-layer">
+      <cover-view class="cam-grid-v cam-grid-v--1"></cover-view>
+      <cover-view class="cam-grid-v cam-grid-v--2"></cover-view>
+      <cover-view class="cam-grid-h cam-grid-h--1"></cover-view>
+      <cover-view class="cam-grid-h cam-grid-h--2"></cover-view>
+    </cover-view>
+
+    <!-- 顶部状态浮标 -->
+    <cover-view wx:if="{{!previewMode && !showSettings && !cameraReady}}" class="cam-status-pill">
+      正在唤醒镜头…
+    </cover-view>
+    <view wx:if="{{previewMode}}" class="cam-status-pill cam-status-pill--preview">
+      ✦ 已定格 · 可继续调节滤镜与美颜
+    </view>
+
+    <!-- 底部轻盈效果状态角标 -->
+    <cover-view wx:if="{{!previewMode && !showSettings && (activeTemplateName || selectedFilter !== 'natural')}}" class="cam-effect-tag">
+      {{activeTemplateName ? activeTemplateName : ''}}{{activeTemplateName && selectedFilter !== 'natural' ? ' · ' : ''}}{{selectedFilter !== 'natural' ? activeFilterName : ''}}
+    </cover-view>
+  </view>
+
+  <!-- 3. 底部专业操控坞 -->
+  <view class="cam-dock">
+    <!-- 快捷工具胶囊条：一指直达 模板 / 滤镜 / 美颜 -->
+    <view class="cam-quick-rail">
+      <view
+        class="cam-rail-btn {{activeTemplate ? 'is-active' : ''}}"
+        data-tab="template"
+        bindtap="openSettingsTab"
+      >
+        <text class="cam-rail-btn__label">✦ 模板</text>
+        <text class="cam-rail-btn__val">{{activeTemplateName || '原画'}}</text>
+      </view>
+      <view
+        class="cam-rail-btn {{selectedFilter !== 'natural' ? 'is-active' : ''}}"
+        data-tab="filter"
+        bindtap="openSettingsTab"
+      >
+        <text class="cam-rail-btn__label">◈ 滤镜</text>
+        <text class="cam-rail-btn__val">{{activeFilterName}}</text>
+      </view>
+      <view
+        class="cam-rail-btn {{beautyEnabled ? 'is-active' : ''}}"
+        data-tab="beauty"
+        bindtap="openSettingsTab"
+      >
+        <text class="cam-rail-btn__label">✧ 美颜</text>
+        <text class="cam-rail-btn__val">{{beautyEnabled ? (activeBeautyToolName + ' ' + activeBeautyValue + '%') : '已关'}}</text>
+      </view>
+    </view>
+
+    <!-- 快门与操作主区 -->
+    <view wx:if="{{!previewMode}}" class="cam-shutter-bar">
+      <view class="cam-side-action" bindtap="chooseAlbum">
+        <view class="cam-side-btn">
+          <view class="cam-album-glyph"></view>
+        </view>
+        <text class="cam-side-label">相册</text>
       </view>
 
-      <view wx:if="{{settingsTab === 'beauty'}}" class="capture-settings-panel">
-        <view class="capture-settings-switch"><view><text class="capture-section-title">自然美化</text><text class="capture-section-desc">只调整光线、清晰度和色彩</text></view><switch color="#F66E9C" checked="{{beautyEnabled}}" bindchange="toggleBeauty" /></view>
-        <view class="capture-beauty-tools capture-settings-grid" wx:if="{{beautyEnabled}}">
-          <view wx:for="{{beautyTools}}" wx:key="id" class="capture-beauty-tool {{activeBeautyTool === item.id ? 'is-selected' : ''}}" data-tool="{{item.id}}" bindtap="selectBeautyTool">
-            <view class="capture-beauty-tool__icon"><image class="capture-beauty-tool__asset" src="{{item.icon}}" mode="aspectFit" /></view><text>{{item.name}}</text>
+      <button
+        class="cam-shutter"
+        aria-label="拍摄"
+        bindtap="capturePhoto"
+        disabled="{{processing || !cameraReady}}"
+      >
+        <view class="cam-shutter__ring">
+          <view class="cam-shutter__core"></view>
+        </view>
+      </button>
+
+      <view class="cam-side-action" data-tab="template" bindtap="openSettingsTab">
+        <view class="cam-side-btn cam-side-btn--accent">
+          <image class="cam-side-thumb" src="{{activeBeautyIcon}}" mode="aspectFit" />
+        </view>
+        <text class="cam-side-label">风格库</text>
+      </view>
+    </view>
+
+    <!-- 拍后确认主区 -->
+    <view wx:else class="cam-preview-bar">
+      <button class="cam-preview-btn cam-preview-btn--ghost" bindtap="retakePhoto" disabled="{{processing}}">
+        重拍
+      </button>
+      <button class="cam-preview-btn cam-preview-btn--primary" bindtap="confirmPhoto" disabled="{{processing}}">
+        {{processing ? '正在精修…' : '✦ 使用这张照片'}}
+      </button>
+    </view>
+
+    <text class="cam-privacy">照片默认仅本人可见，仅用于本次言喵创作</text>
+  </view>
+
+  <!-- 4. 现代磨砂玻璃底部调节面板 -->
+  <view wx:if="{{showSettings}}" class="cam-sheet-mask" catchtap="closeSettings">
+    <view class="cam-sheet" catchtap="stopTap">
+      <view class="cam-sheet__handle"></view>
+      <view class="cam-sheet__head">
+        <view class="cam-sheet__tabs">
+          <view
+            class="cam-sheet__tab {{settingsTab === 'template' ? 'is-active' : ''}}"
+            data-tab="template"
+            bindtap="selectSettingsTab"
+          >喵喵模板</view>
+          <view
+            class="cam-sheet__tab {{settingsTab === 'filter' ? 'is-active' : ''}}"
+            data-tab="filter"
+            bindtap="selectSettingsTab"
+          >色调滤镜</view>
+          <view
+            class="cam-sheet__tab {{settingsTab === 'beauty' ? 'is-active' : ''}}"
+            data-tab="beauty"
+            bindtap="selectSettingsTab"
+          >自然美颜</view>
+        </view>
+        <view class="cam-sheet__done-chip" bindtap="closeSettings">完成</view>
+      </view>
+
+      <!-- 分栏 1：喵喵模板 -->
+      <scroll-view wx:if="{{settingsTab === 'template'}}" scroll-y class="cam-sheet__body">
+        <view class="cam-section-bar">
+          <text class="cam-section-bar__info">已缓存 {{downloadedTemplateCount}} / {{templates.length}} 款风格模板</text>
+          <text wx:if="{{activeTemplate}}" class="cam-section-bar__reset" bindtap="clearTemplate">恢复原画</text>
+        </view>
+        <view class="cam-tpl-grid">
+          <view
+            wx:for="{{templates}}"
+            wx:key="id"
+            class="cam-tpl-card {{activeTemplate === item.id ? 'is-active' : ''}}"
+            data-template="{{item.id}}"
+            bindtap="useTemplate"
+          >
+            <view class="cam-tpl-card__thumb">
+              <image class="cam-tpl-card__img" src="{{item.icon}}" mode="aspectFill" />
+              <view wx:if="{{activeTemplate === item.id}}" class="cam-tpl-card__check">✓</view>
+              <view wx:if="{{templateDownloading === item.id}}" class="cam-tpl-card__progress">
+                <view class="cam-tpl-card__ring" style="{{templateProgressStyle}}">
+                  <view class="cam-tpl-card__hole">{{templateProgress}}%</view>
+                </view>
+              </view>
+            </view>
+            <text class="cam-tpl-card__name">{{item.name}}</text>
+            <text class="cam-tpl-card__desc">{{item.desc}}</text>
           </view>
         </view>
-        <view wx:if="{{beautyEnabled}}" class="capture-settings-level"><view class="capture-level-head"><text>正在调节 · {{activeBeautyToolName}}</text><text>{{activeBeautyValue}}%</text></view><view class="capture-level"><text>{{activeBeautyMinLabel}}</text><slider min="0" max="100" value="{{activeBeautyValue}}" activeColor="#F66E9C" backgroundColor="#E7E9F2" block-color="#FFFFFF" block-size="22" bindchanging="onBeautyChanging" bindchange="onBeautyChanging" /><text>{{activeBeautyMaxLabel}}</text></view></view>
-      </view>
+      </scroll-view>
 
-      <view wx:if="{{settingsTab === 'template'}}" class="capture-settings-panel">
-        <view class="capture-settings-section-head capture-settings-section-head--first"><text>喵喵模板</text><text>{{downloadedTemplateCount}} 个已下载</text></view>
-        <view class="capture-template-grid">
-          <view wx:for="{{templates}}" wx:key="id" class="capture-template {{activeTemplate === item.id ? 'is-active' : ''}} {{item.downloaded ? 'is-downloaded' : ''}}" data-template="{{item.id}}" bindtap="useTemplate">
-            <view class="capture-template__image"><image class="capture-template__asset" src="{{item.icon}}" mode="aspectFill" /><view wx:if="{{templateDownloading === item.id}}" class="capture-template__progress"><view class="capture-template__progress-ring" style="{{templateProgressStyle}}"><view class="capture-template__progress-hole"><text>{{templateProgress}}%</text></view></view></view></view>
-            <text class="capture-template__name">{{item.name}}</text><text class="capture-template__status">{{templateDownloading === item.id ? (templateProgress + '%') : (item.downloaded ? '已下载 · 使用' : '点击下载')}}</text>
+      <!-- 分栏 2：滤镜 -->
+      <view wx:if="{{settingsTab === 'filter'}}" class="cam-sheet__body">
+        <view class="cam-section-bar">
+          <text class="cam-section-bar__info">当前色调：{{activeFilterName}}</text>
+        </view>
+        <view class="cam-filter-row">
+          <view
+            wx:for="{{filters}}"
+            wx:key="id"
+            class="cam-filter-item {{selectedFilter === item.id ? 'is-selected' : ''}}"
+            data-filter="{{item.id}}"
+            bindtap="selectFilter"
+          >
+            <view class="cam-filter-item__box cam-filter-item__box--{{item.id}}">
+              <image class="cam-filter-item__img" src="{{item.icon}}" mode="aspectFit" />
+            </view>
+            <text class="cam-filter-item__name">{{item.name}}</text>
           </view>
         </view>
       </view>
 
-      <view wx:if="{{settingsTab === 'filter'}}" class="capture-settings-panel">
-        <view class="capture-settings-section-head capture-settings-section-head--first"><text>滤镜</text><text>{{selectedFilter === 'natural' ? '原色' : '已选择'}}</text></view>
-        <view class="capture-filter-grid">
-          <view wx:for="{{filters}}" wx:key="id" class="capture-filter {{selectedFilter === item.id ? 'is-selected' : ''}}" data-filter="{{item.id}}" bindtap="selectFilter"><view class="capture-filter__preview"><image src="{{item.icon}}" mode="aspectFit" /></view><text>{{item.name}}</text></view>
+      <!-- 分栏 3：自然美颜 -->
+      <view wx:if="{{settingsTab === 'beauty'}}" class="cam-sheet__body">
+        <view class="cam-beauty-switch-card">
+          <view>
+            <text class="cam-beauty-switch__title">猫咪自然美化</text>
+            <text class="cam-beauty-switch__desc">仅柔化光线、毛发清晰度与通透感，保留真实毛色</text>
+          </view>
+          <switch color="#5B8CFF" checked="{{beautyEnabled}}" bindchange="toggleBeauty" />
+        </view>
+
+        <view wx:if="{{beautyEnabled}}" class="cam-beauty-grid">
+          <view
+            wx:for="{{beautyTools}}"
+            wx:key="id"
+            class="cam-beauty-item {{activeBeautyTool === item.id ? 'is-selected' : ''}}"
+            data-tool="{{item.id}}"
+            bindtap="selectBeautyTool"
+          >
+            <view class="cam-beauty-item__icon">
+              <image class="cam-beauty-item__img" src="{{item.icon}}" mode="aspectFit" />
+            </view>
+            <text class="cam-beauty-item__name">{{item.name}}</text>
+          </view>
+        </view>
+
+        <view wx:if="{{beautyEnabled}}" class="cam-slider-box">
+          <view class="cam-slider-head">
+            <text class="cam-slider-head__label">调节 · {{activeBeautyToolName}}</text>
+            <text class="cam-slider-head__val">{{activeBeautyValue}}%</text>
+          </view>
+          <view class="cam-slider-row">
+            <text class="cam-slider-edge">{{activeBeautyMinLabel}}</text>
+            <slider
+              class="cam-slider"
+              min="0"
+              max="100"
+              value="{{activeBeautyValue}}"
+              activeColor="#5B8CFF"
+              backgroundColor="rgba(255,255,255,0.14)"
+              block-color="#FFFFFF"
+              block-size="20"
+              bindchanging="onBeautyChanging"
+              bindchange="onBeautyChanging"
+            />
+            <text class="cam-slider-edge">{{activeBeautyMaxLabel}}</text>
+          </view>
         </view>
       </view>
-      <button class="capture-settings-done" bindtap="closeSettings">完成</button>
     </view>
   </view>
 
   <canvas canvas-id="capture-canvas" class="capture-canvas"></canvas>
-  <view wx:if="{{error}}" class="capture-error">{{error}}</view>
+  <view wx:if="{{error}}" class="cam-error">{{error}}</view>
 </view>

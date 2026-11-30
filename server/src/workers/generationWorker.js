@@ -12,6 +12,7 @@ import { checkImageSec } from '../services/wechat.js';
 import { generateSpecial } from '../services/ai/special.js';
 import { detectMediaType } from '../services/media-format.js';
 import { packageVideoToHls } from '../services/video-hls.js';
+import { recordAiUsage } from '../services/ai-metering.js';
 
 const WORKER_ID = `${os.hostname()}-${process.pid}-${crypto.randomBytes(3).toString('hex')}`;
 
@@ -236,6 +237,26 @@ async function processJob(job) {
       throw error;
     }
     log(`任务 ${job.id} 完成`);
+    const isVideo = job.template_key === 'special-video';
+    const isSticker = job.template_key === 'pet-sticker';
+    const isSpecial = String(job.template_key || '').startsWith('special-');
+    const productFeature = isVideo ? 'ai_video' : isSticker ? 'pet_sticker' : isSpecial ? 'special_create' : 'ai_image';
+    const usedModel = job.params?.model || (isVideo ? config.ai.video.defaultModel : config.ai.openai.imageModel);
+    recordAiUsage({
+      userId: job.user_id,
+      catId: job.cat_ids?.[0] || null,
+      productModule: 'creation',
+      productFeature,
+      templateKey: job.template_key,
+      provider: providerName || 'lk888',
+      model: usedModel,
+      status: 'succeeded',
+      imageCount: isVideo ? 0 : 1,
+      videoSeconds: isVideo ? Number(generation.effectiveDuration || job.params?.duration || 3) : 0,
+      latencyMs: job.started_at ? Date.now() - new Date(job.started_at).getTime() : null,
+      refId: job.id,
+      providerRequestId: generation.providerJobId || null
+    });
   } finally {
     if (progressTicker) clearInterval(progressTicker);
     clearInterval(heartbeat);

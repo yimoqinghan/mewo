@@ -1,5 +1,6 @@
 const adapter = require('../../../utils/adapter');
 const storage = require('../../../utils/storage');
+const api = require('../../../services/api');
 const { asset } = require('../../../utils/assets');
 
 const INCENSE_COST = 5;
@@ -122,6 +123,14 @@ Page({
       status: state.blessing ? 'result' : 'idle',
       incenseStep: state.blessing ? 3 : 0
     });
+
+    if (api.isLoggedIn && api.isLoggedIn() && api.syncWelfare) {
+      api.syncWelfare().then((remote) => {
+        if (remote && typeof remote.coins === 'number') {
+          this.setData({ coins: remote.coins });
+        }
+      }).catch(() => {});
+    }
 
     // 本质体验：每日首次进入且开启自动祈福、喵币足够时，由小喵主动花喵币替你燃香积德
     if (allowAutoBless && autoBlessEnabled && !state.blessing && welfare.coins >= INCENSE_COST) {
@@ -296,14 +305,40 @@ Page({
 
     const prevTotalBlessings = Number(this.cyberState?.totalBlessings || 0);
     const totalBlessings = isExtra ? Math.max(1, prevTotalBlessings) : prevTotalBlessings + 1;
-    const nextWelfare = {
-      ...welfare,
-      coins: welfare.coins - INCENSE_COST,
-      transactions: [
-        makeTransaction(-INCENSE_COST, isExtra ? `${this.data.catName}加添一炷香祈福` : `${this.data.catName}每日主动上香祈福`),
-        ...welfare.transactions
-      ].slice(0, 30)
-    };
+    const spendLabel = isExtra ? `${this.data.catName}加添一炷香祈福` : `${this.data.catName}每日主动上香祈福`;
+
+    let nextCoins = welfare.coins - INCENSE_COST;
+    if (api.isLoggedIn && api.isLoggedIn() && api.spendWelfareCoins) {
+      try {
+        const res = await api.spendWelfareCoins({
+          amount: INCENSE_COST,
+          label: spendLabel,
+          source: 'cyber-blessing'
+        });
+        if (res?.state && typeof res.state.coins === 'number') {
+          nextCoins = res.state.coins;
+        }
+      } catch (error) {
+        if (error?.code === 'INSUFFICIENT_COINS') {
+          this.setData({ coins: 0 });
+          if (!isAuto) adapter.showToast('喵币余额不足，去每日福利领一点吧');
+          return;
+        }
+        if (!isAuto) adapter.showToast(error?.message || '扣除喵币失败，请稍后重试');
+        return;
+      }
+    } else {
+      const nextWelfare = {
+        ...welfare,
+        coins: nextCoins,
+        transactions: [
+          makeTransaction(-INCENSE_COST, spendLabel),
+          ...welfare.transactions
+        ].slice(0, 30)
+      };
+      storage.saveWelfareState(nextWelfare);
+    }
+
     const blessing = pickBlessing(this.today || getDateKey(), totalBlessings + (isExtra ? Date.now() % 5 : 0));
     const nextTotalMerit = this.addMerit(10);
     const nextCyberState = {
@@ -313,7 +348,6 @@ Page({
       totalBlessings
     };
 
-    storage.saveWelfareState(nextWelfare);
     storage.saveCyberBlessingState(nextCyberState);
     this.cyberState = nextCyberState;
     this.clearIncenseTimers();
@@ -326,7 +360,7 @@ Page({
       status: 'burning',
       incenseStep: 0,
       autoTriggeredToday: isAuto || this.data.autoTriggeredToday,
-      coins: nextWelfare.coins,
+      coins: nextCoins,
       totalBlessings,
       totalMerit: nextTotalMerit
     });

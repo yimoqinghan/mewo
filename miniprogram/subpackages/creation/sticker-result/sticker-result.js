@@ -3,7 +3,7 @@ const adapter = require('../../../utils/adapter');
 const { asset } = require('../../../utils/assets');
 
 Page({
-  data: { loading: true, work: null, error: '', saving: false, sharing: false, assets: { cloudSoft: asset('design-webp/cloud-soft.webp') } },
+  data: { loading: true, work: null, error: '', saving: false, sharing: false, showShareSheet: false, assets: { cloudSoft: asset('design-webp/cloud-soft.webp') } },
   async onLoad(options) {
     adapter.showShareMenu().catch(() => {});
     this.workId = options.id || '';
@@ -34,28 +34,49 @@ Page({
   async saveWork() {
     if (!this.data.work || this.data.saving) return;
     this.setData({ saving: true });
-    try { await api.saveWork(this.workId); this.setData({ 'work.saved': true }); adapter.showToast('已保存到喵作', 'success'); }
+    try {
+      await api.saveWork(this.workId);
+      const app = getApp();
+      if (app?.globalData) app.globalData._worksLastSyncedAt = 0;
+      this.setData({ 'work.saved': true });
+      adapter.showToast('已保存到喵作', 'success');
+    }
     catch (error) { adapter.showToast(error.message || '保存失败，请重试'); }
     finally { this.setData({ saving: false }); }
   },
   async download() {
     if (!this.data.work || this.data.saving) return;
     this.setData({ saving: true });
-    try { const path = await adapter.downloadFile(this.data.work.cover.url); await adapter.saveImageToAlbum(path); adapter.showToast('已保存到相册', 'success'); }
-    catch (error) {
-      if (!adapter.isCancel(error) && /auth|permission|denied/i.test(error.errMsg || error.message || '')) {
-        const setting = await adapter.showModal({ title: '需要相册权限', content: '允许言喵把贴纸保存到相册吗？', confirmText: '去设置', cancelText: '暂不' }).catch(() => null);
-        if (setting?.confirm) await adapter.openSetting().catch(() => {});
-      } else if (!adapter.isCancel(error)) adapter.showToast(error.message || '下载失败，请重试');
-    } finally { this.setData({ saving: false }); }
+    try {
+      const url = this.data.work.cover.url;
+      const isGif = this.data.work.outputMime === 'image/gif'
+        || this.data.work.templateKey === 'special-gif'
+        || /\.gif(\?|$)/i.test(String(url || ''));
+      await adapter.downloadImageToAlbum(url, isGif ? 'gif' : 'png');
+      adapter.showToast(isGif ? 'GIF 动图已保存到相册' : '已保存到相册', 'success');
+    } catch (error) {
+      if (!adapter.isCancel(error) && error?.code !== 'ALBUM_PERMISSION_DENIED') {
+        const msg = error?.message || error?.errMsg || '保存失败，请重试';
+        adapter.showModal({
+          title: '保存未成功',
+          content: msg,
+          showCancel: false,
+          confirmText: '知道了'
+        }).catch(() => adapter.showToast(msg));
+      }
+    } finally {
+      this.setData({ saving: false });
+    }
+  },
+  openShareSheet() {
+    if (!this.data.work) return;
+    this.setData({ showShareSheet: true });
+  },
+  closeShareSheet() {
+    this.setData({ showShareSheet: false });
   },
   async share() {
-    if (!this.data.work || this.data.sharing) return;
-    if (!adapter.canShareImage()) return adapter.showToast('当前微信版本暂不支持图片分享');
-    this.setData({ sharing: true });
-    try { const path = await adapter.downloadFile(this.data.work.cover.url); await adapter.shareImage(path); adapter.showToast('已打开分享菜单'); }
-    catch (error) { if (!adapter.isCancel(error)) adapter.showToast(error.message || '分享失败，请重试'); }
-    finally { this.setData({ sharing: false }); }
+    this.openShareSheet();
   },
   preview() { if (this.data.work?.cover) adapter.previewImage(this.data.work.cover.url).catch(() => {}); },
   retry() { this.setData({ loading: true, error: '' }); this.loadWork(); },

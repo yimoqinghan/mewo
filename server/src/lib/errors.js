@@ -27,7 +27,7 @@ export const errors = {
   conflict: (message = '资源状态冲突', details) =>
     new AppError('CONFLICT', message, 409, details),
 
-  quotaExceeded: (message = '今日免费生成次数已用完') =>
+  quotaExceeded: (message = '普通用户 AI 创作免费次数已达上限（2次），可联系管理员申请更多额度') =>
     new AppError('QUOTA_EXCEEDED', message, 429),
 
   tooManyRequests: (message = '请求过于频繁，请稍后再试') =>

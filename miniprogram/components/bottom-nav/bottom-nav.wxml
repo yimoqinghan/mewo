@@ -3,9 +3,9 @@
     <image class="bottom-nav__icon" src="{{assets.home}}" mode="aspectFit" />
     <text class="bottom-nav__label">首页</text>
   </view>
-  <view class="bottom-nav__item {{active === 'cats' ? 'bottom-nav__item--active' : ''}}" bindtap="goCats">
-    <image class="bottom-nav__icon" src="{{assets.archive}}" mode="aspectFit" />
-    <text class="bottom-nav__label">喵档案</text>
+  <view class="bottom-nav__item {{active === 'plaza' ? 'bottom-nav__item--active' : ''}}" bindtap="goPlaza">
+    <image class="bottom-nav__icon" src="{{assets.plaza}}" mode="aspectFit" />
+    <text class="bottom-nav__label">喵广场</text>
   </view>
   <view class="bottom-nav__video {{active === 'video' ? 'bottom-nav__video--active' : ''}}" bindtap="goVideo" aria-label="进入喵视频">
     <view class="bottom-nav__video-aura"></view>

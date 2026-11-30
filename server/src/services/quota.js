@@ -58,6 +58,7 @@ export async function consumeQuota(userId, cost = 1, client = { query }, type = 
     `insert into user_quota (user_id, ${fields.limit}, ${fields.used}, quota_date)
      values ($1, $2, $3, current_date)
      on conflict (user_id) do update set
+       ${fields.limit} = $2,
        ${fields.used} = case
          when user_quota.quota_date = current_date then user_quota.${fields.used} + $3
          else $3
@@ -70,8 +71,8 @@ export async function consumeQuota(userId, cost = 1, client = { query }, type = 
        updated_at = now()
      where case
        when user_quota.quota_date = current_date
-         then user_quota.${fields.used} + $3 <= user_quota.${fields.limit}
-       else $3 <= user_quota.${fields.limit}
+         then user_quota.${fields.used} + $3 <= $2
+       else $3 <= $2
      end
      returning ${fields.used} as used_today, ${fields.limit} as daily_limit, paid_credits`,
     [userId, limit, cost]
@@ -146,7 +147,7 @@ export async function getQuota(userId) {
   const isToday = row.quota_date
     ? new Date(row.quota_date).toDateString() === new Date().toDateString()
     : true;
-  const imageDailyLimit = row.image_daily_limit || row.daily_limit || config.quota.imageDailyFreeLimit;
+  const imageDailyLimit = freeLimit('image');
   const chatDailyLimit = row.chat_daily_limit || config.quota.chatDailyFreeLimit;
   const imageUsedToday = isToday ? (row.image_used_today ?? row.used_today ?? 0) : 0;
   const chatUsedToday = isToday ? (row.chat_used_today || 0) : 0;

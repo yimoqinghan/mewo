@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "喵互助公告",
+  "navigationStyle": "custom",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header"
+  }
+}

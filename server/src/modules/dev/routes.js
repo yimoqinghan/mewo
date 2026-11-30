@@ -21,23 +21,23 @@ const MIME_BY_EXT = {
 };
 
 export async function registerDevStorageRoutes(app) {
-  if (!isLocalDriver) return;
+  if (isLocalDriver) {
+    app.addContentTypeParser(
+      ['image/jpeg', 'image/png', 'image/webp', 'video/mp4'],
+      { parseAs: 'buffer' },
+      (_request, body, done) => done(null, body)
+    );
 
-  app.addContentTypeParser(
-    ['image/jpeg', 'image/png', 'image/webp', 'video/mp4'],
-    { parseAs: 'buffer' },
-    (_request, body, done) => done(null, body)
-  );
-
-  app.put('/dev-storage/*', { bodyLimit: 50 * 1024 * 1024 }, async (request, reply) => {
-    const objectKey = request.params['*'];
-    const body = request.body;
-    if (!Buffer.isBuffer(body) || !body.length) {
-      throw errors.badRequest('空文件');
-    }
-    await writeLocalObject(objectKey, body);
-    return reply.code(200).send();
-  });
+    app.put('/dev-storage/*', { bodyLimit: 50 * 1024 * 1024 }, async (request, reply) => {
+      const objectKey = request.params['*'];
+      const body = request.body;
+      if (!Buffer.isBuffer(body) || !body.length) {
+        throw errors.badRequest('空文件');
+      }
+      await writeLocalObject(objectKey, body);
+      return reply.code(200).send();
+    });
+  }
 
   app.get('/dev-storage/*', async (request, reply) => {
     const objectKey = request.params['*'];

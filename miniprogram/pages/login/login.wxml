@@ -1,16 +1,97 @@
 <view class="login-page">
   <image class="login-cloud" src="{{assets.cloudSoft}}" mode="aspectFit" />
   <image class="login-cat" src="{{assets.homeCat}}" mode="aspectFit" />
-  <view class="login-card">
-    <text class="kicker">你好呀，铲屎官</text>
-    <text class="login-title">把可爱，安心存好。</text>
-    <text class="login-desc">登录后，宠物档案和小贴纸都有了自己的家。</text>
-    <text class="login-hint">用微信账号进入言喵，宠物档案和作品会跟着你一起保存。</text>
-    <view class="agreement" bindtap="toggleAgreement" role="checkbox" aria-checked="{{agreed}}"><text class="check {{agreed ? 'checked' : ''}}">{{agreed ? '✓' : ''}}</text><text>我已阅读并同意下方账号与隐私说明</text></view>
-    <button class="login-button" bindtap="login" disabled="{{busy || !agreed || !configured}}" loading="{{busy}}">{{busy ? '正在登录并同步…' : '微信一键登录'}}</button>
+
+  <!-- 第 1 步：极简一键登录（同设备重登显示“欢迎回来”） -->
+  <view wx:if="{{step === 'auth'}}" class="login-card">
+    <block wx:if="{{returningProfile}}">
+      <text class="kicker">欢迎回来</text>
+      <text class="login-title">一键继续言喵之旅</text>
+      <view class="returning-card">
+        <image class="returning-card__avatar" src="{{returningProfile.avatar || assets.brandCat}}" mode="aspectFill" />
+        <view class="returning-card__info">
+          <text class="returning-card__name">{{returningProfile.nickname || '言喵铲屎官'}}</text>
+          <text class="returning-card__sub">上次登录的言喵账号 · 云端资料自动同步</text>
+        </view>
+        <text class="returning-card__tag">老朋友</text>
+      </view>
+    </block>
+
+    <block wx:else>
+      <text class="kicker">你好呀，铲屎官</text>
+      <text class="login-title">把可爱，安心存好。</text>
+      <text class="login-desc">一键微信登录，宠物档案、AI 喵作和喵币都会跟着你的账号云端同步。</text>
+    </block>
+
+    <view class="agreement" bindtap="toggleAgreement" role="checkbox" aria-checked="{{agreed}}">
+      <text class="check {{agreed ? 'checked' : ''}}">{{agreed ? '✓' : ''}}</text>
+      <text>我已阅读并同意下方账号与隐私说明</text>
+    </view>
+
+    <button
+      class="login-button"
+      bindtap="loginWithoutPhone"
+      disabled="{{busy || !agreed || !configured}}"
+      loading="{{busy}}"
+    >
+      {{busy ? '正在登录并同步…' : (returningProfile ? '微信一键重新登录' : '微信一键登录')}}
+    </button>
+
+    <button
+      wx:if="{{!returningProfile}}"
+      class="login-secondary-button"
+      open-type="getPhoneNumber"
+      bindgetphonenumber="onPhoneLogin"
+      disabled="{{busy || !agreed || !configured}}"
+    >
+      绑定微信手机号并登录（跨端找回）
+    </button>
+
     <text class="login-error" wx:if="{{error}}">{{error}}</text>
     <text class="service-note" wx:if="{{!configured}}">登录服务尚在配置中。配置完成后可重新尝试。</text>
-    <button class="browse-button" bindtap="back" disabled="{{busy}}">先逛一逛</button>
+    <button class="browse-button" bindtap="back" disabled="{{busy}}">暂不登录</button>
   </view>
-  <view class="privacy-copy"><text class="privacy-title">账号与隐私说明</text><text>使用微信提供的账号标识识别你的言喵账号，本次登录不获取手机号。宠物资料、原照片和贴纸默认私密，仅在你主动分享时发送图片。照片在点击生成后上传用于抠图，不用于公开展示。退出登录不会删除服务端资料；在本小程序使用同一微信账号登录可找回。不同平台的账号暂不自动互通。</text></view>
+
+  <!-- 第 2 步：仅首次注册或资料为空的新用户展示 -->
+  <view wx:else class="login-card">
+    <text class="kicker">欢迎加入言喵</text>
+    <text class="login-title">设置你的专属名片</text>
+    <text class="login-desc">选个喜欢的头像和昵称，方便在喵广场与亲密关系里被大家认识（也可稍后在「我的」修改）。</text>
+
+    <view class="profile-setup">
+      <button class="avatar-picker-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" disabled="{{busy}}">
+        <image class="avatar-preview" src="{{avatarUrl || assets.brandCat}}" mode="aspectFill" />
+        <text class="avatar-badge">换头像</text>
+      </button>
+      <view class="nickname-box">
+        <text class="nickname-label">微信昵称</text>
+        <input
+          class="nickname-input"
+          type="nickname"
+          value="{{nickname}}"
+          placeholder="点击自动填入微信昵称"
+          maxlength="20"
+          bindinput="onNicknameInput"
+          bindblur="onNicknameBlur"
+        />
+      </view>
+    </view>
+
+    <button
+      class="login-button"
+      bindtap="saveNewUserProfile"
+      disabled="{{busy}}"
+      loading="{{busy}}"
+    >
+      {{busy ? '正在保存资料…' : '保存并进入言喵'}}
+    </button>
+
+    <text class="login-error" wx:if="{{error}}">{{error}}</text>
+    <button class="browse-button" bindtap="skipProfileSetup" disabled="{{busy}}">先跳过，以后再设</button>
+  </view>
+
+  <view class="privacy-copy">
+    <text class="privacy-title">账号与隐私说明</text>
+    <text>使用微信账号标识识别你的言喵账号；手机号仅用于跨端找回和合并你的猫咪档案与作品。宠物资料、原照片和贴纸默认私密，仅在你主动分享时对外展示。</text>
+  </view>
 </view>

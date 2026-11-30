@@ -6,8 +6,19 @@
     <view class="loading-state" wx:if="{{loading}}"><view class="dot-loader">✦</view><text>正在加载作品…</text></view>
     <view class="error-state" wx:if="{{error}}"><text>{{error}}</text><button bindtap="retry">重新加载</button></view>
     <view wx:if="{{work}}" class="result-copy"><text class="result-title">{{work.title}}</text><text class="result-desc">{{work.body}}</text><text class="result-meta">{{work.cats && work.cats[0] ? work.cats[0].name + ' · ' : ''}}{{work.templateKey === 'pet-sticker' ? '透明 PNG' : 'AI 创意图'}} · 默认私密</text></view>
-    <view wx:if="{{work}}" class="result-actions"><button class="save-button" bindtap="download" loading="{{saving}}">保存到相册</button><button class="share-button" bindtap="share" loading="{{sharing}}">分享这张</button></view>
+    <view wx:if="{{work}}" class="result-actions"><button class="save-button" bindtap="download" loading="{{saving}}">保存到相册</button><button class="share-button" bindtap="openShareSheet">一键分发</button></view>
     <button wx:if="{{work && !work.saved}}" class="library-button" bindtap="saveWork">保存到喵作</button>
     <text class="privacy-copy">作品默认私密。只有你点击保存或分享时，它才会离开言喵的小窝。</text>
   </view>
+  <share-sheet
+    visible="{{showShareSheet}}"
+    targetType="work"
+    targetId="{{work.id}}"
+    catId="{{work.cats && work.cats[0] ? work.cats[0].id : ''}}"
+    title="{{work.title}}"
+    content="{{work.body}}"
+    catName="{{work.cats && work.cats[0] ? work.cats[0].name : ''}}"
+    imageUrl="{{work.cover.url}}"
+    bind:close="closeShareSheet"
+  />
 </view>

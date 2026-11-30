@@ -1,6 +1,8 @@
 import { config } from '../../config.js';
 import { ok, errors } from '../../lib/errors.js';
+import { verifyAccessToken } from '../../lib/tokens.js';
 import { chatCompletion } from '../../services/ai/chat.js';
+import { recordAiUsage } from '../../services/ai-metering.js';
 
 const PREFERRED_FORTUNE_MODELS = [
   'deepseek-v4.1-flash',
@@ -119,11 +121,52 @@ export default async function fortuneRoutes(app) {
         '请只返回 JSON。'
       ].filter(Boolean).join('\n');
 
-      const completion = await chatCompletion({
+      let userId = null;
+      const authHeader = request.headers.authorization || '';
+      if (authHeader.startsWith('Bearer ')) {
+        try {
+          userId = verifyAccessToken(authHeader.slice(7).trim())?.sub || null;
+        } catch {
+          userId = null;
+        }
+      }
+
+      const startedAt = Date.now();
+      let completion;
+      try {
+        completion = await chatCompletion({
+          model,
+          systemPrompt: buildFortuneSystemPrompt(),
+          messages: [{ role: 'user', content: userPrompt }],
+          maxTokens: 1600
+        });
+      } catch (error) {
+        recordAiUsage({
+          userId,
+          productModule: 'play',
+          productFeature: 'fortune',
+          provider: 'lk888',
+          model,
+          status: 'failed',
+          latencyMs: Date.now() - startedAt,
+          errorCode: error?.code || 'UPSTREAM_ERROR'
+        });
+        throw error;
+      }
+
+      recordAiUsage({
+        userId,
+        productModule: 'play',
+        productFeature: 'fortune',
+        provider: 'lk888',
         model,
-        systemPrompt: buildFortuneSystemPrompt(),
-        messages: [{ role: 'user', content: userPrompt }],
-        maxTokens: 1600
+        status: 'succeeded',
+        promptTokens: completion.usage?.prompt_tokens || 0,
+        completionTokens: completion.usage?.completion_tokens || 0,
+        cachedTokens: completion.usage?.prompt_tokens_details?.cached_tokens || 0,
+        totalTokens: completion.usage?.total_tokens ?? null,
+        latencyMs: Date.now() - startedAt,
+        providerRequestId: completion.providerJobId
       });
 
       let fortune;

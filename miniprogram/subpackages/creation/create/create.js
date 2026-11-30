@@ -1,6 +1,7 @@
 const api = require('../../../services/api');
 const storage = require('../../../utils/storage');
 const adapter = require('../../../utils/adapter');
+const { promptQuotaApply } = require('../../../utils/quota-guide');
 const { asset } = require('../../../utils/assets');
 const { CREATOR_STYLES, getEnabledStyleIds, withEnabled } = require('../../../utils/creator-styles');
 const SELECTED_STYLE_KEY = 'ym_selected_creator_style';
@@ -82,7 +83,11 @@ Page({
   },
 
   handleError(error) {
-    if (error.code === 'QUOTA_EXCEEDED') return this.setData({ quotaExhausted: true, showPaywall: true, phase: 'idle', error: '今日生图次数已用完，聊天额度仍可独立使用。' });
+    if (error.code === 'QUOTA_EXCEEDED') {
+      this.setData({ quotaExhausted: true, showPaywall: false, phase: 'idle', error: '普通用户 AI 创作免费次数已达上限（2次），可联系管理员申请更多额度。' });
+      promptQuotaApply(error.message);
+      return;
+    }
     if (api.isLoginError(error)) return this.setData({ loggedIn: false, error: '请先登录，登录后即可开始 AI 创作。', phase: 'idle' });
     this.setData({ error: error.message || '暂时没有成功，请重试', phase: 'idle' });
   },

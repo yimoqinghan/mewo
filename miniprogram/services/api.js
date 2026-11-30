@@ -36,6 +36,17 @@ async function ensureLogin() {
   return data;
 }
 async function logout() {
+  const curUser = storage.getUser ? storage.getUser() : null;
+  const curProfile = adapter.storageGet('ym_user_profile', null);
+  const realNickname = String(curUser?.displayName || curProfile?.nickname || '').trim();
+  const realAvatar = String(curUser?.avatarUrl || curProfile?.avatar || '').trim();
+  if (realNickname && storage.saveLastLoginAccount) {
+    storage.saveLastLoginAccount({
+      id: curUser?.id || '',
+      nickname: realNickname,
+      avatarUrl: /^(https?:\/\/tmp\/|wxfile:\/\/|ttfile:\/\/|file:\/\/)/i.test(realAvatar) ? '' : realAvatar
+    });
+  }
   try { await http.request({path:'/v1/auth/logout',method:'POST',data:{refreshToken:http.getRefreshToken()},needAuth:false}); }
   finally { http.clearTokens();storage.clearUser(); }
 }
@@ -46,6 +57,230 @@ const getTemplates = () => http.request({ path: '/v1/meta/templates' });
 const getConfig = () => http.request({ path: '/v1/meta/config', needAuth: false });
 const getQuota = () => http.request({ path: '/v1/meta/quota' });
 const getMe = () => http.request({ path: '/v1/auth/me' });
+const updateMe = (payload) => http.request({ path: '/v1/auth/me', method: 'PATCH', data: payload });
+
+// ---------------- 收货地址 ----------------
+
+const listAddresses = () => http.request({ path: '/v1/addresses' });
+const createAddress = (payload) => http.request({ path: '/v1/addresses', method: 'POST', data: payload });
+const updateAddress = (id, payload) =>
+  http.request({ path: `/v1/addresses/${encodeURIComponent(id)}`, method: 'PATCH', data: payload });
+const setDefaultAddress = (id) =>
+  http.request({ path: `/v1/addresses/${encodeURIComponent(id)}/default`, method: 'POST', data: {} });
+const deleteAddress = (id) =>
+  http.request({ path: `/v1/addresses/${encodeURIComponent(id)}`, method: 'DELETE' });
+
+// ---------------- 每日福利 ----------------
+
+function getLocalDateKey() {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function cacheWelfareState(remoteState) {
+  if (!remoteState || typeof remoteState !== 'object') return null;
+  const today = getLocalDateKey();
+  const prev = storage.getWelfareState();
+  const nextClaimedTasks = { ...(prev.claimedTasks || {}) };
+  if (Array.isArray(remoteState.claimedTasks)) {
+    nextClaimedTasks[today] = remoteState.claimedTasks;
+  }
+  return storage.saveWelfareState({
+    coins: Number(remoteState.coins) || 0,
+    totalEarned: Number(remoteState.totalEarned) || 0,
+    streak: Number(remoteState.streak) || 0,
+    lastCheckIn: remoteState.lastCheckIn || '',
+    claimedTasks: nextClaimedTasks,
+    claimedReferrals: prev.claimedReferrals || [],
+    transactions: Array.isArray(remoteState.transactions) ? remoteState.transactions : []
+  });
+}
+
+const getWelfareTasks = () => http.request({ path: '/v1/welfare/tasks', needAuth: false });
+
+const getWelfare = async () => {
+  const data = await http.request({ path: '/v1/welfare' });
+  cacheWelfareState(data);
+  return data;
+};
+
+const claimWelfareCheckIn = async () => {
+  const data = await http.request({ path: '/v1/welfare/check-in', method: 'POST', data: {} });
+  if (data?.state) cacheWelfareState(data.state);
+  return data;
+};
+
+const claimWelfareTask = async (taskId) => {
+  const data = await http.request({
+    path: '/v1/welfare/tasks/claim',
+    method: 'POST',
+    data: { taskId }
+  });
+  if (data?.state) cacheWelfareState(data.state);
+  return data;
+};
+
+const claimWelfareReferral = async (referralCode) => {
+  const data = await http.request({
+    path: '/v1/welfare/referral/claim',
+    method: 'POST',
+    data: { referralCode }
+  });
+  if (data?.state) cacheWelfareState(data.state);
+  return data;
+};
+
+const spendWelfareCoins = async (payload) => {
+  const data = await http.request({
+    path: '/v1/welfare/spend',
+    method: 'POST',
+    data: payload
+  });
+  if (data?.state) cacheWelfareState(data.state);
+  return data;
+};
+
+const syncWelfare = async () => {
+  if (!http.hasSession()) return null;
+  return getWelfare();
+};
+
+// ---------------- 喵广场社区 ----------------
+
+const listCommunityPosts = (params = {}) => {
+  const qs = [];
+  if (params.tab) qs.push(`tab=${encodeURIComponent(params.tab)}`);
+  if (params.q) qs.push(`q=${encodeURIComponent(params.q)}`);
+  if (params.catId) qs.push(`catId=${encodeURIComponent(params.catId)}`);
+  if (params.limit) qs.push(`limit=${encodeURIComponent(params.limit)}`);
+  if (params.offset) qs.push(`offset=${encodeURIComponent(params.offset)}`);
+  return http.request({
+    path: `/v1/community/posts${qs.length ? `?${qs.join('&')}` : ''}`,
+    needAuth: http.hasSession()
+  });
+};
+
+const getCommunityPost = (postId) =>
+  http.request({
+    path: `/v1/community/posts/${encodeURIComponent(postId)}`,
+    needAuth: http.hasSession()
+  });
+
+const createCommunityPost = (payload) =>
+  http.request({ path: '/v1/community/posts', method: 'POST', data: payload });
+
+const deleteCommunityPost = (postId) =>
+  http.request({ path: `/v1/community/posts/${encodeURIComponent(postId)}`, method: 'DELETE' });
+
+const toggleCommunityLike = (postId) =>
+  http.request({ path: `/v1/community/posts/${encodeURIComponent(postId)}/like`, method: 'POST', data: {} });
+
+const toggleCommunityFavorite = (postId) =>
+  http.request({ path: `/v1/community/posts/${encodeURIComponent(postId)}/favorite`, method: 'POST', data: {} });
+
+const createCommunityComment = (postId, content) =>
+  http.request({
+    path: `/v1/community/posts/${encodeURIComponent(postId)}/comments`,
+    method: 'POST',
+    data: { content }
+  });
+
+const deleteCommunityComment = (postId, commentId) =>
+  http.request({
+    path: `/v1/community/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
+    method: 'DELETE'
+  });
+
+const toggleCommunityFollow = (userId) =>
+  http.request({ path: `/v1/community/users/${encodeURIComponent(userId)}/follow`, method: 'POST', data: {} });
+
+// ---------------- 猫咪亲密关系（喵缘羁绊） ----------------
+
+const listCatBonds = () => http.request({ path: '/v1/bonds' });
+
+const requestCatBond = (payload) =>
+  http.request({ path: '/v1/bonds/request', method: 'POST', data: payload });
+
+const respondCatBond = (bondId, action) =>
+  http.request({
+    path: `/v1/bonds/${encodeURIComponent(bondId)}/respond`,
+    method: 'POST',
+    data: { action }
+  });
+
+const interactCatBond = (bondId) =>
+  http.request({
+    path: `/v1/bonds/${encodeURIComponent(bondId)}/interact`,
+    method: 'POST',
+    data: {}
+  });
+
+const dissolveCatBond = (bondId) =>
+  http.request({ path: `/v1/bonds/${encodeURIComponent(bondId)}`, method: 'DELETE' });
+
+// ---------------- 喵互助公告（寄养/一起玩/求助 + 喵币托管） ----------------
+
+const listNotices = (params = {}) => {
+  const qs = [];
+  if (params.type) qs.push(`type=${encodeURIComponent(params.type)}`);
+  if (params.onlyReward) qs.push('onlyReward=true');
+  if (params.mine) qs.push('mine=true');
+  if (params.status) qs.push(`status=${encodeURIComponent(params.status)}`);
+  if (params.limit) qs.push(`limit=${encodeURIComponent(params.limit)}`);
+  if (params.offset) qs.push(`offset=${encodeURIComponent(params.offset)}`);
+  return http.request({
+    path: `/v1/notices${qs.length ? `?${qs.join('&')}` : ''}`,
+    needAuth: http.hasSession()
+  });
+};
+
+const getNotice = (noticeId) =>
+  http.request({
+    path: `/v1/notices/${encodeURIComponent(noticeId)}`,
+    needAuth: http.hasSession()
+  });
+
+const createNotice = (payload) =>
+  http.request({ path: '/v1/notices', method: 'POST', data: payload });
+
+const createNoticeComment = (noticeId, content) =>
+  http.request({
+    path: `/v1/notices/${encodeURIComponent(noticeId)}/comments`,
+    method: 'POST',
+    data: { content }
+  });
+
+const deleteNoticeComment = (noticeId, commentId) =>
+  http.request({
+    path: `/v1/notices/${encodeURIComponent(noticeId)}/comments/${encodeURIComponent(commentId)}`,
+    method: 'DELETE'
+  });
+
+const completeNotice = (noticeId, winnerUserId) =>
+  http.request({
+    path: `/v1/notices/${encodeURIComponent(noticeId)}/complete`,
+    method: 'POST',
+    data: { winnerUserId: winnerUserId || null }
+  });
+
+const closeNotice = (noticeId) =>
+  http.request({
+    path: `/v1/notices/${encodeURIComponent(noticeId)}/close`,
+    method: 'POST',
+    data: {}
+  });
+
+// ---------------- 全平台社媒分发 ----------------
+
+const prepareSocialShare = (payload) =>
+  http.request({
+    path: '/v1/shares/prepare',
+    method: 'POST',
+    data: payload,
+    needAuth: http.hasSession()
+  });
+
+const getShareStats = () => http.request({ path: '/v1/shares/stats' });
 
 // ---------------- 猫咪档案 ----------------
 
@@ -303,6 +538,43 @@ const remoteApi = {
   getConfig,
   getQuota,
   getMe,
+  updateMe,
+  listAddresses,
+  createAddress,
+  updateAddress,
+  setDefaultAddress,
+  deleteAddress,
+  getWelfareTasks,
+  getWelfare,
+  syncWelfare,
+  cacheWelfareState,
+  claimWelfareCheckIn,
+  claimWelfareTask,
+  claimWelfareReferral,
+  spendWelfareCoins,
+  listCommunityPosts,
+  getCommunityPost,
+  createCommunityPost,
+  deleteCommunityPost,
+  toggleCommunityLike,
+  toggleCommunityFavorite,
+  createCommunityComment,
+  deleteCommunityComment,
+  toggleCommunityFollow,
+  listCatBonds,
+  requestCatBond,
+  respondCatBond,
+  interactCatBond,
+  dissolveCatBond,
+  listNotices,
+  getNotice,
+  createNotice,
+  createNoticeComment,
+  deleteNoticeComment,
+  completeNotice,
+  closeNotice,
+  prepareSocialShare,
+  getShareStats,
   listCats,
   getCat,
   createCat,

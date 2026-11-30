@@ -3,6 +3,7 @@ import { query, withTransaction } from '../../db/pool.js';
 import { ok, errors } from '../../lib/errors.js';
 import { requireQuota, refundQuotaDirect } from '../../services/quota.js';
 import { buildCatSystemPrompt, chatCompletion } from '../../services/ai/chat.js';
+import { recordAiUsage } from '../../services/ai-metering.js';
 
 const messageSchema = {
   type: 'object',
@@ -198,6 +199,7 @@ export default async function chatRoutes(app) {
       });
 
       let completion;
+      const startedAt = Date.now();
       try {
         completion = await chatCompletion({
           model,
@@ -206,10 +208,38 @@ export default async function chatRoutes(app) {
         });
       } catch (error) {
         await refundQuotaDirect(request.user.id, 1, refId, 'chat_refund', 'chat');
+        recordAiUsage({
+          userId: request.user.id,
+          catId,
+          productModule: 'companion',
+          productFeature: 'cat_chat',
+          provider: 'lk888',
+          model,
+          status: 'failed',
+          latencyMs: Date.now() - startedAt,
+          refId,
+          errorCode: error?.code || 'UPSTREAM_ERROR'
+        });
         throw error;
       }
 
       const assistantId = crypto.randomUUID();
+      recordAiUsage({
+        userId: request.user.id,
+        catId,
+        productModule: 'companion',
+        productFeature: 'cat_chat',
+        provider: 'lk888',
+        model,
+        status: 'succeeded',
+        promptTokens: completion.usage?.prompt_tokens || 0,
+        completionTokens: completion.usage?.completion_tokens || 0,
+        cachedTokens: completion.usage?.prompt_tokens_details?.cached_tokens || 0,
+        totalTokens: completion.usage?.total_tokens ?? null,
+        latencyMs: Date.now() - startedAt,
+        refId: assistantId,
+        providerRequestId: completion.providerJobId
+      });
       await withTransaction(async (client) => {
         await client.query(
           `insert into chat_message (user_id, cat_id, role, content, model, client_message_id)

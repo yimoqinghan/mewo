@@ -58,6 +58,22 @@
     </view>
   </view>
 
+  <!-- 未登录全屏引导态 -->
+  <view wx:if="{{!loggedIn}}" class="home-auth-gate">
+    <view class="home-auth-card">
+      <image class="home-auth-card__cat" src="{{assets.homeCat}}" mode="aspectFit" />
+      <text class="home-auth-card__title">请先授权登录</text>
+      <text class="home-auth-card__desc">登录后即可创建猫咪档案、体验 AI 创作大片、逛喵广场、领云端喵币与绑定亲密关系</text>
+      <view class="home-auth-card__tags">
+        <text class="home-auth-card__tag">🎨 AI 喵作</text>
+        <text class="home-auth-card__tag">💞 亲密羁绊</text>
+        <text class="home-auth-card__tag">📢 喵互助</text>
+      </view>
+      <button class="home-auth-card__btn" bindtap="openLogin">立即微信授权登录</button>
+    </view>
+  </view>
+
+  <block wx:else>
   <!-- 2. 紧凑液态毛玻璃状态行（无多余留白） -->
   <view class="hero-floating">
     <view class="pet-ribbon" bindtap="openCurrentCatProfile">
@@ -285,6 +301,7 @@
       </view>
     </view>
   </view>
+  </block>
 
   <!-- 5. 全站统一毛玻璃悬浮底部导航（保留全部 5 个可爱图标） -->
   <bottom-nav active="home" />
@@ -309,12 +326,20 @@
           bindtap="onCareToolboxItemTap"
         >
           <view class="care-tool-tile__orb">
+            <view wx:if="{{!item.iconLoaded && !item.iconFailed}}" class="paw-loader paw-loader--sm" aria-hidden="true">
+              <view class="paw-loader__toe paw-loader__toe--1"></view>
+              <view class="paw-loader__toe paw-loader__toe--2"></view>
+              <view class="paw-loader__toe paw-loader__toe--3"></view>
+              <view class="paw-loader__toe paw-loader__toe--4"></view>
+              <view class="paw-loader__pad"></view>
+            </view>
             <image
               wx:if="{{!item.iconFailed}}"
-              class="care-tool-tile__img"
+              class="care-tool-tile__img {{item.iconLoaded ? 'is-loaded' : 'is-loading'}}"
               src="{{item.icon}}"
               data-key="{{item.key}}"
               mode="aspectFit"
+              bindload="onCareToolIconLoad"
               binderror="onCareToolIconError"
             />
             <text wx:else class="care-tool-tile__glyph">{{item.glyph}}</text>
@@ -343,11 +368,19 @@
           bindtap="onToolboxItemTap"
         >
           <view class="toolbox-item__box">
+            <view wx:if="{{!item.iconLoaded}}" class="paw-loader" aria-hidden="true">
+              <view class="paw-loader__toe paw-loader__toe--1"></view>
+              <view class="paw-loader__toe paw-loader__toe--2"></view>
+              <view class="paw-loader__toe paw-loader__toe--3"></view>
+              <view class="paw-loader__toe paw-loader__toe--4"></view>
+              <view class="paw-loader__pad"></view>
+            </view>
             <image
-              class="toolbox-item__icon"
+              class="toolbox-item__icon {{item.iconLoaded ? 'is-loaded' : 'is-loading'}}"
               src="{{item.iconFailed ? assets.menuCat : item.icon}}"
               data-key="{{item.key}}"
               mode="aspectFit"
+              bindload="onToolboxIconLoad"
               binderror="onToolboxIconError"
             />
           </view>

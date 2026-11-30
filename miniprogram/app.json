@@ -5,6 +5,7 @@
     "pages/cat-edit/cat-edit",
     "pages/cat-profile/cat-profile",
     "pages/mine/mine",
+    "pages/addresses/addresses",
     "pages/feedback/feedback",
     "pages/welfare/welfare",
     "pages/login/login"
@@ -37,6 +38,17 @@
         "care-tool/care-tool",
         "adoption/adoption"
       ]
+    },
+    {
+      "root": "subpackages/community",
+      "pages": [
+        "plaza/plaza",
+        "post-publish/post-publish",
+        "post-detail/post-detail",
+        "bonds/bonds",
+        "notices/notices",
+        "notice-detail/notice-detail"
+      ]
     }
   ],
   "window": {
@@ -48,12 +60,16 @@
   },
   "permission": {
     "scope.userLocation": {
-      "desc": "用于在喵迹地图记录遇见流浪猫的位置"
+      "desc": "用于在喵迹地图记录遇见流浪猫的位置及选择收货地址"
     },
     "scope.record": {
       "desc": "用于把你口述的画面描述转换成文字"
     }
   },
+  "requiredPrivateInfos": [
+    "chooseLocation",
+    "chooseAddress"
+  ],
   "preloadRule": {
     "pages/index/index": {
       "network": "all",

@@ -34,7 +34,7 @@ fi
 
 if [[ "$USE_RSYNC_PUBLIC" -eq 1 ]]; then
   # 代码包轻量化传输；public/（静态源资源）走增量同步，节省 3Mbps 带宽。
-  tar -czf "$ARCHIVE" -C "$ROOT_DIR/server" src scripts package.json package-lock.json legal
+  COPYFILE_DISABLE=1 tar --exclude='._*' -czf "$ARCHIVE" -C "$ROOT_DIR/server" src scripts package.json package-lock.json legal
   RSYNC_SSH="ssh -p ${SERVER_PORT}"
   if [[ "${#SSH_KEY_ARGS[@]}" -gt 0 ]]; then
     RSYNC_SSH+=" -i ${SSH_KEY_ARGS[1]}"
@@ -42,7 +42,7 @@ if [[ "$USE_RSYNC_PUBLIC" -eq 1 ]]; then
   rsync -az --delete -e "$RSYNC_SSH" "$ROOT_DIR/server/public/" "$SSH_TARGET:${SERVER_PATH}/server/public/"
 else
   # 回退方案：无 rsync 时连同 public 一并打包。
-  tar -czf "$ARCHIVE" -C "$ROOT_DIR/server" src public scripts package.json package-lock.json legal
+  COPYFILE_DISABLE=1 tar --exclude='._*' -czf "$ARCHIVE" -C "$ROOT_DIR/server" src public scripts package.json package-lock.json legal
 fi
 
 scp -P "$SERVER_PORT" ${SSH_KEY_ARGS[@]+"${SSH_KEY_ARGS[@]}"} "$ARCHIVE" "$SSH_TARGET:$REMOTE_ARCHIVE"
@@ -64,6 +64,7 @@ ls -1t /root/yanmiao-backup-*.tgz 2>/dev/null | tail -n +"$((BACKUP_KEEP + 1))" 
 
 OLD_LOCK_HASH="$(sha256sum server/package-lock.json 2>/dev/null | awk '{print $1}' || true)"
 tar -xzf "$REMOTE_ARCHIVE" -C server
+find server/src -name '._*' -delete
 cd server
 NEW_LOCK_HASH="$(sha256sum package-lock.json 2>/dev/null | awk '{print $1}' || true)"
 if [[ ! -d node_modules || "$OLD_LOCK_HASH" != "$NEW_LOCK_HASH" ]]; then

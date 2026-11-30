@@ -12,14 +12,23 @@ import {
   publicUser
 } from '../../services/identity.js';
 import { getQuota } from '../../services/quota.js';
+import { invalidateAuthUserCache } from '../../plugins/auth.js';
+import { resolveUserAvatarUrl } from '../../services/assets.js';
 
 const loginResponse = async (userId, client, loginMeta = {}) => {
   const user = await getUserById(userId);
   const tokens = await issueTokens(userId, client);
+  const resolvedAvatar = await resolveUserAvatarUrl(user.avatar_url);
+  const isNewUser = Boolean(loginMeta.created);
+  const needsProfile = isNewUser || (!user.display_name && !resolvedAvatar);
   return ok({
     ...tokens,
-    user: publicUser(user),
-    account: loginMeta
+    user: { ...publicUser(user), avatarUrl: resolvedAvatar },
+    account: {
+      ...loginMeta,
+      isNewUser,
+      needsProfile
+    }
   });
 };
 
@@ -174,12 +183,13 @@ export default async function authRoutes(app) {
   );
 
   app.get('/me', { preHandler: app.authenticate }, async (request) => {
-    const [quota, identities] = await Promise.all([
+    const [quota, identities, resolvedAvatar] = await Promise.all([
       getQuota(request.user.id),
-      listIdentities(request.user.id)
+      listIdentities(request.user.id),
+      resolveUserAvatarUrl(request.user.avatar_url)
     ]);
     return ok({
-      user: publicUser(request.user),
+      user: { ...publicUser(request.user), avatarUrl: resolvedAvatar },
       quota,
       identities: identities.map((item) => ({
         provider: item.provider,
@@ -188,6 +198,60 @@ export default async function authRoutes(app) {
       }))
     });
   });
+
+  /** 更新当前用户昵称与头像（支持 COS avatarAssetId 对象键或外链 URL） */
+  app.patch(
+    '/me',
+    {
+      preHandler: app.authenticate,
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            displayName: { type: 'string', minLength: 1, maxLength: 64 },
+            avatarUrl: { type: 'string', maxLength: 512 },
+            avatarAssetId: { type: 'string', format: 'uuid' }
+          }
+        }
+      }
+    },
+    async (request) => {
+      const sets = [];
+      const values = [];
+      let idx = 1;
+      if (request.body?.displayName !== undefined) {
+        sets.push(`display_name = $${idx++}`);
+        values.push(request.body.displayName.trim());
+      }
+      if (request.body?.avatarAssetId) {
+        const assetRes = await query(
+          `select object_key from asset where id = $1 and owner_user_id = $2 and status = 'ready'`,
+          [request.body.avatarAssetId, request.user.id]
+        );
+        if (assetRes.rows.length) {
+          sets.push(`avatar_url = $${idx++}`);
+          values.push(assetRes.rows[0].object_key);
+        }
+      } else if (request.body?.avatarUrl !== undefined) {
+        const cleaned = request.body.avatarUrl.trim();
+        if (!/^(https?:\/\/tmp\/|wxfile:\/\/|ttfile:\/\/|file:\/\/)/i.test(cleaned)) {
+          sets.push(`avatar_url = $${idx++}`);
+          values.push(cleaned || null);
+        }
+      }
+      if (!sets.length) throw errors.badRequest('没有需要更新的资料字段');
+      sets.push('updated_at = now()');
+      values.push(request.user.id);
+
+      const updated = await query(
+        `update app_user set ${sets.join(', ')} where id = $${idx} returning *`,
+        values
+      );
+      invalidateAuthUserCache(request.user.id);
+      const resolvedAvatar = await resolveUserAvatarUrl(updated.rows[0].avatar_url);
+      return ok({ user: { ...publicUser(updated.rows[0]), avatarUrl: resolvedAvatar } });
+    }
+  );
 
   /** 注销当前设备，不影响其他端登录状态 */
   app.post(

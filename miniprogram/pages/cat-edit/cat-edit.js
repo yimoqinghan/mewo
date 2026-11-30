@@ -1,6 +1,7 @@
 const storage = require('../../utils/storage');
 const api = require('../../services/api');
 const adapter = require('../../utils/adapter');
+const { promptQuotaApply } = require('../../utils/quota-guide');
 const { asset } = require('../../utils/assets');
 const {
   CAT_BREED_ITEMS,
@@ -699,12 +700,15 @@ Page({
       return;
     }
     this.setData({ saving: true });
-    const rawTraits = form.traits.trim() || form.breed.trim();
+    const rawTraits = form.traits.trim();
+    const computedAge = calculateAge(form.birthday, form.age) || form.age.trim();
     const payload = {
       name: form.name.trim(),
-      age: form.age.trim(),
+      breed: form.breed.trim() || undefined,
+      gender: form.gender || undefined,
+      age: computedAge || undefined,
       birthday: form.birthday || undefined,
-      traits: rawTraits.split(/[、,，\s]+/).map((item) => item.trim()).filter(Boolean),
+      traits: rawTraits ? rawTraits.split(/[、,，\s]+/).map((item) => item.trim()).filter(Boolean) : [],
       personality: form.personality.trim() || undefined,
       likes: splitTags(form.likes),
       dislikes: splitTags(form.dislikes)
@@ -909,7 +913,8 @@ Page({
       if (error.code === 'POLL_STOPPED' || !this.visible || epoch !== this.genEpoch) return;
       let msg = '专属形象生成暂时失败，你可以重试或先用原照片进入言喵';
       if (error.code === 'QUOTA_EXCEEDED') {
-        msg = '今日 AI 生图次数已用完，先用原照片进入言喵吧';
+        msg = '普通用户 AI 创作免费次数已达上限（2次），可联系管理员申请更多额度';
+        promptQuotaApply(error.message);
       } else if (error.code === 'GENERATION_TIMEOUT') {
         msg = 'AI 画师当前排队较久，已为你保存好猫咪档案，可先用原照片进入，稍后在「喵作」查看或重新生成';
       } else if (error.message) {

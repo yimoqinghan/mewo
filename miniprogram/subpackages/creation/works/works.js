@@ -55,8 +55,9 @@ function decorateWork(work) {
     ...work,
     categoryId,
     categoryLabel: category ? category.label : '其他',
-    image: work.image || work.cover?.url || asset('design-webp/cat-home.webp'),
+    image: work.cover?.url || work.image || asset('design-webp/cat-home.webp'),
     isVideo: work.outputMime === 'video/mp4',
+    isGif: work.outputMime === 'image/gif' || categoryId === 'gif',
     imageReady: Boolean(work.imageReady),
     imageError: Boolean(work.imageError),
     templateName: work.templateName || work.title || '宠物创作',
@@ -125,6 +126,15 @@ Page({
     this.updateWorkImageState(event, 'error');
   },
 
+  onLoad() {
+    if (api.isLoggedIn()) {
+      const cached = storage.getWorks() || [];
+      if (cached.length) {
+        this.updateFilter(cached);
+      }
+    }
+  },
+
   async onShow() {
     if (!api.isLoggedIn()) {
       this.updateFilter([]);
@@ -132,18 +142,42 @@ Page({
       this.setData({ loadingMore: false, hasMore: false });
       return;
     }
-    await this.loadWorks(true);
+    const cached = storage.getWorks() || [];
+    if (cached.length && !this.data.works.length) {
+      this.updateFilter(cached);
+    }
+    const app = getApp();
+    const lastSync = Number(app?.globalData?._worksLastSyncedAt || 0);
+    const isFresh = cached.length > 0 && Date.now() - lastSync < 30000;
+    if (!isFresh) {
+      await this.loadWorks(true, { silent: cached.length > 0 });
+    }
   },
 
-  async loadWorks(reset = false) {
+  onPullDownRefresh() {
+    this.loadWorks(true, { silent: false }).finally(() => {
+      if (adapter.stopPullDownRefresh) adapter.stopPullDownRefresh();
+    });
+  },
+
+  async loadWorks(reset = false, { silent = false } = {}) {
     if (this.data.loadingMore) return;
     if (!reset && !this.nextCursor) return;
-    this.setData({ loadingMore: true });
+    if (!silent) this.setData({ loadingMore: true });
     try {
       const data = await api.listWorks({ saved: true, limit: 50, before: reset ? '' : this.nextCursor });
-      const works = reset ? (data.items || []) : [...this.data.works, ...(data.items || [])];
+      const prevReadyIds = new Set(
+        (this.data.works || []).filter((w) => w.imageReady && !w.imageError).map((w) => w.id)
+      );
+      const incoming = (data.items || []).map((item) => ({
+        ...item,
+        imageReady: prevReadyIds.has(item.id)
+      }));
+      const works = reset ? incoming : [...this.data.works, ...incoming];
       this.nextCursor = data.nextCursor || '';
       storage.saveWorks(works);
+      const app = getApp();
+      if (app?.globalData) app.globalData._worksLastSyncedAt = Date.now();
       this.updateFilter(works);
       this.setData({ loadingMore: false, hasMore: Boolean(this.nextCursor) });
     } catch (error) {

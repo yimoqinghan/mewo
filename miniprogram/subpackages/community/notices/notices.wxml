@@ -1,0 +1,220 @@
+<view class="notices-page">
+  <page-header title="喵互助公告" subtitle="求寄养 · 一起玩 · 求助互助 · 可选喵币悬赏托管" />
+
+  <!-- 钱包托管提示条 -->
+  <view wx:if="{{wallet}}" class="wallet-strip">
+    <view class="wallet-strip__item">
+      <image class="wallet-strip__coin" src="{{coinIcon}}" mode="aspectFit" />
+      <text class="wallet-strip__label">可用</text>
+      <text class="wallet-strip__val">{{wallet.availableCoins}}</text>
+    </view>
+    <view class="wallet-strip__sep"></view>
+    <view class="wallet-strip__item">
+      <text class="wallet-strip__lock">🔒</text>
+      <text class="wallet-strip__label">悬赏冻结中</text>
+      <text class="wallet-strip__val wallet-strip__val--frozen">{{wallet.frozenCoins}}</text>
+    </view>
+  </view>
+
+  <!-- 类型筛选栏 -->
+  <scroll-view class="type-scroll" scroll-x="true" enable-flex="true" show-scrollbar="false">
+    <view class="type-tabs">
+      <view class="type-tab {{activeType === 'all' && !onlyMine ? 'is-active' : ''}}" data-key="all" bindtap="selectType">全部</view>
+      <view
+        wx:for="{{noticeTypes}}"
+        wx:key="key"
+        class="type-tab {{activeType === item.key && !onlyMine ? 'is-active' : ''}}"
+        data-key="{{item.key}}"
+        bindtap="selectType"
+      >{{item.badge}} {{item.label}}</view>
+    </view>
+  </scroll-view>
+
+  <!-- 快捷筛选 -->
+  <view class="filter-bar">
+    <view class="filter-pill {{onlyReward ? 'is-active' : ''}}" bindtap="toggleOnlyReward">
+      <text>🪙 只看悬赏</text>
+    </view>
+    <view class="filter-pill {{onlyMine ? 'is-active' : ''}}" bindtap="toggleOnlyMine">
+      <text>📋 我发布的</text>
+    </view>
+  </view>
+
+  <!-- 公告列表 -->
+  <view wx:if="{{loading && !items.length}}" class="notices-empty">加载互助公告中…</view>
+
+  <view wx:elif="{{!items.length}}" class="notices-empty-card">
+    <text class="notices-empty-card__emoji">📢</text>
+    <text class="notices-empty-card__title">暂无相关互助信息</text>
+    <text class="notices-empty-card__desc">无论是短期寄养、同城约猫玩耍还是紧急求助，都可以在这里发一条互助公告，还能自定义喵币悬赏哦</text>
+    <button class="notices-empty-card__btn" bindtap="openPublishModal">发布第一条互助</button>
+  </view>
+
+  <view wx:else class="notice-list">
+    <view
+      wx:for="{{items}}"
+      wx:key="id"
+      class="notice-card {{item.status !== 'open' ? 'is-ended' : ''}}"
+      data-id="{{item.id}}"
+      bindtap="openDetail"
+    >
+      <view class="notice-card__head">
+        <view class="notice-tag notice-tag--{{item.typeTheme}}">
+          <text>{{item.typeBadge}} {{item.typeLabel}}</text>
+        </view>
+        <view wx:if="{{item.rewardCoins > 0}}" class="reward-pill {{item.escrowStatus !== 'frozen' ? 'is-settled' : ''}}">
+          <image class="reward-pill__coin" src="{{coinIcon}}" mode="aspectFit" />
+          <text>{{item.rewardCoins}} 喵币</text>
+          <text class="reward-pill__state">{{item.escrowStatus === 'frozen' ? '托管中' : (item.escrowStatus === 'paid' ? '已发放' : '已释放')}}</text>
+        </view>
+        <view wx:elif="{{item.status !== 'open'}}" class="status-pill">{{item.status === 'completed' ? '已完成' : '已结束'}}</view>
+      </view>
+
+      <text class="notice-card__title">{{item.title}}</text>
+      <text class="notice-card__content">{{item.content}}</text>
+
+      <view wx:if="{{item.locationText || item.timeWindow || item.cat}}" class="notice-card__metas">
+        <text wx:if="{{item.locationText}}" class="meta-chip">📍 {{item.locationText}}</text>
+        <text wx:if="{{item.timeWindow}}" class="meta-chip">🕒 {{item.timeWindow}}</text>
+        <text wx:if="{{item.cat}}" class="meta-chip meta-chip--cat">🐾 {{item.cat.name}}</text>
+      </view>
+
+      <view wx:if="{{item.images.length}}" class="notice-card__imgs">
+        <image wx:for="{{item.images}}" wx:for-item="img" wx:key="assetId" class="notice-card__img" src="{{img.url}}" mode="aspectFill" />
+      </view>
+
+      <view class="notice-card__foot">
+        <view class="notice-card__author">
+          <image class="notice-card__avatar" src="{{item.author.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+          <text class="notice-card__name">{{item.author.nickname}}</text>
+          <text class="notice-card__time">{{item.timeText}}</text>
+        </view>
+        <text class="notice-card__comments">💬 {{item.commentCount}} 留言</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 悬浮发布按钮 -->
+  <view class="notices-fab" bindtap="openPublishModal">
+    <text class="notices-fab__text">+ 发布互助</text>
+  </view>
+
+  <!-- 发布互助弹层 -->
+  <view wx:if="{{showPublish}}" class="pub-mask" bindtap="closePublishModal">
+    <view class="pub-sheet" catchtap="noop">
+      <view class="pub-sheet__head">
+        <text class="pub-sheet__title">发布公共互助公告</text>
+        <text class="pub-sheet__close" bindtap="closePublishModal">×</text>
+      </view>
+
+      <text class="pub-label">1. 选择消息类型标签</text>
+      <view class="pub-types">
+        <view
+          wx:for="{{noticeTypes}}"
+          wx:key="key"
+          class="pub-type pub-type--{{item.theme}} {{formType === item.key ? 'is-active' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="selectFormType"
+        >{{item.badge}} {{item.label}}</view>
+      </view>
+
+      <text class="pub-label">2. 标题与需求说明</text>
+      <input
+        class="pub-input"
+        placeholder="简明标题，如：国庆外出 5 天求靠谱家庭寄养"
+        maxlength="60"
+        value="{{formTitle}}"
+        data-field="formTitle"
+        bindinput="onFieldInput"
+      />
+      <textarea
+        class="pub-textarea"
+        placeholder="写清楚具体情况、猫咪习惯、时间要求或联系方式说明…"
+        maxlength="600"
+        value="{{formContent}}"
+        data-field="formContent"
+        bindinput="onFieldInput"
+      />
+
+      <view class="pub-row-2">
+        <input
+          class="pub-input pub-input--half"
+          placeholder="📍 地区/城市（选填）"
+          maxlength="40"
+          value="{{formLocation}}"
+          data-field="formLocation"
+          bindinput="onFieldInput"
+        />
+        <input
+          class="pub-input pub-input--half"
+          placeholder="🕒 时间周期（选填）"
+          maxlength="30"
+          value="{{formTimeWindow}}"
+          data-field="formTimeWindow"
+          bindinput="onFieldInput"
+        />
+      </view>
+
+      <view wx:if="{{cats.length}}" class="pub-cat-block">
+        <text class="pub-label">3. 关联猫咪（选填，点击可取消）</text>
+        <scroll-view class="pub-cats-scroll" scroll-x="true" enable-flex="true">
+          <view class="pub-cats">
+            <view
+              wx:for="{{cats}}"
+              wx:key="id"
+              class="pub-cat-chip {{formCatId === item.id ? 'is-active' : ''}}"
+              data-id="{{item.id}}"
+              bindtap="selectFormCat"
+            >{{item.name}}</view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <view class="pub-photos-row">
+        <view wx:for="{{formImages}}" wx:key="assetId" class="pub-photo">
+          <image class="pub-photo__img" src="{{item.url}}" mode="aspectFill" />
+          <text class="pub-photo__del" data-index="{{index}}" bindtap="removePhoto">×</text>
+        </view>
+        <view wx:if="{{formImages.length < 3}}" class="pub-photo-add" bindtap="choosePhotos">
+          <text>{{uploading ? '上传中…' : '+ 配图'}}</text>
+        </view>
+      </view>
+
+      <!-- 可选喵币悬赏与冻结托管区 -->
+      <view class="escrow-box">
+        <view class="escrow-box__head">
+          <view>
+            <text class="escrow-box__title">🪙 设置喵币悬赏（非必填）</text>
+            <text class="escrow-box__bal">当前可用余额：{{wallet ? wallet.availableCoins : 0}} 喵币</text>
+          </view>
+          <switch checked="{{enableReward}}" color="#f48466" bindchange="toggleEnableReward" />
+        </view>
+
+        <view wx:if="{{enableReward}}" class="escrow-box__body">
+          <view class="preset-row">
+            <view
+              wx:for="{{rewardPresets}}"
+              wx:key="*this"
+              class="preset-chip {{rewardCoins == item ? 'is-active' : ''}}"
+              data-amount="{{item}}"
+              bindtap="pickRewardPreset"
+            >{{item}} 喵币</view>
+          </view>
+          <input
+            class="pub-input"
+            type="number"
+            placeholder="或输入自定义整数喵币数"
+            value="{{rewardCoins}}"
+            data-field="rewardCoins"
+            bindinput="onFieldInput"
+          />
+          <text class="escrow-box__rule">🔒 发布后将立即冻结这部分喵币用于支付任务，冻结期间不可被其他消耗；若你主动结束任务，未发放的喵币将全额退回可用余额。</text>
+        </view>
+      </view>
+
+      <button class="pub-submit" disabled="{{submitting || uploading}}" bindtap="submitNotice">
+        {{submitting ? '提交中…' : (enableReward && rewardCoins ? '冻结 ' + rewardCoins + ' 喵币并发布' : '发布互助公告')}}
+      </button>
+    </view>
+  </view>
+</view>

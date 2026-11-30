@@ -1,0 +1,208 @@
+<view class="bonds-page">
+  <page-header title="猫咪亲密关系" subtitle="在喵广场结识同好，给主子缔结专属羁绊" />
+
+  <!-- 顶部羁绊概览卡 -->
+  <view class="bonds-hero">
+    <view class="bonds-hero__stats">
+      <view class="bonds-hero__stat">
+        <text class="bonds-hero__num">{{summary.acceptedCount}}</text>
+        <text class="bonds-hero__label">已结伴关系</text>
+      </view>
+      <view class="bonds-hero__sep"></view>
+      <view class="bonds-hero__stat">
+        <text class="bonds-hero__num">{{summary.incomingCount}}</text>
+        <text class="bonds-hero__label">待确认邀请</text>
+      </view>
+    </view>
+    <view class="bonds-hero__btn" bindtap="goPlaza">去喵广场结识新喵 ›</view>
+  </view>
+
+  <!-- 收到的亲密邀请 -->
+  <view wx:if="{{incomingPending.length}}" class="bonds-section">
+    <view class="bonds-section__head">
+      <text class="bonds-section__title">💌 收到的结伴邀请 ({{incomingPending.length}})</text>
+    </view>
+    <view wx:for="{{incomingPending}}" wx:key="id" class="invite-card">
+      <view class="invite-card__top" data-id="{{item.id}}" bindtap="openPartnerCard">
+        <image class="invite-card__avatar" src="{{item.partnerCat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+        <view class="invite-card__info">
+          <view class="invite-card__row">
+            <text class="invite-card__name">{{item.partnerCat.name}}</text>
+            <text class="invite-card__badge">{{item.relationBadge}} {{item.customTitle || item.relationLabel}}</text>
+          </view>
+          <text class="invite-card__meta">想与你家的「{{item.myCat.name}}」绑定 · 主人：{{item.partnerCat.owner.nickname}}</text>
+          <text wx:if="{{item.message}}" class="invite-card__msg">“{{item.message}}”</text>
+        </view>
+      </view>
+      <view class="invite-card__actions">
+        <view class="invite-card__reject" data-id="{{item.id}}" data-action="reject" bindtap="onRespond">婉拒</view>
+        <view class="invite-card__accept" data-id="{{item.id}}" data-action="accept" bindtap="onRespond">💞 同意结伴</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 我的猫咪筛选（多猫时展示） -->
+  <scroll-view wx:if="{{myCats.length > 1}}" class="cat-filter-scroll" scroll-x="true" enable-flex="true">
+    <view class="cat-filter">
+      <view class="cat-filter__pill {{selectedCatId === 'all' ? 'is-active' : ''}}" data-id="all" bindtap="selectCatFilter">全部猫咪</view>
+      <view
+        wx:for="{{myCats}}"
+        wx:key="id"
+        class="cat-filter__pill {{selectedCatId === item.id ? 'is-active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="selectCatFilter"
+      >{{item.name}}</view>
+    </view>
+  </scroll-view>
+
+  <!-- 已结伴亲密关系墙 -->
+  <view class="bonds-section">
+    <view class="bonds-section__head">
+      <text class="bonds-section__title">✨ 已缔结的亲密羁绊</text>
+      <text class="bonds-section__hint">点击卡片查看对方猫咪档案名片</text>
+    </view>
+
+    <view wx:if="{{loading && !accepted.length}}" class="bonds-empty">加载亲密关系中…</view>
+
+    <view wx:elif="{{!filteredAccepted.length}}" class="bonds-empty-card">
+      <text class="bonds-empty-card__emoji">💞</text>
+      <text class="bonds-empty-card__title">还没有绑定亲密关系哦</text>
+      <text class="bonds-empty-card__desc">去喵广场逛逛大家发布的猫咪作品，遇到喜欢的喵就可以发起 CP / 闺蜜 / 干饭邻居绑定啦</text>
+      <button class="bonds-empty-card__btn" bindtap="goPlaza">去喵广场逛逛</button>
+    </view>
+
+    <view wx:else class="bond-list">
+      <view
+        wx:for="{{filteredAccepted}}"
+        wx:key="id"
+        class="bond-card bond-card--{{item.relationTheme}}"
+        data-id="{{item.id}}"
+        bindtap="openPartnerCard"
+      >
+        <view class="bond-card__head">
+          <view class="bond-card__type">
+            <text>{{item.relationBadge}}</text>
+            <text>{{item.customTitle || item.relationLabel}}</text>
+          </view>
+          <view class="bond-card__lv">Lv.{{item.intimacy.level}} {{item.intimacy.levelTitle}}</view>
+        </view>
+
+        <!-- 双猫羁绊舞台 -->
+        <view class="bond-card__pair">
+          <view class="bond-cat">
+            <image class="bond-cat__avatar" src="{{item.myCat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+            <text class="bond-cat__name">{{item.myCat.name}}</text>
+            <text class="bond-cat__role">我家主子</text>
+          </view>
+
+          <view class="bond-link">
+            <view class="bond-link__line"></view>
+            <view class="bond-link__heart">{{item.relationBadge}}</view>
+            <text class="bond-link__days">结伴 {{item.bondedDays}} 天</text>
+          </view>
+
+          <view class="bond-cat">
+            <image class="bond-cat__avatar bond-cat__avatar--partner" src="{{item.partnerCat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+            <text class="bond-cat__name">{{item.partnerCat.name}}</text>
+            <text class="bond-cat__role">{{item.partnerCat.owner.nickname}}</text>
+          </view>
+        </view>
+
+        <!-- 亲密值进度 + 每日贴贴 -->
+        <view class="bond-card__meter">
+          <view class="bond-card__meter-info">
+            <text class="bond-card__score">亲密值 {{item.intimacy.score}}{{item.intimacy.nextScore ? ' / ' + item.intimacy.nextScore : ' MAX'}}</text>
+            <view
+              class="bond-card__poke {{item.interactedToday ? 'is-done' : ''}}"
+              data-id="{{item.id}}"
+              catchtap="onInteract"
+            >
+              <text>{{item.interactedToday ? '今日已贴贴 ✓' : '✨ 贴贴 +10'}}</text>
+            </view>
+          </view>
+          <view class="bond-card__bar">
+            <view class="bond-card__bar-fill" style="width: {{item.intimacy.progress}}%;"></view>
+          </view>
+        </view>
+
+        <view class="bond-card__foot">
+          <text class="bond-card__card-tip">查看「{{item.partnerCat.name}}」的档案名片卡 ›</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 发出的待确认申请 -->
+  <view wx:if="{{outgoingPending.length}}" class="bonds-section">
+    <view class="bonds-section__head">
+      <text class="bonds-section__title">⏳ 等待对方确认 ({{outgoingPending.length}})</text>
+    </view>
+    <view wx:for="{{outgoingPending}}" wx:key="id" class="outgoing-row">
+      <image class="outgoing-row__avatar" src="{{item.partnerCat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+      <view class="outgoing-row__body">
+        <text class="outgoing-row__title">{{item.myCat.name}} → {{item.partnerCat.name}}</text>
+        <text class="outgoing-row__sub">{{item.relationBadge}} {{item.customTitle || item.relationLabel}} · 等待 {{item.partnerCat.owner.nickname}} 确认</text>
+      </view>
+      <view class="outgoing-row__cancel" data-id="{{item.id}}" data-pending="true" bindtap="onDissolve">撤回</view>
+    </view>
+  </view>
+
+  <!-- 亲密猫咪名片卡详情弹窗 -->
+  <view wx:if="{{activeCardBond}}" class="card-mask" bindtap="closePartnerCard">
+    <view class="cat-id-card" catchtap="noop">
+      <view class="cat-id-card__banner">
+        <view class="cat-id-card__rel">{{activeCardBond.relationBadge}} {{activeCardBond.customTitle || activeCardBond.relationLabel}} · Lv.{{activeCardBond.intimacy.level}}</view>
+        <text class="cat-id-card__close" bindtap="closePartnerCard">×</text>
+      </view>
+
+      <view class="cat-id-card__profile">
+        <image class="cat-id-card__avatar" src="{{activeCardBond.partnerCat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+        <view class="cat-id-card__head">
+          <text class="cat-id-card__name">{{activeCardBond.partnerCat.name}}</text>
+          <text class="cat-id-card__meta">
+            {{activeCardBond.partnerCat.breed || '可爱喵星人'}}{{activeCardBond.partnerCat.gender ? ' · ' + activeCardBond.partnerCat.gender : ''}}{{activeCardBond.partnerCat.age ? ' · ' + activeCardBond.partnerCat.age : ''}}
+          </text>
+          <text class="cat-id-card__owner">铲屎官：{{activeCardBond.partnerCat.owner.nickname}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{activeCardBond.partnerCat.traits.length}}" class="cat-id-card__traits">
+        <text wx:for="{{activeCardBond.partnerCat.traits}}" wx:key="*this" class="cat-id-card__trait">{{item}}</text>
+      </view>
+
+      <view wx:if="{{activeCardBond.partnerCat.pastLifeRole || activeCardBond.partnerCat.personality || activeCardBond.partnerCat.catchphrase}}" class="cat-id-card__bio">
+        <text wx:if="{{activeCardBond.partnerCat.pastLifeRole}}" class="cat-id-card__bio-line">✨ 前世身份：{{activeCardBond.partnerCat.pastLifeRole}}</text>
+        <text wx:if="{{activeCardBond.partnerCat.personality}}" class="cat-id-card__bio-line">🐾 性格简介：{{activeCardBond.partnerCat.personality}}</text>
+        <text wx:if="{{activeCardBond.partnerCat.catchphrase}}" class="cat-id-card__bio-line">💬 口头禅：“{{activeCardBond.partnerCat.catchphrase}}”</text>
+      </view>
+
+      <view wx:if="{{activeCardBond.message}}" class="cat-id-card__oath">
+        <text class="cat-id-card__oath-label">结伴契约宣言</text>
+        <text class="cat-id-card__oath-text">“{{activeCardBond.message}}”</text>
+      </view>
+
+      <!-- 它在广场发布的最近作品 -->
+      <view wx:if="{{activeCardBond.partnerCat.recentPosts.length}}" class="cat-id-card__works">
+        <text class="cat-id-card__works-title">它在喵广场的公开作品</text>
+        <view class="cat-id-card__works-grid">
+          <view
+            wx:for="{{activeCardBond.partnerCat.recentPosts}}"
+            wx:key="id"
+            class="cat-id-card__work"
+            data-id="{{item.id}}"
+            bindtap="openPostDetail"
+          >
+            <image class="cat-id-card__work-img" src="{{item.coverUrl || defaultAvatar}}" mode="aspectFill" />
+          </view>
+        </view>
+      </view>
+
+      <view class="cat-id-card__actions">
+        <view wx:if="{{activeCardBond.status === 'accepted'}}" class="cat-id-card__dissolve" data-id="{{activeCardBond.id}}" bindtap="onDissolve">解除关系</view>
+        <view wx:if="{{activeCardBond.status === 'accepted'}}" class="cat-id-card__poke-btn" data-id="{{activeCardBond.id}}" bindtap="onInteract">
+          <text>{{activeCardBond.interactedToday ? '今日已贴贴 ✓' : '✨ 贴贴一下 (+10)'}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

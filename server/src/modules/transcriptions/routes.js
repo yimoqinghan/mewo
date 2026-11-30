@@ -3,6 +3,8 @@ import { ok, errors } from '../../lib/errors.js';
 import { fetchBuffer } from '../../lib/http.js';
 import { signGetUrl } from '../../services/storage/index.js';
 import { transcribeAudio } from '../../services/ai/index.js';
+import { recordAiUsage } from '../../services/ai-metering.js';
+import { config } from '../../config.js';
 
 /** 将已上传的语音素材交给配置好的 ASR 服务，并只返回文字。 */
 export default async function transcriptionRoutes(app) {
@@ -35,7 +37,20 @@ export default async function transcriptionRoutes(app) {
         timeoutMs: 30000,
         maxBytes: 10 * 1024 * 1024
       });
-      return ok(await transcribeAudio({ buffer: input.buffer, mime: asset.mime }));
+      const startedAt = Date.now();
+      const output = await transcribeAudio({ buffer: input.buffer, mime: asset.mime });
+      recordAiUsage({
+        userId: request.user.id,
+        productModule: 'creation',
+        productFeature: 'voice_to_prompt',
+        provider: 'lk888',
+        model: config.ai.openai.transcribeModel || 'gpt-4o-mini-transcribe',
+        status: 'succeeded',
+        audioSeconds: Number(output?.duration || 10),
+        latencyMs: Date.now() - startedAt,
+        refId: asset.id
+      });
+      return ok(output);
     }
   );
 }

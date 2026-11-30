@@ -1,6 +1,7 @@
 const storage = require('../../utils/storage');
 const api = require('../../services/api');
 const adapter = require('../../utils/adapter');
+const { isLoggedIn, requireLogin } = require('../../utils/auth-guard');
 const { asset } = require('../../utils/assets');
 const { getActiveCats } = require('../../utils/cat-archive');
 const { decorateCat } = require('../../utils/cat-profile');
@@ -44,7 +45,9 @@ const TOOLBOX_ITEMS = [
   { key: 'emoji', title: '喵表情', icon: asset('submodule-icons-v2/create-emoji.webp') },
   { key: 'gif', title: 'GIF 动图', icon: asset('submodule-icons-v2/create-gif.webp') },
   { key: 'video', title: '喵视频', icon: asset('submodule-icons-v2/create-video.webp') },
-  { key: 'seasons', title: '四季灵感', icon: asset('submodule-icons-v2/content-seasons.webp') },
+  { key: 'plaza', title: '喵广场', icon: asset('submodule-icons-v2/create-works.webp') },
+  { key: 'notices', title: '喵互助', icon: asset('submodule-icons-v2/play-shop.webp') },
+  { key: 'bonds', title: '亲密关系', icon: asset('submodule-icons-v2/presence-chat.webp') },
   { key: 'calendar', title: '喵日历', icon: asset('submodule-icons-v2/presence-calendar.webp') },
   { key: 'cat-ledger', title: '喵记账', icon: asset('welfare/cat-coin.webp') },
   { key: 'cat-translator', title: '猫咪翻译', icon: asset('submodule-icons-v2/content-cat-translator.webp') },
@@ -106,6 +109,7 @@ function buildCalendarBadge(catId) {
 
 Page({
   data: {
+    loggedIn: isLoggedIn(),
     assets: pageAssets,
     statusBarHeight: 44,
     cats: [],
@@ -132,25 +136,39 @@ Page({
   },
 
   onLoad() {
+    const authed = isLoggedIn();
+    const patch = { loggedIn: authed };
     try {
       const info = adapter.getSystemInfoSync();
       if (info && info.statusBarHeight) {
-        this.setData({ statusBarHeight: info.statusBarHeight });
+        patch.statusBarHeight = info.statusBarHeight;
       }
     } catch (error) {
       // 使用默认安全区高度兜底
     }
+    this.setData(patch);
   },
 
   onShow() {
+    const authed = isLoggedIn();
+    this.setData({
+      loggedIn: authed,
+      ...(authed ? {} : { showMoreMenu: false, showToolbox: false, showCareToolbox: false, showShareSheet: false })
+    });
+    if (!authed) {
+      this.stopTimers();
+      return;
+    }
     this._refreshedAvatarIds = new Set();
     this.syncHomeData();
     this.startBlinkLoop();
-    if (api.isLoggedIn()) {
-      api.syncCats().then(() => {
-        this.syncHomeData();
-      }).catch(() => {});
-    }
+    api.syncCats().then(() => {
+      this.syncHomeData();
+    }).catch(() => {});
+  },
+
+  openLogin() {
+    api.openLogin ? api.openLogin() : adapter.navigateTo('/pages/login/login').catch(() => {});
   },
 
   onHide() {
@@ -347,6 +365,7 @@ Page({
   },
 
   onCatTap() {
+    if (!requireLogin()) return;
     if (this.data.showMoreMenu) {
       this.setData({ showMoreMenu: false });
       return;
@@ -355,6 +374,7 @@ Page({
   },
 
   onLikeTap() {
+    if (!requireLogin()) return;
     this.triggerPetInteraction();
   },
 
@@ -379,12 +399,14 @@ Page({
   },
 
   openCurrentCatProfile() {
+    if (!requireLogin()) return;
     const id = this.data.currentCat?.id;
     if (!id) return this.openAddCat();
     adapter.navigateTo(`/pages/cat-profile/cat-profile?id=${encodeURIComponent(id)}`);
   },
 
   onStatusBadgeTap() {
+    if (!requireLogin()) return;
     if (!this.data.currentCat) {
       return this.openAddCat();
     }
@@ -392,10 +414,12 @@ Page({
   },
 
   openAddCat() {
+    if (!requireLogin()) return;
     adapter.navigateTo('/pages/cat-edit/cat-edit');
   },
 
   toggleMoreMenu() {
+    if (!requireLogin()) return;
     this.setData({
       showMoreMenu: !this.data.showMoreMenu,
       showToolbox: false
@@ -409,6 +433,7 @@ Page({
   },
 
   safeNavigate(url, options = {}) {
+    if (!requireLogin()) return;
     if (!url) return;
     return adapter.navigateTo(url, options).catch(() => adapter.redirectTo(url).catch(() => {}));
   },
@@ -433,6 +458,7 @@ Page({
   },
 
   openToolbox() {
+    if (!requireLogin()) return;
     this.closeMoreMenu();
     this.setData({ showToolbox: true, showCareToolbox: false });
   },
@@ -442,6 +468,7 @@ Page({
   },
 
   openCareToolbox() {
+    if (!requireLogin()) return;
     this.closeMoreMenu();
     this.setData({ showCareToolbox: true, showToolbox: false });
   },
@@ -459,10 +486,17 @@ Page({
     return this.safeNavigate(`/subpackages/companion/care-tool/care-tool?tool=${encodeURIComponent(key)}`);
   },
 
+  onCareToolIconLoad(event) {
+    const key = event.currentTarget.dataset.key;
+    const idx = this.data.careToolboxItems.findIndex((item) => item.key === key);
+    if (idx < 0 || this.data.careToolboxItems[idx].iconLoaded) return;
+    this.setData({ [`careToolboxItems[${idx}].iconLoaded`]: true });
+  },
+
   onCareToolIconError(event) {
     const key = event.currentTarget.dataset.key;
     const careToolboxItems = this.data.careToolboxItems.map((item) => (
-      item.key === key ? { ...item, iconFailed: true } : item
+      item.key === key ? { ...item, iconFailed: true, iconLoaded: true } : item
     ));
     this.setData({ careToolboxItems });
   },
@@ -474,7 +508,9 @@ Page({
     if (key === 'ai') return this.safeNavigate('/subpackages/creation/create/create');
     if (key === 'emoji' || key === 'gif') return this.safeNavigate(`/subpackages/creation/special-create/special-create?type=${key}`);
     if (key === 'video') return this.safeNavigate('/subpackages/creation/video-feed/video-feed', { animationType: 'none', animationDuration: 0 });
-    if (key === 'seasons') return this.safeNavigate('/subpackages/creation/style-templates/style-templates');
+    if (key === 'plaza') return this.safeNavigate('/subpackages/community/plaza/plaza');
+    if (key === 'notices') return this.safeNavigate('/subpackages/community/notices/notices');
+    if (key === 'bonds') return this.safeNavigate('/subpackages/community/bonds/bonds');
     if (key === 'calendar') return this.safeNavigate('/subpackages/companion/calendar/calendar');
     if (key === 'cat-ledger') return this.safeNavigate('/subpackages/companion/cat-ledger/cat-ledger');
     if (key === 'cat-translator') return this.safeNavigate('/subpackages/companion/cat-translator/cat-translator');
@@ -485,10 +521,17 @@ Page({
     if (key === 'welfare') return this.safeNavigate('/pages/welfare/welfare');
   },
 
+  onToolboxIconLoad(event) {
+    const key = event.currentTarget.dataset.key;
+    const idx = this.data.toolboxItems.findIndex((item) => item.key === key);
+    if (idx < 0 || this.data.toolboxItems[idx].iconLoaded) return;
+    this.setData({ [`toolboxItems[${idx}].iconLoaded`]: true });
+  },
+
   onToolboxIconError(event) {
     const key = event.currentTarget.dataset.key;
     const toolboxItems = this.data.toolboxItems.map((item) => (
-      item.key === key ? { ...item, iconFailed: true } : item
+      item.key === key ? { ...item, iconFailed: true, iconLoaded: true } : item
     ));
     this.setData({ toolboxItems });
   },

@@ -1,25 +1,81 @@
-<view wx:if="{{visible}}" class="share-sheet-mask" catchtap="onClose">
-  <view class="share-sheet" catchtap="stopTap">
-    <view class="share-sheet__handle"></view>
-    <view class="share-sheet__head">
-      <text class="share-sheet__title">{{title}}</text>
-      <button class="share-sheet__close" bindtap="onClose" aria-label="关闭">×</button>
-    </view>
-
-    <view class="share-sheet__preview" bindtap="onPreview">
-      <image wx:if="{{imageUrl}}" class="share-sheet__image" src="{{imageUrl}}" mode="aspectFit" />
-      <view wx:else class="share-sheet__placeholder">
-        <text>MISS MEOW</text>
+<view wx:if="{{visible}}" class="ss-mask" bindtap="close">
+  <view class="ss-sheet" catchtap="noop">
+    <!-- 视图 1：全平台 3D 图标网格 -->
+    <block wx:if="{{!preparedPkg}}">
+      <view class="ss-head">
+        <view>
+          <text class="ss-title">一键分发到社媒平台</text>
+          <text class="ss-sub">自动保存高清作品并生成该平台爆款文案与话题</text>
+        </view>
+        <text class="ss-close" bindtap="close">×</text>
       </view>
-    </view>
 
-    <text class="share-sheet__caption">{{caption}}</text>
+      <view class="ss-grid">
+        <block wx:for="{{platforms}}" wx:key="key">
+          <button
+            wx:if="{{item.key === 'wechat_friend'}}"
+            class="ss-item ss-item--btn"
+            open-type="share"
+            bindtap="onWechatFriendTap"
+          >
+            <view class="ss-icon-wrap">
+              <image class="ss-icon" src="{{item.icon}}" mode="aspectFit" />
+            </view>
+            <text class="ss-label">{{item.label}}</text>
+            <text class="ss-badge">{{item.badge}}</text>
+          </button>
 
-    <view class="share-sheet__actions">
-      <button class="share-sheet__btn share-sheet__btn--primary" open-type="share">发送给微信好友</button>
-      <button wx:if="{{showSecondary}}" class="share-sheet__btn share-sheet__btn--secondary" bindtap="onSecondaryTap">{{secondaryText}}</button>
-    </view>
+          <view
+            wx:else
+            class="ss-item"
+            data-key="{{item.key}}"
+            bindtap="onSelectPlatform"
+          >
+            <view class="ss-icon-wrap">
+              <image class="ss-icon" src="{{item.icon}}" mode="aspectFit" />
+            </view>
+            <text class="ss-label">{{item.label}}</text>
+            <text class="ss-badge">{{item.badge}}</text>
+          </view>
+        </block>
+      </view>
 
-    <text class="share-sheet__privacy">{{privacyTip}}</text>
+      <view wx:if="{{preparing}}" class="ss-loading">正在打包高清素材与平台专属文案…</view>
+      <view wx:else class="ss-tip">💡 每次分发都会生成专属归因码，助力创作者积累传播数据与后续内容变现</view>
+    </block>
+
+    <!-- 视图 2：已打包就绪引导 -->
+    <block wx:else>
+      <view class="ss-head">
+        <view class="ss-ready-title-row">
+          <image class="ss-ready-icon" src="{{activePlatform.icon}}" mode="aspectFit" />
+          <view>
+            <text class="ss-title">{{activePlatform.label}}分发素材已就绪</text>
+            <text class="ss-sub">{{imageSaved ? '✓ 高清图已存相册 · 专属文案已复制' : '✓ 专属文案已复制（点击下方可重存图片）'}}</text>
+          </view>
+        </view>
+        <text class="ss-close" bindtap="close">×</text>
+      </view>
+
+      <view class="ss-copy-box">
+        <text class="ss-copy-box__label">已自动复制的平台文案</text>
+        <text class="ss-copy-box__text" selectable="true">{{preparedPkg.fullCopy}}</text>
+      </view>
+
+      <view class="ss-steps">
+        <view wx:for="{{preparedPkg.steps}}" wx:key="*this" class="ss-step">
+          <text class="ss-step__num">{{index + 1}}</text>
+          <text class="ss-step__text">{{item}}</text>
+        </view>
+      </view>
+
+      <text wx:if="{{preparedPkg.tip}}" class="ss-monetize-tip">✨ {{preparedPkg.tip}}</text>
+
+      <view class="ss-actions">
+        <view class="ss-btn ss-btn--ghost" bindtap="backToGrid">换个平台</view>
+        <view wx:if="{{!imageSaved}}" class="ss-btn ss-btn--ghost" bindtap="saveAgain">保存图片</view>
+        <view class="ss-btn ss-btn--primary" bindtap="copyAgain">重新复制文案</view>
+      </view>
+    </block>
   </view>
 </view>

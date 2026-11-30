@@ -1,0 +1,174 @@
+<view class="plaza-page">
+  <!-- 顶部吸顶栏：返回 + 搜索框 + 亲密关系入口 + 6 分类 Tab -->
+  <view class="plaza-sticky" style="padding-top: {{statusBarHeight + 8}}px;">
+    <view class="plaza-topbar">
+      <view class="plaza-back" bindtap="goBack">‹</view>
+      <view class="plaza-search">
+        <text class="plaza-search__icon">⌕</text>
+        <input
+          class="plaza-search__input"
+          placeholder="搜索猫咪作品、名字或铲屎官"
+          placeholder-class="plaza-search__ph"
+          value="{{searchQuery}}"
+          confirm-type="search"
+          bindinput="onSearchInput"
+          bindconfirm="onSearchConfirm"
+        />
+        <text wx:if="{{searchQuery}}" class="plaza-search__clear" bindtap="clearSearch">×</text>
+      </view>
+      <view class="plaza-bond-btn" bindtap="openBonds">
+        <text class="plaza-bond-btn__emoji">💞</text>
+        <text class="plaza-bond-btn__text">亲密</text>
+        <view wx:if="{{incomingBondsCount > 0}}" class="plaza-bond-btn__dot">{{incomingBondsCount > 9 ? '9+' : incomingBondsCount}}</view>
+      </view>
+    </view>
+
+    <scroll-view class="plaza-tabs-scroll" scroll-x="true" enable-flex="true" show-scrollbar="false">
+      <view class="plaza-tabs">
+        <view
+          wx:for="{{tabs}}"
+          wx:key="key"
+          class="plaza-tab {{activeTab === item.key ? 'is-active' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="onSelectTab"
+        >
+          <text>{{item.label}}</text>
+          <view wx:if="{{activeTab === item.key}}" class="plaza-tab__bar"></view>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- 主内容区 -->
+  <view class="plaza-body">
+    <!-- 独立入口：喵互助公告板（求寄养/一起玩/求助/悬赏） -->
+    <view class="plaza-notice-entry" bindtap="openNotices">
+      <view class="plaza-notice-entry__left">
+        <text class="plaza-notice-entry__badge">📢 喵互助</text>
+        <text class="plaza-notice-entry__text">求寄养 · 一起玩 · 紧急求助 · 可选喵币悬赏</text>
+      </view>
+      <text class="plaza-notice-entry__go">进入 ›</text>
+    </view>
+
+    <view wx:if="{{requiresLogin}}" class="plaza-empty">
+      <text class="plaza-empty__emoji">🐾</text>
+      <text class="plaza-empty__title">登录后解锁专属动态</text>
+      <text class="plaza-empty__desc">查看关注动态、赞过收藏的作品与我的笔记</text>
+      <button class="plaza-empty__btn" bindtap="openLogin">立即登录</button>
+    </view>
+
+    <view wx:elif="{{loading && !items.length}}" class="plaza-loading">
+      <text>正在发现可爱的喵作…</text>
+    </view>
+
+    <view wx:elif="{{!items.length}}" class="plaza-empty">
+      <text class="plaza-empty__emoji">✨</text>
+      <text class="plaza-empty__title">{{searchQuery ? '没找到相关作品' : '广场还在等你晒第一只喵'}}</text>
+      <text class="plaza-empty__desc">{{searchQuery ? '换个关键词试试吧' : '发布你的 AI 喵作或萌宠日常，结识同好并给喵绑定亲密关系'}}</text>
+      <button class="plaza-empty__btn" bindtap="openPublish">发布第一篇笔记</button>
+    </view>
+
+    <!-- 双列小红书风瀑布流 -->
+    <view wx:else class="masonry-grid">
+      <view class="masonry-col">
+        <view
+          wx:for="{{leftCol}}"
+          wx:key="id"
+          class="post-card"
+          data-id="{{item.id}}"
+          bindtap="openDetail"
+        >
+          <view class="post-card__media {{item.imgLoaded ? 'is-loaded' : 'is-loading'}}">
+            <view wx:if="{{!item.imgLoaded}}" class="plaza-paw-loader" aria-hidden="true">
+              <view class="plaza-paw-loader__toe plaza-paw-loader__toe--1"></view>
+              <view class="plaza-paw-loader__toe plaza-paw-loader__toe--2"></view>
+              <view class="plaza-paw-loader__toe plaza-paw-loader__toe--3"></view>
+              <view class="plaza-paw-loader__toe plaza-paw-loader__toe--4"></view>
+              <view class="plaza-paw-loader__pad"></view>
+            </view>
+            <image
+              class="post-card__img {{item.imgLoaded ? 'is-loaded' : 'is-loading'}}"
+              src="{{item.coverUrl || defaultAvatar}}"
+              mode="widthFix"
+              lazy-load="true"
+              data-id="{{item.id}}"
+              bindload="onPostImgLoad"
+              binderror="onPostImgLoad"
+            />
+            <view class="post-card__cat-tag">
+              <text>🐾 {{item.cat.name}}</text>
+            </view>
+          </view>
+          <view class="post-card__body">
+            <text class="post-card__title">{{item.title}}</text>
+            <view class="post-card__foot">
+              <view class="post-card__author">
+                <image class="post-card__avatar" src="{{item.author.avatarUrl || item.cat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+                <text class="post-card__name">{{item.author.nickname}}</text>
+              </view>
+              <view class="post-card__like {{item.liked ? 'is-liked' : ''}}" data-id="{{item.id}}" catchtap="onToggleLike">
+                <text class="post-card__heart">{{item.liked ? '♥' : '♡'}}</text>
+                <text class="post-card__count">{{item.likeCount}}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="masonry-col">
+        <view
+          wx:for="{{rightCol}}"
+          wx:key="id"
+          class="post-card"
+          data-id="{{item.id}}"
+          bindtap="openDetail"
+        >
+          <view class="post-card__media {{item.imgLoaded ? 'is-loaded' : 'is-loading'}}">
+            <view wx:if="{{!item.imgLoaded}}" class="plaza-paw-loader" aria-hidden="true">
+              <view class="plaza-paw-loader__toe plaza-paw-loader__toe--1"></view>
+              <view class="plaza-paw-loader__toe plaza-paw-loader__toe--2"></view>
+              <view class="plaza-paw-loader__toe plaza-paw-loader__toe--3"></view>
+              <view class="plaza-paw-loader__toe plaza-paw-loader__toe--4"></view>
+              <view class="plaza-paw-loader__pad"></view>
+            </view>
+            <image
+              class="post-card__img {{item.imgLoaded ? 'is-loaded' : 'is-loading'}}"
+              src="{{item.coverUrl || defaultAvatar}}"
+              mode="widthFix"
+              lazy-load="true"
+              data-id="{{item.id}}"
+              bindload="onPostImgLoad"
+              binderror="onPostImgLoad"
+            />
+            <view class="post-card__cat-tag">
+              <text>🐾 {{item.cat.name}}</text>
+            </view>
+          </view>
+          <view class="post-card__body">
+            <text class="post-card__title">{{item.title}}</text>
+            <view class="post-card__foot">
+              <view class="post-card__author">
+                <image class="post-card__avatar" src="{{item.author.avatarUrl || item.cat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+                <text class="post-card__name">{{item.author.nickname}}</text>
+              </view>
+              <view class="post-card__like {{item.liked ? 'is-liked' : ''}}" data-id="{{item.id}}" catchtap="onToggleLike">
+                <text class="post-card__heart">{{item.liked ? '♥' : '♡'}}</text>
+                <text class="post-card__count">{{item.likeCount}}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{loadingMore}}" class="plaza-footer">加载更多中…</view>
+    <view wx:elif="{{items.length && !hasMore}}" class="plaza-footer">— 已经到底啦，去发布你的喵作吧 —</view>
+  </view>
+
+  <!-- 右下角悬浮发布按钮 -->
+  <view class="plaza-fab" hover-class="plaza-fab--pressed" bindtap="openPublish">
+    <text class="plaza-fab__plus">+</text>
+  </view>
+
+  <bottom-nav active="plaza" />
+</view>

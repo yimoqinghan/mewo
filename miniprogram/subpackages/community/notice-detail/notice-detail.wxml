@@ -1,0 +1,108 @@
+<view class="nd-page">
+  <page-header title="互助详情" subtitle="公开留言沟通 · 悬赏托管保障" />
+
+  <view wx:if="{{loading}}" class="nd-loading">加载详情中…</view>
+
+  <block wx:elif="{{notice}}">
+    <!-- 主信息卡 -->
+    <view class="nd-card">
+      <view class="nd-card__head">
+        <view class="nd-tag nd-tag--{{notice.typeTheme}}">{{notice.typeBadge}} {{notice.typeLabel}}</view>
+        <view class="nd-status {{notice.status === 'open' ? 'is-open' : ''}}">
+          {{notice.status === 'open' ? '进行中' : (notice.status === 'completed' ? '已完成' : '已结束')}}
+        </view>
+      </view>
+
+      <text class="nd-title">{{notice.title}}</text>
+      <text class="nd-content">{{notice.content}}</text>
+
+      <view wx:if="{{notice.locationText || notice.timeWindow || notice.cat}}" class="nd-metas">
+        <text wx:if="{{notice.locationText}}" class="nd-chip">📍 {{notice.locationText}}</text>
+        <text wx:if="{{notice.timeWindow}}" class="nd-chip">🕒 {{notice.timeWindow}}</text>
+        <text wx:if="{{notice.cat}}" class="nd-chip nd-chip--cat">🐾 {{notice.cat.name}}{{notice.cat.breed ? ' · ' + notice.cat.breed : ''}}</text>
+      </view>
+
+      <view wx:if="{{notice.images.length}}" class="nd-imgs">
+        <image
+          wx:for="{{notice.images}}"
+          wx:key="assetId"
+          class="nd-img"
+          src="{{item.url}}"
+          mode="aspectFill"
+          data-url="{{item.url}}"
+          bindtap="previewImage"
+        />
+      </view>
+
+      <!-- 悬赏托管状态条 -->
+      <view wx:if="{{notice.rewardCoins > 0}}" class="escrow-banner escrow-banner--{{notice.escrowStatus}}">
+        <image class="escrow-banner__coin" src="{{coinIcon}}" mode="aspectFit" />
+        <view class="escrow-banner__copy">
+          <text class="escrow-banner__title">悬赏奖励 {{notice.rewardCoins}} 喵币</text>
+          <text wx:if="{{notice.escrowStatus === 'frozen'}}" class="escrow-banner__desc">🔒 已由言喵冻结托管，期间不可他用；采纳帮助者后自动发放，结束任务后全额释放</text>
+          <text wx:elif="{{notice.escrowStatus === 'paid'}}" class="escrow-banner__desc">🎉 已结算发放给帮助者「{{notice.winnerNickname || '热心铲屎官'}}」</text>
+          <text wx:else class="escrow-banner__desc">🔓 发布者已结束任务，冻结喵币已全额退回可用余额</text>
+        </view>
+      </view>
+
+      <view class="nd-author">
+        <image class="nd-author__avatar" src="{{notice.author.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+        <text class="nd-author__name">{{notice.author.nickname}}</text>
+        <text class="nd-author__time">发布于 {{notice.timeText}}</text>
+      </view>
+
+      <!-- 发布者管理条 -->
+      <view wx:if="{{notice.isOwner && notice.status === 'open'}}" class="owner-bar">
+        <text class="owner-bar__tip">{{notice.rewardCoins > 0 ? '可点下方某条留言「采纳发奖」，或随时结束释放喵币' : '问题解决后可随时点击右侧结束公告'}}</text>
+        <view class="owner-bar__btn" bindtap="onCloseNotice">
+          <text>{{notice.rewardCoins > 0 ? '结束并释放喵币' : '结束任务'}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 留言评论区 -->
+    <view class="nd-comments">
+      <text class="nd-comments__title">💬 互助留言 ({{notice.commentCount}})</text>
+
+      <view wx:if="{{comments.length}}" class="cm-list">
+        <view wx:for="{{comments}}" wx:key="id" class="cm-item">
+          <image class="cm-item__avatar" src="{{item.author.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+          <view class="cm-item__body">
+            <view class="cm-item__head">
+              <text class="cm-item__name">{{item.author.nickname}}</text>
+              <text wx:if="{{item.isWinner}}" class="cm-item__winner">🏆 已获悬赏</text>
+              <text class="cm-item__time">{{item.timeText}}</text>
+            </view>
+            <text class="cm-item__text">{{item.content}}</text>
+            <view class="cm-item__ops">
+              <view
+                wx:if="{{item.canAward}}"
+                class="cm-item__award"
+                data-user-id="{{item.author.id}}"
+                data-nickname="{{item.author.nickname}}"
+                bindtap="onAwardComment"
+              >
+                <text>{{notice.rewardCoins > 0 ? '🎁 采纳并发放 ' + notice.rewardCoins + ' 喵币' : '✓ 采纳并完成'}}</text>
+              </view>
+              <text wx:if="{{item.canDelete}}" class="cm-item__del" data-id="{{item.id}}" bindtap="onDeleteComment">删除</text>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view wx:else class="cm-empty">还没有人留言，热心的你快来回应一下吧～</view>
+    </view>
+  </block>
+
+  <!-- 底部留言输入框 -->
+  <view wx:if="{{notice}}" class="nd-dock">
+    <input
+      class="nd-dock__input"
+      placeholder="留言报名寄养、约玩或提供帮助建议…"
+      confirm-type="send"
+      value="{{commentText}}"
+      bindinput="onCommentInput"
+      bindconfirm="submitComment"
+    />
+    <view class="nd-dock__send" bindtap="submitComment">{{sending ? '…' : '留言'}}</view>
+  </view>
+</view>

@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "互助详情",
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header"
+  }
+}

@@ -30,6 +30,16 @@ export async function resolveIdentity({ provider, providerUid, unionId, phone, p
         'update user_identity set last_login_at = now(), union_id = coalesce($2, union_id) where id = $1',
         [identity.id, unionId || null]
       );
+      if (profile?.nickname || profile?.avatarUrl) {
+        await client.query(
+          `update app_user set
+             display_name = coalesce(nullif($2, ''), display_name),
+             avatar_url = coalesce(nullif($3, ''), avatar_url),
+             updated_at = now()
+           where id = $1`,
+          [identity.user_id, profile?.nickname?.trim() || '', profile?.avatarUrl?.trim() || '']
+        );
+      }
       if (phone) {
         const boundId=await bindPhone(client, identity.user_id, phone);
         return {userId:boundId,merged:boundId!==identity.user_id,created:false};

@@ -1,0 +1,113 @@
+<view class="pub-page">
+  <page-header title="发布广场笔记" subtitle="分享你的 AI 喵作与萌宠日常" />
+
+  <!-- 图片区 -->
+  <view class="pub-card">
+    <view class="pub-card__head">
+      <text class="pub-card__title">作品图片 ({{images.length}}/4)</text>
+      <view class="pub-work-btn" bindtap="openWorkPicker">✨ 导入我的 AI 喵作</view>
+    </view>
+
+    <view class="pub-media-grid">
+      <view wx:for="{{images}}" wx:key="assetId" class="pub-media-item">
+        <image class="pub-media-item__img" src="{{item.url}}" mode="aspectFill" />
+        <view class="pub-media-item__del" data-index="{{index}}" bindtap="removeImage">×</view>
+        <view wx:if="{{item.workId}}" class="pub-media-item__badge">AI 喵作</view>
+      </view>
+      <view wx:if="{{images.length < 4}}" class="pub-media-add" bindtap="chooseLocalPhotos">
+        <text class="pub-media-add__plus">{{uploading ? '…' : '+'}}</text>
+        <text class="pub-media-add__text">{{uploading ? '上传中' : '相册选图'}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 标题与正文 -->
+  <view class="pub-card">
+    <input
+      class="pub-title-input"
+      placeholder="填写吸引人的标题（如：晒出我的小橘猫！）"
+      placeholder-class="pub-ph"
+      maxlength="60"
+      value="{{title}}"
+      bindinput="onTitleInput"
+    />
+    <view class="pub-divider"></view>
+    <textarea
+      class="pub-content-area"
+      placeholder="分享创作灵感、猫咪的趣事，或者在这里给主子招个亲密 CP 搭子吧～"
+      placeholder-class="pub-ph"
+      maxlength="600"
+      value="{{content}}"
+      bindinput="onContentInput"
+    />
+
+    <view class="pub-tags">
+      <view
+        wx:for="{{quickTags}}"
+        wx:key="*this"
+        class="pub-tag {{selectedTags.indexOf(item) >= 0 ? 'is-active' : ''}}"
+        data-tag="{{item}}"
+        bindtap="toggleTag"
+      >
+        <text>#{{item}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 绑定猫咪 -->
+  <view class="pub-card">
+    <view class="pub-card__head">
+      <text class="pub-card__title">关联出镜猫咪</text>
+      <text class="pub-card__hint">别人可以通过作品认识并绑定亲密关系</text>
+    </view>
+
+    <scroll-view wx:if="{{cats.length}}" class="pub-cats-scroll" scroll-x="true" enable-flex="true">
+      <view class="pub-cats">
+        <view
+          wx:for="{{cats}}"
+          wx:key="id"
+          class="pub-cat-pill {{selectedCatId === item.id ? 'is-active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="selectCat"
+        >
+          <image class="pub-cat-pill__avatar" src="{{item.avatar3d || item.avatar || defaultAvatar}}" mode="aspectFill" />
+          <text class="pub-cat-pill__name">{{item.name}}</text>
+        </view>
+      </view>
+    </scroll-view>
+    <view wx:else class="pub-no-cat" bindtap="goAddCat">
+      <text>还没有猫咪档案，点此先创建一只喵 ›</text>
+    </view>
+  </view>
+
+  <button
+    class="pub-submit"
+    disabled="{{submitting || uploading}}"
+    bindtap="submitPost"
+  >{{submitting ? '发布中…' : '发布到喵广场'}}</button>
+
+  <!-- 导入 AI 喵作弹层 -->
+  <view wx:if="{{showWorkPicker}}" class="work-modal-mask" bindtap="closeWorkPicker">
+    <view class="work-modal" catchtap="noop">
+      <view class="work-modal__head">
+        <text class="work-modal__title">选择我的 AI 喵作</text>
+        <text class="work-modal__close" bindtap="closeWorkPicker">×</text>
+      </view>
+      <view wx:if="{{loadingWorks}}" class="work-modal__empty">加载作品中…</view>
+      <view wx:elif="{{!works.length}}" class="work-modal__empty">还没有保存的 AI 喵作，可以先从相册选图哦</view>
+      <scroll-view wx:else class="work-modal__list" scroll-y="true">
+        <view class="work-modal__grid">
+          <view
+            wx:for="{{works}}"
+            wx:key="id"
+            class="work-modal__item"
+            data-index="{{index}}"
+            bindtap="pickWork"
+          >
+            <image class="work-modal__img" src="{{item.cover.url}}" mode="aspectFill" />
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

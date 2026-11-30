@@ -19,6 +19,13 @@ import fortuneRoutes from './modules/fortune/routes.js';
 import catTranslationRoutes from './modules/cat-translations/routes.js';
 import catSpeechRoutes from './modules/cat-speech/routes.js';
 import legalRoutes from './modules/legal/routes.js';
+import addressRoutes from './modules/addresses/routes.js';
+import welfareRoutes from './modules/welfare/routes.js';
+import communityRoutes from './modules/community/routes.js';
+import bondRoutes from './modules/bonds/routes.js';
+import noticeRoutes from './modules/notices/routes.js';
+import shareRoutes from './modules/shares/routes.js';
+import adminPlugin from './admin/index.js';
 import { registerDevStorageRoutes, registerDevAuthRoutes } from './modules/dev/routes.js';
 
 const VALIDATION_FIELD_LABELS = {
@@ -161,6 +168,15 @@ export async function buildApp() {
   await app.register(catSpeechRoutes, { prefix: '/v1/cat-speech' });
   await app.register(generationRoutes, { prefix: '/v1/generations' });
   await app.register(workRoutes, { prefix: '/v1/works' });
+  await app.register(addressRoutes, { prefix: '/v1/addresses' });
+  await app.register(welfareRoutes, { prefix: '/v1/welfare' });
+  await app.register(communityRoutes, { prefix: '/v1/community' });
+  await app.register(bondRoutes, { prefix: '/v1/bonds' });
+  await app.register(noticeRoutes, { prefix: '/v1/notices' });
+  await app.register(shareRoutes, { prefix: '/v1/shares' });
+
+  // 后台管理平台 API（独立 ADMIN_JWT_SECRET 鉴权）
+  await app.register(adminPlugin, { prefix: '/admin/v1' });
 
   // 开发专用：模拟 COS 上传与免授权登录，生产环境不会注册
   if (!config.isProd) {

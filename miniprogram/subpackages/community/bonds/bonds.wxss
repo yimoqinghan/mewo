@@ -1,0 +1,710 @@
+.bonds-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: calc(env(safe-area-inset-top) + 20rpx) 28rpx calc(64rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #fff1f5 0%, #fff7f2 34%, #faf8fc 75%);
+  color: #35232b;
+}
+
+.bonds-hero {
+  margin-top: 22rpx;
+  padding: 26rpx 24rpx;
+  border-radius: 32rpx;
+  background: linear-gradient(135deg, #ff7c97 0%, #ffa36b 100%);
+  color: #ffffff;
+  box-shadow: 0 18rpx 38rpx rgba(255, 124, 151, 0.26);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.bonds-hero__stats {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+}
+
+.bonds-hero__stat {
+  display: flex;
+  flex-direction: column;
+}
+
+.bonds-hero__num {
+  font-size: 46rpx;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.bonds-hero__label {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.bonds-hero__sep {
+  width: 2rpx;
+  height: 44rpx;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.bonds-hero__btn {
+  padding: 14rpx 22rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.24);
+  border: 2rpx solid rgba(255, 255, 255, 0.45);
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.bonds-section {
+  margin-top: 28rpx;
+}
+
+.bonds-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 14rpx;
+}
+
+.bonds-section__title {
+  font-size: 29rpx;
+  font-weight: 800;
+  color: #35232b;
+}
+
+.bonds-section__hint {
+  font-size: 20rpx;
+  color: #9e848e;
+}
+
+/* 收到的邀请 */
+.invite-card {
+  margin-bottom: 16rpx;
+  padding: 22rpx;
+  border-radius: 28rpx;
+  background: #ffffff;
+  border: 3rpx solid #ffe1ea;
+  box-shadow: 0 12rpx 26rpx rgba(214, 112, 142, 0.08);
+}
+
+.invite-card__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+}
+
+.invite-card__avatar {
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #f6e9ed;
+}
+
+.invite-card__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.invite-card__row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-wrap: wrap;
+}
+
+.invite-card__name {
+  font-size: 28rpx;
+  font-weight: 800;
+  color: #35232b;
+}
+
+.invite-card__badge {
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: #fff0f4;
+  color: #d94e78;
+  font-size: 19rpx;
+  font-weight: 700;
+}
+
+.invite-card__meta {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 21rpx;
+  color: #8f7780;
+}
+
+.invite-card__msg {
+  display: block;
+  margin-top: 10rpx;
+  padding: 10rpx 14rpx;
+  border-radius: 14rpx;
+  background: #fdf6f8;
+  font-size: 22rpx;
+  color: #6b4e5a;
+}
+
+.invite-card__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14rpx;
+  margin-top: 18rpx;
+}
+
+.invite-card__reject {
+  padding: 12rpx 28rpx;
+  border-radius: 999rpx;
+  background: #f5f2f4;
+  color: #8c7a82;
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.invite-card__accept {
+  padding: 12rpx 32rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #ff6b8b 0%, #ff9961 100%);
+  color: #ffffff;
+  font-size: 23rpx;
+  font-weight: 800;
+  box-shadow: 0 8rpx 18rpx rgba(255, 107, 139, 0.25);
+}
+
+/* 猫咪筛选 */
+.cat-filter-scroll {
+  width: 100%;
+  margin-top: 20rpx;
+  white-space: nowrap;
+}
+
+.cat-filter {
+  display: inline-flex;
+  gap: 12rpx;
+}
+
+.cat-filter__pill {
+  padding: 10rpx 24rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.9);
+  color: #8c757f;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.cat-filter__pill.is-active {
+  background: linear-gradient(135deg, #ff7e96 0%, #ffa06a 100%);
+  color: #ffffff;
+}
+
+/* 已结伴卡片 */
+.bond-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.bond-card {
+  padding: 24rpx;
+  border-radius: 30rpx;
+  border: 3rpx solid #ffffff;
+  background: #ffffff;
+  box-shadow: 0 14rpx 30rpx rgba(176, 114, 134, 0.09);
+}
+
+.bond-card--rose {
+  background: linear-gradient(160deg, #fff5f8 0%, #ffffff 55%, #fff8f2 100%);
+}
+
+.bond-card--lavender {
+  background: linear-gradient(160deg, #f8f4ff 0%, #ffffff 55%, #fff5fa 100%);
+}
+
+.bond-card--amber {
+  background: linear-gradient(160deg, #fff9ec 0%, #ffffff 55%, #fff4e8 100%);
+}
+
+.bond-card--mint {
+  background: linear-gradient(160deg, #eefaf5 0%, #ffffff 55%, #f4fbf8 100%);
+}
+
+.bond-card--peach {
+  background: linear-gradient(160deg, #fff4ee 0%, #ffffff 55%, #fff8ec 100%);
+}
+
+.bond-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bond-card__type {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 118, 146, 0.14);
+  color: #cf4b72;
+  font-size: 22rpx;
+  font-weight: 800;
+}
+
+.bond-card__lv {
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
+  background: #fff4d8;
+  color: #b86f00;
+  font-size: 20rpx;
+  font-weight: 800;
+}
+
+.bond-card__pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 24rpx;
+  padding: 0 10rpx;
+}
+
+.bond-cat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 180rpx;
+}
+
+.bond-cat__avatar {
+  width: 108rpx;
+  height: 108rpx;
+  border-radius: 50%;
+  border: 4rpx solid #ffffff;
+  box-shadow: 0 10rpx 20rpx rgba(176, 114, 134, 0.18);
+  background: #f6eef1;
+}
+
+.bond-cat__avatar--partner {
+  border-color: #ffd0df;
+}
+
+.bond-cat__name {
+  margin-top: 10rpx;
+  font-size: 26rpx;
+  font-weight: 800;
+  color: #35232b;
+  max-width: 170rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bond-cat__role {
+  margin-top: 4rpx;
+  font-size: 19rpx;
+  color: #9e848e;
+  max-width: 170rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bond-link {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+.bond-link__line {
+  position: absolute;
+  top: 28rpx;
+  left: 12rpx;
+  right: 12rpx;
+  height: 4rpx;
+  background: linear-gradient(90deg, #ffd1df 0%, #ff859e 50%, #ffd1df 100%);
+  border-radius: 999rpx;
+}
+
+.bond-link__heart {
+  position: relative;
+  z-index: 1;
+  width: 58rpx;
+  height: 58rpx;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3rpx solid #ffd1df;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  box-shadow: 0 6rpx 14rpx rgba(255, 133, 158, 0.22);
+}
+
+.bond-link__days {
+  margin-top: 10rpx;
+  font-size: 20rpx;
+  font-weight: 700;
+  color: #c9647f;
+}
+
+.bond-card__meter {
+  margin-top: 22rpx;
+  padding: 16rpx 18rpx;
+  border-radius: 20rpx;
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.bond-card__meter-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bond-card__score {
+  font-size: 21rpx;
+  font-weight: 700;
+  color: #7d616c;
+}
+
+.bond-card__poke {
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #ff7e96 0%, #ffa366 100%);
+  color: #ffffff;
+  font-size: 21rpx;
+  font-weight: 800;
+}
+
+.bond-card__poke.is-done {
+  background: #f1edf0;
+  color: #9b8890;
+}
+
+.bond-card__bar {
+  margin-top: 12rpx;
+  height: 10rpx;
+  border-radius: 999rpx;
+  background: #f4e8ed;
+  overflow: hidden;
+}
+
+.bond-card__bar-fill {
+  height: 100%;
+  min-width: 16rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(90deg, #ff859e 0%, #ffb55e 100%);
+}
+
+.bond-card__foot {
+  margin-top: 16rpx;
+  text-align: right;
+}
+
+.bond-card__card-tip {
+  font-size: 21rpx;
+  font-weight: 700;
+  color: #d65a7e;
+}
+
+/* 空态 */
+.bonds-empty {
+  padding: 60rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  color: #9e848e;
+}
+
+.bonds-empty-card {
+  padding: 56rpx 36rpx;
+  border-radius: 30rpx;
+  background: rgba(255, 255, 255, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.bonds-empty-card__emoji {
+  font-size: 68rpx;
+}
+
+.bonds-empty-card__title {
+  margin-top: 16rpx;
+  font-size: 29rpx;
+  font-weight: 800;
+  color: #35232b;
+}
+
+.bonds-empty-card__desc {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: #9e848e;
+  line-height: 1.55;
+}
+
+.bonds-empty-card__btn {
+  margin-top: 24rpx;
+  height: 76rpx;
+  padding: 0 42rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #ff7793 0%, #ffa263 100%);
+  color: #ffffff;
+  font-size: 25rpx;
+  font-weight: 800;
+  line-height: 76rpx;
+}
+
+.bonds-empty-card__btn::after {
+  border: 0;
+}
+
+/* 发出的待确认 */
+.outgoing-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 18rpx 20rpx;
+  margin-bottom: 12rpx;
+  border-radius: 22rpx;
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.outgoing-row__avatar {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.outgoing-row__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.outgoing-row__title {
+  display: block;
+  font-size: 25rpx;
+  font-weight: 800;
+  color: #35232b;
+}
+
+.outgoing-row__sub {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: #9a838c;
+}
+
+.outgoing-row__cancel {
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: #f6f1f3;
+  color: #8c7780;
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+/* ==================== 亲密猫咪档案名片卡弹窗 ==================== */
+.card-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(24, 16, 22, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32rpx;
+  box-sizing: border-box;
+}
+
+.cat-id-card {
+  width: 100%;
+  max-height: 84vh;
+  overflow-y: auto;
+  border-radius: 36rpx;
+  background: #ffffff;
+  padding: 28rpx;
+  box-sizing: border-box;
+  box-shadow: 0 24rpx 60rpx rgba(24, 16, 22, 0.28);
+}
+
+.cat-id-card__banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cat-id-card__rel {
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #fff0f4 0%, #fff4e6 100%);
+  color: #d64e74;
+  font-size: 22rpx;
+  font-weight: 800;
+}
+
+.cat-id-card__close {
+  font-size: 46rpx;
+  color: #9e848e;
+  padding: 0 8rpx;
+  line-height: 1;
+}
+
+.cat-id-card__profile {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin-top: 22rpx;
+}
+
+.cat-id-card__avatar {
+  width: 128rpx;
+  height: 128rpx;
+  border-radius: 50%;
+  border: 4rpx solid #ffd4e2;
+  flex-shrink: 0;
+  background: #f6eef1;
+}
+
+.cat-id-card__head {
+  flex: 1;
+  min-width: 0;
+}
+
+.cat-id-card__name {
+  display: block;
+  font-size: 36rpx;
+  font-weight: 900;
+  color: #35232b;
+}
+
+.cat-id-card__meta {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #8f7780;
+}
+
+.cat-id-card__owner {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 21rpx;
+  font-weight: 700;
+  color: #d65c7e;
+}
+
+.cat-id-card__traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 20rpx;
+}
+
+.cat-id-card__trait {
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: #fdf4f7;
+  color: #b55472;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.cat-id-card__bio {
+  margin-top: 18rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 22rpx;
+  background: #faf6f8;
+}
+
+.cat-id-card__bio-line {
+  display: block;
+  font-size: 23rpx;
+  color: #59414b;
+  line-height: 1.65;
+}
+
+.cat-id-card__oath {
+  margin-top: 16rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 22rpx;
+  background: linear-gradient(135deg, #fff5f8 0%, #fff8ee 100%);
+}
+
+.cat-id-card__oath-label {
+  display: block;
+  font-size: 19rpx;
+  font-weight: 700;
+  color: #c9647f;
+}
+
+.cat-id-card__oath-text {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  color: #4f3540;
+  line-height: 1.5;
+}
+
+.cat-id-card__works {
+  margin-top: 20rpx;
+}
+
+.cat-id-card__works-title {
+  display: block;
+  font-size: 23rpx;
+  font-weight: 800;
+  color: #35232b;
+  margin-bottom: 12rpx;
+}
+
+.cat-id-card__works-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12rpx;
+}
+
+.cat-id-card__work {
+  height: 170rpx;
+  border-radius: 18rpx;
+  overflow: hidden;
+  background: #f5eff2;
+}
+
+.cat-id-card__work-img {
+  width: 100%;
+  height: 100%;
+}
+
+.cat-id-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
+  margin-top: 24rpx;
+}
+
+.cat-id-card__dissolve {
+  padding: 16rpx 28rpx;
+  border-radius: 999rpx;
+  background: #f5f1f3;
+  color: #9a838c;
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.cat-id-card__poke-btn {
+  flex: 1;
+  height: 76rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #ff708f 0%, #ffa062 100%);
+  color: #ffffff;
+  font-size: 25rpx;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
