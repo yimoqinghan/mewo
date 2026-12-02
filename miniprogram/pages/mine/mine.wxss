@@ -892,20 +892,20 @@
 .mine-hero-bar__coin {
   display: flex;
   align-items: center;
-  gap: 6rpx;
-  padding: 8rpx 14rpx;
+  gap: 8rpx;
+  padding: 12rpx 22rpx;
   border: 2rpx solid rgba(255, 255, 255, 0.92);
   border-radius: 999rpx;
   background: rgba(255, 249, 224, 0.9);
   color: #9b6b24;
-  font-size: 21rpx;
-  font-weight: 800;
+  font-size: 27rpx;
+  font-weight: 850;
   box-shadow: 0 6rpx 14rpx rgba(182, 138, 52, 0.12);
 }
 
 .mine-hero-bar__coin-img {
-  width: 30rpx;
-  height: 30rpx;
+  width: 42rpx;
+  height: 42rpx;
 }
 
 .mine-hero-bar__auth {
