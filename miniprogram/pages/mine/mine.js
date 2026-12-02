@@ -88,9 +88,15 @@ Page({
               const city = res?.summary?.myCity || '';
               if (city) {
                 const prev = storage.getUserProfile ? storage.getUserProfile() : {};
+                const nextProfile = { ...prev, city };
                 if (prev.city !== city && storage.saveUserProfile) {
-                  storage.saveUserProfile({ ...prev, city });
+                  storage.saveUserProfile(nextProfile);
                 }
+                if (this.data.userProfile?.city !== city) {
+                  this.setData({ 'userProfile.city': city });
+                }
+              } else {
+                this.trySilentLocateCity();
               }
             }).catch(() => {})
           : Promise.resolve(),
@@ -480,6 +486,25 @@ Page({
     if (city) this.setData({ 'editProfile.city': city });
   },
 
+  async trySilentLocateCity() {
+    if (this._silentLocatingCity || this.data.userProfile?.city) return;
+    this._silentLocatingCity = true;
+    try {
+      const setting = await adapter.getSetting().catch(() => null);
+      if (!setting?.authSetting?.['scope.userLocation']) return;
+      const loc = await adapter.getLocation({ type: 'gcj02' }).catch(() => null);
+      if (!loc || !Number.isFinite(Number(loc.latitude)) || !Number.isFinite(Number(loc.longitude))) return;
+      const res = await api.saveUserCity({ latitude: Number(loc.latitude), longitude: Number(loc.longitude) }).catch(() => null);
+      const city = res?.city || '';
+      if (!city) return;
+      const prev = storage.getUserProfile ? storage.getUserProfile() : {};
+      if (storage.saveUserProfile) storage.saveUserProfile({ ...prev, city });
+      this.setData({ 'userProfile.city': city, 'editProfile.city': city });
+    } finally {
+      this._silentLocatingCity = false;
+    }
+  },
+
   async locateProfileCity() {
     if (this.data.locatingCity) return;
     this.setData({ locatingCity: true });
@@ -488,7 +513,9 @@ Page({
       if (loc && Number.isFinite(Number(loc.latitude)) && Number.isFinite(Number(loc.longitude))) {
         const res = await api.saveUserCity({ latitude: Number(loc.latitude), longitude: Number(loc.longitude) });
         if (res?.city) {
-          this.setData({ 'editProfile.city': res.city });
+          const prev = storage.getUserProfile ? storage.getUserProfile() : {};
+          if (storage.saveUserProfile) storage.saveUserProfile({ ...prev, city: res.city });
+          this.setData({ 'editProfile.city': res.city, 'userProfile.city': res.city });
           adapter.showToast(`已定位到「${res.city}」`, 'success');
         }
       }
