@@ -774,9 +774,9 @@ page {
 
 .capture-canvas {
   position: fixed;
-  top: -2000rpx;
-  left: -2000rpx;
-  width: 750rpx;
+  top: -9999px;
+  left: -9999px;
+  width: 702rpx;
   height: 936rpx;
   opacity: 0;
   pointer-events: none;

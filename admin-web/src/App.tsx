@@ -43,16 +43,95 @@ const NAV_GROUPS: Array<{ title: string; scope: 'global' | 'user'; items: NavIte
 ];
 
 const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
+const VALID_TABS = new Set(NAV_ITEMS.map((n) => n.id));
+type ContentSection = 'works' | 'community' | 'cats' | 'shares';
+const VALID_CONTENT_SECTIONS = new Set<ContentSection>(['community', 'works', 'cats', 'shares']);
+const BASE_PATH = (String((import.meta as any).env?.BASE_URL || '/')).replace(/\/+$/, '');
+
+interface RouteState {
+  tab: string;
+  contentSection: ContentSection;
+  contentUserFilter: string;
+  focusedUserId: string;
+}
+
+function parseRouteFromLocation(): RouteState {
+  let path = window.location.pathname;
+  if (BASE_PATH && path.startsWith(BASE_PATH)) {
+    path = path.slice(BASE_PATH.length);
+  }
+  const seg = path.replace(/^\/+|\/+$/g, '').split('/')[0] || '';
+  const tab = VALID_TABS.has(seg) ? seg : 'dashboard';
+  const params = new URLSearchParams(window.location.search);
+  const rawSection = params.get('section') as ContentSection | null;
+  const contentSection: ContentSection = rawSection && VALID_CONTENT_SECTIONS.has(rawSection) ? rawSection : 'community';
+  const userId = params.get('userId') || '';
+  return {
+    tab,
+    contentSection,
+    contentUserFilter: tab === 'content' ? userId : '',
+    focusedUserId: tab === 'users' ? userId : ''
+  };
+}
+
+function buildRouteUrl(state: RouteState): string {
+  const params = new URLSearchParams();
+  if (state.tab === 'content') {
+    params.set('section', state.contentSection);
+    if (state.contentUserFilter) params.set('userId', state.contentUserFilter);
+  } else if (state.tab === 'users' && state.focusedUserId) {
+    params.set('userId', state.focusedUserId);
+  }
+  const qs = params.toString();
+  return `${BASE_PATH}/${state.tab}${qs ? `?${qs}` : ''}`;
+}
 
 export function App() {
+  const initialRoute = parseRouteFromLocation();
   const [admin, setAdmin] = useState<AdminUser | null>(null);
   const [checking, setChecking] = useState(true);
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
-  const [contentUserFilter, setContentUserFilter] = useState<string>('');
-  const [focusedUserId, setFocusedUserId] = useState<string>('');
+  const [activeTab, setActiveTab] = useState<string>(initialRoute.tab);
+  const [contentUserFilter, setContentUserFilter] = useState<string>(initialRoute.contentUserFilter);
+  const [contentSection, setContentSection] = useState<ContentSection>(initialRoute.contentSection);
+  const [focusedUserId, setFocusedUserId] = useState<string>(initialRoute.focusedUserId);
   const [collapsed, setCollapsed] = useState(false);
   const [dark, setDark] = useState(() => localStorage.getItem('yanmiao_admin_theme') === 'dark');
   const [cmdOpen, setCmdOpen] = useState(false);
+
+  const navigateTo = (partial: Partial<RouteState>, options?: { replace?: boolean }) => {
+    const next: RouteState = {
+      tab: partial.tab ?? activeTab,
+      contentSection: partial.contentSection ?? contentSection,
+      contentUserFilter: partial.contentUserFilter !== undefined ? partial.contentUserFilter : contentUserFilter,
+      focusedUserId: partial.focusedUserId !== undefined ? partial.focusedUserId : focusedUserId
+    };
+    setActiveTab(next.tab);
+    setContentSection(next.contentSection);
+    setContentUserFilter(next.contentUserFilter);
+    setFocusedUserId(next.focusedUserId);
+    const nextUrl = buildRouteUrl(next);
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      window.history[options?.replace ? 'replaceState' : 'pushState'](null, '', nextUrl);
+    }
+  };
+
+  useEffect(() => {
+    const normalized = buildRouteUrl(initialRoute);
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (current !== normalized) {
+      window.history.replaceState(null, '', normalized);
+    }
+    const onPopState = () => {
+      const parsed = parseRouteFromLocation();
+      setActiveTab(parsed.tab);
+      setContentSection(parsed.contentSection);
+      setContentUserFilter(parsed.contentUserFilter);
+      setFocusedUserId(parsed.focusedUserId);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -138,8 +217,10 @@ export function App() {
                   <button
                     key={item.id}
                     onClick={() => {
-                      setActiveTab(item.id);
-                      if (item.id !== 'content') setContentUserFilter('');
+                      navigateTo({
+                        tab: item.id,
+                        contentUserFilter: item.id === 'content' ? contentUserFilter : ''
+                      });
                     }}
                     className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
                       active
@@ -210,25 +291,37 @@ export function App() {
         </header>
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-6">
-          {activeTab === 'dashboard' && <DashboardPage onNavigate={setActiveTab} />}
+          {activeTab === 'dashboard' && <DashboardPage onNavigate={(tab) => navigateTo({ tab })} />}
           {activeTab === 'users-global' && (
             <GlobalUsersPage
               onInspectUser={(uid) => {
-                setFocusedUserId(uid);
-                setActiveTab('users');
+                navigateTo({ tab: 'users', focusedUserId: uid });
               }}
             />
           )}
           {activeTab === 'users' && (
             <UsersPage
               initialUserId={focusedUserId}
+              onSelectUser={(uid) => navigateTo({ tab: 'users', focusedUserId: uid }, { replace: true })}
               onOpenUserWorks={(uid) => {
-                setContentUserFilter(uid);
-                setActiveTab('content');
+                navigateTo({ tab: 'content', contentSection: 'works', contentUserFilter: uid });
+              }}
+              onOpenUserCommunityPosts={(uid) => {
+                navigateTo({ tab: 'content', contentSection: 'community', contentUserFilter: uid });
               }}
             />
           )}
-          {activeTab === 'content' && <ContentPage initialUserId={contentUserFilter} />}
+          {activeTab === 'content' && (
+            <ContentPage
+              initialUserId={contentUserFilter}
+              initialSection={contentSection}
+              onSectionChange={(sec) => navigateTo({ tab: 'content', contentSection: sec }, { replace: true })}
+              onClearUserFilter={() => navigateTo({ tab: 'content', contentUserFilter: '' }, { replace: true })}
+              onInspectUser={(uid) => {
+                navigateTo({ tab: 'users', focusedUserId: uid });
+              }}
+            />
+          )}
           {activeTab === 'ai' && <AiMeteringPage />}
           {activeTab === 'products' && <ProductsJobsPage />}
           {activeTab === 'system' && <SystemPage />}
@@ -250,7 +343,7 @@ export function App() {
                   <button
                     key={item.id}
                     onClick={() => {
-                      setActiveTab(item.id);
+                      navigateTo({ tab: item.id });
                       setCmdOpen(false);
                     }}
                     className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-zinc-200 dark:hover:bg-zinc-900"

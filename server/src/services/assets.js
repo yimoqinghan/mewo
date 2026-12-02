@@ -19,10 +19,30 @@ function hasLocalDevFile(objectKey) {
  * 生成结果默认私有；启用 COS_CDN_PUBLIC_MEDIA 后，所有已就绪媒体都通过
  * CDN 地址返回，由 CDN/业务侧保护策略负责访问控制。
  */
-export function imagePreviewQuery(mime, objectKey = '') {
+/**
+ * 根据展示场景生成高清缩略图参数（原文件在 COS 上始终保持无损原图，详情/下载不传 preview）：
+ * - 'card' / true：双列瀑布流、相册网格（480px 宽 + 85 质量，兼顾 iPhone 3x 屏清晰度）
+ * - 'large'：单列大图卡片如爱心领养、互助公告（900px 宽 + 85 质量）
+ * - 'gif-poster'：GIF 静态首帧封面（480px JPG 约 15KB，用于列表首屏秒开）
+ */
+export function imagePreviewQuery(mime, objectKey = '', mode = 'card') {
   const m = String(mime || '').toLowerCase();
-  if (!m.startsWith('image/') || m === 'image/gif' || /\.gif$/i.test(String(objectKey || ''))) return null;
-  return { 'imageMogr2/thumbnail/480x/': '' };
+  if (!m.startsWith('image/')) return null;
+  const isGif = m === 'image/gif' || /\.gif$/i.test(String(objectKey || ''));
+  if (mode === 'gif-poster') {
+    if (!isGif) return null;
+    return { 'imageMogr2/thumbnail/480x/format/jpg/quality/82': '' };
+  }
+  if (isGif) {
+    // 列表页对 GIF 做轻量 360px 重编码并显式保留动画帧（cgif/1），降低移动端多图解码内存占用
+    return { 'imageMogr2/thumbnail/360x/cgif/1': '' };
+  }
+  const width = mode === 'large' ? 900 : 480;
+  // 保留 PNG 透明通道（贴纸等透明底素材不转 JPG）
+  if (m === 'image/png' || /\.png$/i.test(String(objectKey || ''))) {
+    return { [`imageMogr2/thumbnail/${width}x/`]: '' };
+  }
+  return { [`imageMogr2/thumbnail/${width}x/quality/85`]: '' };
 }
 
 export async function resolveAssetUrls(assetIds = [], options = {}) {
@@ -58,7 +78,8 @@ export async function resolveAssetUrls(assetIds = [], options = {}) {
         }
       }
       try {
-        const query = options.preview ? imagePreviewQuery(row.mime, row.object_key) : null;
+        const previewMode = options.preview === true ? 'card' : (options.preview || '');
+        const query = previewMode ? imagePreviewQuery(row.mime, row.object_key, previewMode) : null;
         map.set(row.id, await signGetUrl(row.object_key, config.cos.signTtl, query));
       } catch {
         map.set(row.id, null);

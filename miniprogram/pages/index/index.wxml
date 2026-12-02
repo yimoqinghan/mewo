@@ -47,6 +47,13 @@
   <view class="brand-header" style="padding-top: {{statusBarHeight}}px;">
     <view class="brand-header__row">
       <image class="brand-logo-img" src="{{assets.officialLogo}}" mode="aspectFit" />
+      <view wx:if="{{loggedIn}}" class="home-msg-btn" bindtap="openMessages" hover-class="home-msg-btn--hover">
+        <text class="home-msg-btn__icon">🔔</text>
+        <text class="home-msg-btn__label">消息</text>
+        <view wx:if="{{unreadMsgCount > 0}}" class="home-msg-btn__badge">
+          {{unreadMsgCount > 99 ? '99+' : unreadMsgCount}}
+        </view>
+      </view>
     </view>
     <view class="art-slogan" aria-label="和喵一起，把生活过的可爱一些">
       <view class="art-slogan__line">
@@ -138,6 +145,17 @@
 
   <!-- 3. 正中心：纯净大气猫咪主舞台（仅展示猫咪形象） -->
   <view class="stage-wrap">
+    <!-- 右上角悬浮 3D 小毛绒黑喵星球直达入口（透明背景 + 纯粹旋转动效，首次进入弹出 3 秒轻气泡提示） -->
+    <view class="home-planet-orb" catchtap="openMeowPlanet" hover-class="home-planet-orb--hover" aria-label="进入喵星球">
+      <view wx:if="{{showPlanetTip}}" class="home-planet-tip">
+        <text>点我逛喵星球 🪐</text>
+      </view>
+      <view class="home-planet-orb__glow"></view>
+      <text class="home-planet-orb__star home-planet-orb__star--1">✦</text>
+      <text class="home-planet-orb__star home-planet-orb__star--2">✧</text>
+      <image class="home-planet-orb__img" src="{{assets.meowPlanetIcon}}" mode="aspectFit" />
+    </view>
+
     <view wx:if="{{speechText}}" class="stage-speech">
       <text>{{speechText}}</text>
     </view>
@@ -286,16 +304,16 @@
           <image class="bento-mini__icon" src="{{assets.quickChat}}" mode="aspectFit" />
           <text class="bento-mini__title">和喵聊聊</text>
         </view>
-        <view class="bento-mini bento-mini--works" bindtap="openWorks">
-          <image class="bento-mini__icon" src="{{assets.quickWorks}}" mode="aspectFit" />
-          <text class="bento-mini__title">喵作收藏</text>
+        <view class="bento-mini bento-mini--works" bindtap="openFortune">
+          <image class="bento-mini__icon" src="{{assets.quickFortune}}" mode="aspectFit" />
+          <text class="bento-mini__title">喵大仙</text>
         </view>
       </view>
       <view class="bento-bar" bindtap="openToolbox">
         <view class="bento-bar__left">
           <view class="bento-bar__dot"></view>
           <text class="bento-bar__title">喵玩法库</text>
-          <text class="bento-bar__count">13 项玩法</text>
+          <text class="bento-bar__count">{{toolboxItems.length}} 项玩法</text>
         </view>
         <text class="bento-bar__arrow">↗</text>
       </view>
@@ -304,7 +322,7 @@
   </block>
 
   <!-- 5. 全站统一毛玻璃悬浮底部导航（保留全部 5 个可爱图标） -->
-  <bottom-nav active="home" />
+  <bottom-nav id="homeBottomNav" active="home" />
 
   <!-- 半屏「养猫工具箱」9 项护理工具抽屉 -->
   <view wx:if="{{showCareToolbox}}" class="sheet-mask" catchtap="closeCareToolbox">
@@ -400,4 +418,42 @@
     bind:close="closeHomeShare"
     bind:secondary="openCurrentCatCard"
   />
+
+  <!-- 首次进入聚光灯高亮蒙层定位引导（实时测量按钮坐标镂空高亮） -->
+  <view wx:if="{{showOnboarding && spotlightRect}}" class="spotlight-layer" catchtap="nextOnboardStep" catchtouchmove="stopTap">
+    <!-- 镂空聚光灯高亮框（box-shadow 9999px 形成四周暗色蒙层） -->
+    <view
+      class="spotlight-hole"
+      style="left: {{spotlightRect.left}}px; top: {{spotlightRect.top}}px; width: {{spotlightRect.width}}px; height: {{spotlightRect.height}}px; border-radius: {{spotlightRect.radius}}px;"
+    ></view>
+
+    <!-- 智能定位指针气泡卡片 -->
+    <view
+      class="spotlight-tip spotlight-tip--{{tooltipPos.place}}"
+      style="{{tooltipPos.place === 'below' ? 'top: ' + tooltipPos.top + 'px;' : 'bottom: ' + tooltipPos.bottom + 'px;'}}"
+      catchtap="stopTap"
+    >
+      <view
+        class="spotlight-tip__arrow spotlight-tip__arrow--{{tooltipPos.place}}"
+        style="left: {{tooltipPos.arrowLeft}}px;"
+      ></view>
+      <view class="spotlight-tip__head">
+        <text class="spotlight-tip__badge">{{onboardSteps[onboardStep].badge}}</text>
+        <text class="spotlight-tip__step">{{onboardSteps[onboardStep].step}}</text>
+      </view>
+      <text class="spotlight-tip__title">{{onboardSteps[onboardStep].title}}</text>
+      <text class="spotlight-tip__desc">{{onboardSteps[onboardStep].desc}}</text>
+
+      <view class="spotlight-tip__foot">
+        <view class="spotlight-tip__skip" bindtap="skipOnboarding">跳过引导</view>
+        <view class="spotlight-tip__btns">
+          <view wx:if="{{onboardSteps[onboardStep].actionLabel}}" class="spotlight-tip__map" bindtap="onOnboardStepAction">{{onboardSteps[onboardStep].actionLabel}}</view>
+          <view wx:elif="{{onboardStep === onboardSteps.length - 1}}" class="spotlight-tip__map" bindtap="openFullGuideFromOnboard">🗺️ 玩法地图</view>
+          <view class="spotlight-tip__next" bindtap="nextOnboardStep">
+            {{onboardStep < onboardSteps.length - 1 ? '下一步 ›' : '开始体验 🐾'}}
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
 </view>

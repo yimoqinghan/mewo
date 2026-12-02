@@ -15,7 +15,9 @@ const MIME_BY_EXT = {
   '.m3u8': 'application/vnd.apple.mpegurl',
   '.ts': 'video/mp2t',
   '.svg': 'image/svg+xml',
-  '.glb': 'model/gltf-binary'
+  '.glb': 'model/gltf-binary',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg'
 };
 
 /** 公开的品牌设计素材。用户照片和生成作品仍走私有对象存储。 */

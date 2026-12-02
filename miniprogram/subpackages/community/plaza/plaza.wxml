@@ -16,17 +16,12 @@
         />
         <text wx:if="{{searchQuery}}" class="plaza-search__clear" bindtap="clearSearch">×</text>
       </view>
-      <view class="plaza-bond-btn" bindtap="openBonds">
-        <text class="plaza-bond-btn__emoji">💞</text>
-        <text class="plaza-bond-btn__text">亲密</text>
-        <view wx:if="{{incomingBondsCount > 0}}" class="plaza-bond-btn__dot">{{incomingBondsCount > 9 ? '9+' : incomingBondsCount}}</view>
-      </view>
     </view>
 
-    <scroll-view class="plaza-tabs-scroll" scroll-x="true" enable-flex="true" show-scrollbar="false">
-      <view class="plaza-tabs">
+    <view class="plaza-nav-row">
+      <view class="plaza-tabs-main">
         <view
-          wx:for="{{tabs}}"
+          wx:for="{{mainTabs}}"
           wx:key="key"
           class="plaza-tab {{activeTab === item.key ? 'is-active' : ''}}"
           data-key="{{item.key}}"
@@ -36,18 +31,66 @@
           <view wx:if="{{activeTab === item.key}}" class="plaza-tab__bar"></view>
         </view>
       </view>
+
+      <!-- 个人记录（赞过 / 收藏 / 我的笔记）收拢为右侧简洁胶囊菜单 -->
+      <view class="plaza-mine-trigger {{isPersonalTab ? 'is-active' : ''}}" catchtap="toggleMineMenu">
+        <text>{{personalTabLabel}}</text>
+        <text class="plaza-mine-trigger__arrow {{showMineMenu ? 'is-open' : ''}}">▾</text>
+      </view>
+    </view>
+
+    <!-- 个人记录下拉浮层 -->
+    <view wx:if="{{showMineMenu}}" class="plaza-mine-mask" bindtap="closeMineMenu"></view>
+    <view wx:if="{{showMineMenu}}" class="plaza-mine-menu" catchtap="noop">
+      <view
+        wx:for="{{personalTabs}}"
+        wx:key="key"
+        class="plaza-mine-menu__item {{activeTab === item.key ? 'is-active' : ''}}"
+        data-key="{{item.key}}"
+        bindtap="onSelectPersonalTab"
+      >
+        <text class="plaza-mine-menu__icon">{{item.icon}}</text>
+        <text class="plaza-mine-menu__label">{{item.label}}</text>
+        <text wx:if="{{activeTab === item.key}}" class="plaza-mine-menu__check">✓</text>
+      </view>
+    </view>
+
+    <!-- 好物频道专属二级品类快筛条 -->
+    <scroll-view wx:if="{{activeTab === 'goodie'}}" class="goodie-cats-scroll" scroll-x="true" enable-flex="true" show-scrollbar="false">
+      <view class="goodie-cats">
+        <view
+          wx:for="{{goodieCategories}}"
+          wx:key="*this"
+          class="goodie-cat-pill {{activeGoodieCategory === item ? 'is-active' : ''}}"
+          data-cat="{{item}}"
+          bindtap="onSelectGoodieCategory"
+        >
+          {{item || '全部好物'}}
+        </view>
+      </view>
     </scroll-view>
   </view>
 
   <!-- 主内容区 -->
   <view class="plaza-body">
-    <!-- 独立入口：喵互助公告板（求寄养/一起玩/求助/悬赏） -->
-    <view class="plaza-notice-entry" bindtap="openNotices">
-      <view class="plaza-notice-entry__left">
-        <text class="plaza-notice-entry__badge">📢 喵互助</text>
-        <text class="plaza-notice-entry__text">求寄养 · 一起玩 · 紧急求助 · 可选喵币悬赏</text>
+    <!-- 双列社区 Bento 入口：喵互助公告 + 爱心领养 -->
+    <view class="plaza-bento">
+      <view class="plaza-bento__card plaza-bento__card--notice" bindtap="openNotices">
+        <text class="plaza-bento__emoji">📢</text>
+        <view class="plaza-bento__copy">
+          <text class="plaza-bento__title">喵互助公告</text>
+          <text class="plaza-bento__sub">寄养 · 约玩 · 悬赏</text>
+        </view>
+        <text class="plaza-bento__go">›</text>
       </view>
-      <text class="plaza-notice-entry__go">进入 ›</text>
+      <view class="plaza-bento__card plaza-bento__card--adoption" bindtap="openAdoption">
+        <text class="plaza-bento__emoji">💗</text>
+        <view class="plaza-bento__copy">
+          <text class="plaza-bento__title">爱心领养</text>
+          <text class="plaza-bento__sub">寻家 · 温暖转送</text>
+        </view>
+        <text class="plaza-bento__go">›</text>
+      </view>
     </view>
 
     <view wx:if="{{requiresLogin}}" class="plaza-empty">
@@ -74,12 +117,16 @@
         <view
           wx:for="{{leftCol}}"
           wx:key="id"
-          class="post-card"
+          class="post-card {{item.isPureWork ? 'post-card--work' : ''}}"
           data-id="{{item.id}}"
           bindtap="openDetail"
         >
-          <view class="post-card__media {{item.imgLoaded ? 'is-loaded' : 'is-loading'}}">
-            <view wx:if="{{!item.imgLoaded}}" class="plaza-paw-loader" aria-hidden="true">
+          <view
+            class="post-card__media {{item.isGif ? 'is-gif is-loaded js-gif-card' : (item.imgLoaded ? 'is-loaded' : 'is-loading')}}"
+            style="aspect-ratio: {{item.mediaAspectCss}};"
+            data-id="{{item.id}}"
+          >
+            <view wx:if="{{!item.isGif && !item.imgLoaded}}" class="plaza-paw-loader" aria-hidden="true">
               <view class="plaza-paw-loader__toe plaza-paw-loader__toe--1"></view>
               <view class="plaza-paw-loader__toe plaza-paw-loader__toe--2"></view>
               <view class="plaza-paw-loader__toe plaza-paw-loader__toe--3"></view>
@@ -87,28 +134,53 @@
               <view class="plaza-paw-loader__pad"></view>
             </view>
             <image
+              wx:if="{{item.isGif}}"
+              class="post-card__gif"
+              src="{{playingGifMap[item.id] ? (item.coverUrl || defaultAvatar) : (item.coverPosterUrl || item.coverUrl || defaultAvatar)}}"
+              mode="aspectFit"
+              show-menu-by-longpress="true"
+            />
+            <image
+              wx:else
               class="post-card__img {{item.imgLoaded ? 'is-loaded' : 'is-loading'}}"
               src="{{item.coverUrl || defaultAvatar}}"
-              mode="widthFix"
+              mode="aspectFill"
               lazy-load="true"
               data-id="{{item.id}}"
               bindload="onPostImgLoad"
               binderror="onPostImgLoad"
             />
-            <view class="post-card__cat-tag">
-              <text>🐾 {{item.cat.name}}</text>
+            <view wx:if="{{item.isGif}}" class="post-card__gif-badge">GIF</view>
+            <view wx:elif="{{item.postType === 'goodie' && item.goodieMeta}}" class="post-card__goodie-badge post-card__goodie-badge--{{item.verdictTone}}">
+              {{item.goodieMeta.verdict || '亲测好物'}}
+            </view>
+            <view wx:elif="{{item.isPureWork}}" class="post-card__work-badge">✦ 喵作</view>
+            <view wx:if="{{item.postType !== 'goodie'}}" class="post-card__cat-tag">
+              <view class="ui-paw-icon ui-paw-icon--sm post-card__cat-paw"></view>
+              <text>{{item.cat.name}}</text>
             </view>
           </view>
-          <view class="post-card__body">
-            <text class="post-card__title">{{item.title}}</text>
-            <view class="post-card__foot">
+          <view class="post-card__body {{item.isPureWork ? 'post-card__body--compact' : ''}}">
+            <text wx:if="{{!item.isPureWork}}" class="post-card__title">{{item.title}}</text>
+            <view wx:if="{{item.postType === 'goodie' && item.goodieMeta}}" class="post-card__goodie-strip">
+              <text class="post-card__goodie-cat">{{item.goodieMeta.category}}</text>
+              <text class="post-card__goodie-name">{{item.goodieMeta.name}}</text>
+            </view>
+            <view wx:elif="{{!item.isPureWork && item.primaryTag}}" class="post-card__tag">#{{item.primaryTag}}</view>
+            <view class="post-card__foot {{item.isPureWork ? 'post-card__foot--compact' : ''}}">
               <view class="post-card__author">
                 <image class="post-card__avatar" src="{{item.author.avatarUrl || item.cat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
                 <text class="post-card__name">{{item.author.nickname}}</text>
               </view>
-              <view class="post-card__like {{item.liked ? 'is-liked' : ''}}" data-id="{{item.id}}" catchtap="onToggleLike">
-                <text class="post-card__heart">{{item.liked ? '♥' : '♡'}}</text>
-                <text class="post-card__count">{{item.likeCount}}</text>
+              <view class="post-card__metrics">
+                <view wx:if="{{item.commentCount > 0}}" class="post-card__cm">
+                  <text class="post-card__cm-icon">💬</text>
+                  <text class="post-card__count">{{item.commentCount}}</text>
+                </view>
+                <view class="post-card__like {{item.liked ? 'is-liked' : ''}}" data-id="{{item.id}}" catchtap="onToggleLike">
+                  <text class="post-card__heart">{{item.liked ? '♥' : '♡'}}</text>
+                  <text class="post-card__count">{{item.likeCount}}</text>
+                </view>
               </view>
             </view>
           </view>
@@ -119,12 +191,16 @@
         <view
           wx:for="{{rightCol}}"
           wx:key="id"
-          class="post-card"
+          class="post-card {{item.isPureWork ? 'post-card--work' : ''}}"
           data-id="{{item.id}}"
           bindtap="openDetail"
         >
-          <view class="post-card__media {{item.imgLoaded ? 'is-loaded' : 'is-loading'}}">
-            <view wx:if="{{!item.imgLoaded}}" class="plaza-paw-loader" aria-hidden="true">
+          <view
+            class="post-card__media {{item.isGif ? 'is-gif is-loaded js-gif-card' : (item.imgLoaded ? 'is-loaded' : 'is-loading')}}"
+            style="aspect-ratio: {{item.mediaAspectCss}};"
+            data-id="{{item.id}}"
+          >
+            <view wx:if="{{!item.isGif && !item.imgLoaded}}" class="plaza-paw-loader" aria-hidden="true">
               <view class="plaza-paw-loader__toe plaza-paw-loader__toe--1"></view>
               <view class="plaza-paw-loader__toe plaza-paw-loader__toe--2"></view>
               <view class="plaza-paw-loader__toe plaza-paw-loader__toe--3"></view>
@@ -132,28 +208,53 @@
               <view class="plaza-paw-loader__pad"></view>
             </view>
             <image
+              wx:if="{{item.isGif}}"
+              class="post-card__gif"
+              src="{{playingGifMap[item.id] ? (item.coverUrl || defaultAvatar) : (item.coverPosterUrl || item.coverUrl || defaultAvatar)}}"
+              mode="aspectFit"
+              show-menu-by-longpress="true"
+            />
+            <image
+              wx:else
               class="post-card__img {{item.imgLoaded ? 'is-loaded' : 'is-loading'}}"
               src="{{item.coverUrl || defaultAvatar}}"
-              mode="widthFix"
+              mode="aspectFill"
               lazy-load="true"
               data-id="{{item.id}}"
               bindload="onPostImgLoad"
               binderror="onPostImgLoad"
             />
-            <view class="post-card__cat-tag">
-              <text>🐾 {{item.cat.name}}</text>
+            <view wx:if="{{item.isGif}}" class="post-card__gif-badge">GIF</view>
+            <view wx:elif="{{item.postType === 'goodie' && item.goodieMeta}}" class="post-card__goodie-badge post-card__goodie-badge--{{item.verdictTone}}">
+              {{item.goodieMeta.verdict || '亲测好物'}}
+            </view>
+            <view wx:elif="{{item.isPureWork}}" class="post-card__work-badge">✦ 喵作</view>
+            <view wx:if="{{item.postType !== 'goodie'}}" class="post-card__cat-tag">
+              <view class="ui-paw-icon ui-paw-icon--sm post-card__cat-paw"></view>
+              <text>{{item.cat.name}}</text>
             </view>
           </view>
-          <view class="post-card__body">
-            <text class="post-card__title">{{item.title}}</text>
-            <view class="post-card__foot">
+          <view class="post-card__body {{item.isPureWork ? 'post-card__body--compact' : ''}}">
+            <text wx:if="{{!item.isPureWork}}" class="post-card__title">{{item.title}}</text>
+            <view wx:if="{{item.postType === 'goodie' && item.goodieMeta}}" class="post-card__goodie-strip">
+              <text class="post-card__goodie-cat">{{item.goodieMeta.category}}</text>
+              <text class="post-card__goodie-name">{{item.goodieMeta.name}}</text>
+            </view>
+            <view wx:elif="{{!item.isPureWork && item.primaryTag}}" class="post-card__tag">#{{item.primaryTag}}</view>
+            <view class="post-card__foot {{item.isPureWork ? 'post-card__foot--compact' : ''}}">
               <view class="post-card__author">
                 <image class="post-card__avatar" src="{{item.author.avatarUrl || item.cat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
                 <text class="post-card__name">{{item.author.nickname}}</text>
               </view>
-              <view class="post-card__like {{item.liked ? 'is-liked' : ''}}" data-id="{{item.id}}" catchtap="onToggleLike">
-                <text class="post-card__heart">{{item.liked ? '♥' : '♡'}}</text>
-                <text class="post-card__count">{{item.likeCount}}</text>
+              <view class="post-card__metrics">
+                <view wx:if="{{item.commentCount > 0}}" class="post-card__cm">
+                  <text class="post-card__cm-icon">💬</text>
+                  <text class="post-card__count">{{item.commentCount}}</text>
+                </view>
+                <view class="post-card__like {{item.liked ? 'is-liked' : ''}}" data-id="{{item.id}}" catchtap="onToggleLike">
+                  <text class="post-card__heart">{{item.liked ? '♥' : '♡'}}</text>
+                  <text class="post-card__count">{{item.likeCount}}</text>
+                </view>
               </view>
             </view>
           </view>

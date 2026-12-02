@@ -1,0 +1,123 @@
+<view class="guide-page">
+  <page-header title="新手地图" subtitle="言喵全功能图文奇遇指南" />
+
+  <!-- 顶部探索进度总览卡 -->
+  <view class="guide-hero">
+    <view class="guide-hero__top">
+      <view class="guide-hero__copy">
+        <text class="guide-hero__eyebrow">MEOW ADVENTURE MAP</text>
+        <text class="guide-hero__title">6 大站点，玩转言喵小宇宙</text>
+        <text class="guide-hero__sub">图文速览全部核心玩法，点任意站点即可一键直达体验</text>
+      </view>
+      <image class="guide-hero__logo" src="{{heroLogo}}" mode="aspectFit" />
+    </view>
+
+    <view class="guide-progress">
+      <view class="guide-progress__head">
+        <text class="guide-progress__label">🗺️ 我的探索足迹</text>
+        <text class="guide-progress__num">已点亮 {{unlockedCount}} / {{totalCount}} 站</text>
+      </view>
+      <view class="guide-progress__track">
+        <view class="guide-progress__fill" style="width: {{progressPercent}}%;"></view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 6 大核心功能站点冒险路线图 -->
+  <view class="roadmap">
+    <view wx:for="{{stations}}" wx:key="id" class="station-row">
+      <!-- 左侧虚线轨与站点编号节点 -->
+      <view class="station-rail">
+        <view class="station-node station-node--{{item.theme}} {{item.unlocked ? 'is-unlocked' : ''}}">
+          <text>{{item.unlocked ? '✓' : item.step}}</text>
+        </view>
+        <view wx:if="{{index < stations.length - 1}}" class="station-line"></view>
+      </view>
+
+      <!-- 右侧图文功能卡片 -->
+      <view class="station-card station-card--{{item.theme}}" data-id="{{item.id}}" data-url="{{item.url}}" bindtap="onStationTap">
+        <view class="station-card__head">
+          <view class="station-card__visual station-card__visual--{{item.theme}}">
+            <image class="station-card__img" src="{{item.image}}" mode="aspectFit" lazy-load="true" />
+          </view>
+          <view class="station-card__titles">
+            <view class="station-card__title-row">
+              <text class="station-card__title">{{item.title}}</text>
+              <text wx:if="{{item.unlocked}}" class="station-card__done">已点亮</text>
+            </view>
+            <text class="station-card__sub">{{item.subtitle}}</text>
+          </view>
+        </view>
+
+        <text class="station-card__desc">{{item.desc}}</text>
+
+        <view class="station-card__chips">
+          <text wx:for="{{item.highlights}}" wx:for-item="chip" wx:key="*this" class="station-chip">{{chip}}</text>
+        </view>
+
+        <view class="station-card__foot">
+          <text class="station-card__step-tag">第 {{item.step}} 站</text>
+          <view class="station-card__cta station-card__cta--{{item.theme}}">
+            <text>{{item.cta}}</text>
+            <text class="station-card__arrow">›</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 全部玩法全景图鉴（4 大分区 × 22 项玩法一键直达） -->
+  <view class="atlas-section">
+    <view class="atlas-head">
+      <text class="atlas-head__title">🧭 全部玩法全景图鉴</text>
+      <text class="atlas-head__sub">点任意玩法图标即可直接进入</text>
+    </view>
+
+    <view wx:for="{{playGroups}}" wx:key="key" class="atlas-group">
+      <view class="atlas-group__head">
+        <text class="atlas-group__title">{{item.title}}</text>
+        <text class="atlas-group__sub">{{item.sub}}</text>
+      </view>
+      <view class="atlas-grid">
+        <view
+          wx:for="{{item.items}}"
+          wx:for-item="play"
+          wx:key="key"
+          class="atlas-item"
+          data-url="{{play.url}}"
+          bindtap="onPlayItemTap"
+        >
+          <view class="atlas-item__icon-box">
+            <image class="atlas-item__icon" src="{{play.icon}}" mode="aspectFit" lazy-load="true" />
+          </view>
+          <view class="atlas-item__copy">
+            <text class="atlas-item__title">{{play.title}}</text>
+            <text class="atlas-item__desc">{{play.desc}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 隐藏小技巧速查卡 -->
+  <view class="tips-card">
+    <view class="tips-card__head">
+      <text class="tips-card__title">✨ 贴心交互小技巧</text>
+      <text class="tips-card__sub">知道这些体验更顺手</text>
+    </view>
+    <view class="tips-list">
+      <view wx:for="{{tips}}" wx:key="title" class="tip-item">
+        <text class="tip-item__icon">{{item.icon}}</text>
+        <view class="tip-item__copy">
+          <text class="tip-item__title">{{item.title}}</text>
+          <text class="tip-item__desc">{{item.desc}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 底部重看新手引导入口 -->
+  <view class="guide-footer">
+    <view class="guide-replay-btn" bindtap="replayOnboarding">↺ 重新体验首页聚光灯交互引导</view>
+  </view>
+</view>

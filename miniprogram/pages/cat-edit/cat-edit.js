@@ -361,11 +361,21 @@ Page({
       adapter.showToast('先给它起个可爱的名字吧');
       return;
     }
-    if (step === 4 && form.weight) {
-      const check = validateWeight(form.weight);
-      if (!check.ok) {
-        adapter.showToast(check.message);
+    if (step === 4) {
+      if (!form.breed.trim()) {
+        adapter.showToast('请先选择猫咪品种');
         return;
+      }
+      if (!form.gender) {
+        adapter.showToast('请先选择猫咪性别');
+        return;
+      }
+      if (form.weight) {
+        const check = validateWeight(form.weight);
+        if (!check.ok) {
+          adapter.showToast(check.message);
+          return;
+        }
       }
     }
     if (step < TOTAL_STEPS) {
@@ -694,6 +704,14 @@ Page({
       adapter.showToast('请先填写猫咪名字');
       return;
     }
+    if (!form.breed.trim()) {
+      adapter.showToast('请先选择猫咪品种');
+      return;
+    }
+    if (!form.gender) {
+      adapter.showToast('请先选择猫咪性别');
+      return;
+    }
     const weightCheck = validateWeight(form.weight);
     if (!weightCheck.ok) {
       adapter.showToast(weightCheck.message);
@@ -738,7 +756,7 @@ Page({
       };
       storage.mergeCatLocal(savedCat.id, { ...savedCat, ...localPatch });
       if (api.isLoggedIn() && (localPatch.humanRole || localPatch.speechStyle || localPatch.catchphrase) && api.savePersona) {
-        await api.savePersona(savedCat.id, { speechStyle: localPatch.speechStyle, catchphrase: localPatch.catchphrase, promptSnippet: localPatch.humanRole, status: 'confirmed' }).catch(() => {});
+        await api.savePersona(savedCat.id, { pastLifeRole: localPatch.humanRole, speechStyle: localPatch.speechStyle, catchphrase: localPatch.catchphrase, promptSnippet: localPatch.humanRole, status: 'confirmed' }).catch(() => {});
       }
       const cats = api.isLoggedIn() ? getActiveCats(await api.syncCats()) : getActiveCats(storage.getCats());
       const mergedCats = cats.map((cat) => cat.id === savedCat.id ? { ...cat, ...savedCat, ...localPatch } : cat);

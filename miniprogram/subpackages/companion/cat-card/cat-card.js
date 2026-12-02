@@ -78,7 +78,7 @@ Page({
 
   async prepareQrCode() {
     if (!this.data.cat || !api.isLoggedIn() || typeof api.createCatShareQr !== 'function') {
-      this.setData({ qrLoading: false, qrError: '登录后可添加扫码查看入口' });
+      this.setData({ qrLoading: false, qrError: '' });
       return;
     }
     this.setData({ qrLoading: true, qrError: '' });
@@ -87,15 +87,42 @@ Page({
       const qrPath = await adapter.writeBase64File(result.qrDataUrl, 'png');
       this.setData({ qrPath, qrLoading: false, qrError: '', shareCode: result.shareCode });
     } catch (error) {
-      this.setData({ qrLoading: false, qrError: error.message || '扫码入口暂时不可用' });
+      const rawMsg = String(error?.message || '');
+      const isEntityLimit = /personal entity|not verified|41030|45009|invalid page/i.test(rawMsg);
+      this.setData({
+        qrLoading: false,
+        qrError: isEntityLimit ? '' : '扫码入口暂不可用，已为你生成专属印章版喵卡片'
+      });
     }
   },
 
   async resolvePhotoPath(cat) {
-    const source = cat?.photos?.find((photo) => photo.isCover)?.path || cat?.photos?.[0]?.path || cat?.avatar || this.data.assets.fallbackCat;
-    if (!isRemotePath(source)) return source;
-    const result = await adapter.downloadFile(source, { extension: 'jpg' });
-    return result.tempFilePath || source;
+    const candidates = [
+      cat?.lifePhotos?.[0]?.url,
+      cat?.avatar3d,
+      cat?.photos?.find((photo) => photo.isCover)?.path,
+      cat?.photos?.[0]?.path,
+      cat?.avatar,
+      this.data.assets.fallbackCat
+    ].filter(Boolean);
+
+    for (const source of candidates) {
+      try {
+        let localPath = source;
+        if (isRemotePath(source)) {
+          const result = await adapter.downloadFile(source, { extension: 'jpg' });
+          localPath = result.tempFilePath || '';
+        }
+        if (!localPath) continue;
+        const info = await adapter.getImageInfo(localPath);
+        if (info && info.width > 0 && info.height > 0) {
+          return { path: localPath, info };
+        }
+      } catch (error) {
+        // 尝试下一张可用图片
+      }
+    }
+    throw new Error('猫咪照片暂时无法读取，请稍后重试');
   },
 
   async resolveLogoPath() {
@@ -117,9 +144,8 @@ Page({
     try {
       const context = adapter.createCanvasContext('cat-card-canvas', this);
       if (!context) throw new Error('当前版本暂不支持喵卡片生成');
-      const photoPath = await this.resolvePhotoPath(this.data.cat);
-      const photoInfo = await adapter.getImageInfo(photoPath);
-      const logoPath = this.data.qrPath ? await this.resolveLogoPath() : '';
+      const { path: photoPath, info: photoInfo } = await this.resolvePhotoPath(this.data.cat);
+      const logoPath = await this.resolveLogoPath().catch(() => '');
       const photoHeight = 560;
       const imageRect = cropDrawRect(photoInfo, CARD_WIDTH, photoHeight);
 
@@ -127,7 +153,7 @@ Page({
       context.setFillStyle('#edf4ff');
       context.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
       context.drawImage(photoPath, imageRect.cropX, imageRect.cropY, imageRect.cropWidth, imageRect.cropHeight, 0, 0, CARD_WIDTH, photoHeight);
-      context.setGlobalAlpha(0.18);
+      context.setGlobalAlpha(0.12);
       context.setFillStyle('#27305b');
       context.fillRect(0, 0, CARD_WIDTH, photoHeight);
       context.setGlobalAlpha(1);
@@ -141,9 +167,9 @@ Page({
       this.drawText(context, compactText(this.data.cat.humanProfile?.role, '家里的小主角', 20), 48, photoHeight + 158, 23, '#d84e80');
       this.drawText(context, `${compactText(this.data.cat.ageText, '年龄未记录', 16)}  ·  ${compactText(this.data.cat.birthday, '生日待补充', 16)}`, 48, photoHeight + 198, 21, '#69738d');
 
-      const traits = compactText(this.data.cat.traits, '性格待补充', 28);
-      const likes = compactText(Array.isArray(this.data.cat.likes) ? this.data.cat.likes.join('、') : this.data.cat.likes, '还没有记录', 24);
-      const dislikes = compactText(Array.isArray(this.data.cat.dislikes) ? this.data.cat.dislikes.join('、') : this.data.cat.dislikes, '还没有记录', 24);
+      const traits = compactText(this.data.cat.traits || this.data.cat.personality, '性格待补充', 24);
+      const likes = compactText(Array.isArray(this.data.cat.likes) ? this.data.cat.likes.join('、') : this.data.cat.likes, '还没有记录', 22);
+      const dislikes = compactText(Array.isArray(this.data.cat.dislikes) ? this.data.cat.dislikes.join('、') : this.data.cat.dislikes, '还没有记录', 22);
       this.drawText(context, '猫格', 48, photoHeight + 258, 20, '#f66e9c');
       this.drawText(context, traits, 112, photoHeight + 258, 21, '#3d2a72');
       this.drawText(context, `喜欢  ${likes}`, 48, photoHeight + 304, 20, '#69738d');
@@ -167,14 +193,33 @@ Page({
           context.drawImage(logoPath, centerX - 18, centerY - 18, 36, 36);
         }
         this.drawText(context, '扫码看完整档案', 524, photoHeight + 294, 18, '#69738d');
+      } else {
+        // 无官方小程序码时，绘制精致的「言喵认证印章」保持构图完整美观
+        const cx = 612;
+        const cy = photoHeight + 162;
+        context.setFillStyle('#edf4ff');
+        context.beginPath();
+        context.arc(cx, cy, 74, 0, Math.PI * 2);
+        context.fill();
+        context.setStrokeStyle('#78b4fb');
+        context.setLineWidth(4);
+        context.beginPath();
+        context.arc(cx, cy, 66, 0, Math.PI * 2);
+        context.stroke();
+        if (logoPath) {
+          context.drawImage(logoPath, cx - 34, cy - 38, 68, 68);
+        }
+        this.drawText(context, '言喵认证档案', 558, photoHeight + 266, 18, '#5b7db8');
       }
       this.drawText(context, '言喵 · 和猫一起，把日子过得可爱一点。', 48, CARD_HEIGHT - 34, 18, '#a0a1b0');
 
       const cardPath = await new Promise((resolve, reject) => {
         context.draw(false, () => {
-          adapter.canvasToTempFilePath({ canvasId: 'cat-card-canvas', x: 0, y: 0, width: CARD_WIDTH, height: CARD_HEIGHT, destWidth: CARD_WIDTH, destHeight: CARD_HEIGHT, fileType: 'jpg', quality: 0.94 })
-            .then((result) => resolve(result.tempFilePath || ''))
-            .catch(reject);
+          setTimeout(() => {
+            adapter.canvasToTempFilePath({ canvasId: 'cat-card-canvas', x: 0, y: 0, width: CARD_WIDTH, height: CARD_HEIGHT, destWidth: CARD_WIDTH, destHeight: CARD_HEIGHT, fileType: 'jpg', quality: 0.94 })
+              .then((result) => resolve(result.tempFilePath || ''))
+              .catch(reject);
+          }, 80);
         });
       });
       if (!cardPath) throw new Error('喵卡片生成失败，请重试');

@@ -1,5 +1,5 @@
 <view class="bonds-page">
-  <page-header title="猫咪亲密关系" subtitle="在喵广场结识同好，给主子缔结专属羁绊" />
+  <page-header title="猫咪亲密关系" subtitle="在喵星球或喵广场结识同好，给主子缔结专属羁绊" />
 
   <!-- 顶部羁绊概览卡 -->
   <view class="bonds-hero">
@@ -14,7 +14,7 @@
         <text class="bonds-hero__label">待确认邀请</text>
       </view>
     </view>
-    <view class="bonds-hero__btn" bindtap="goPlaza">去喵广场结识新喵 ›</view>
+    <view class="bonds-hero__btn" bindtap="goDirectory">🪐 去喵星球结识新喵 ›</view>
   </view>
 
   <!-- 收到的亲密邀请 -->
@@ -67,8 +67,11 @@
     <view wx:elif="{{!filteredAccepted.length}}" class="bonds-empty-card">
       <text class="bonds-empty-card__emoji">💞</text>
       <text class="bonds-empty-card__title">还没有绑定亲密关系哦</text>
-      <text class="bonds-empty-card__desc">去喵广场逛逛大家发布的猫咪作品，遇到喜欢的喵就可以发起 CP / 闺蜜 / 干饭邻居绑定啦</text>
-      <button class="bonds-empty-card__btn" bindtap="goPlaza">去喵广场逛逛</button>
+      <text class="bonds-empty-card__desc">去喵星球发现更多 3D 小喵，或在喵广场刷刷大家的作品，遇到喜欢的喵就可以发起 CP / 闺蜜 / 干饭邻居绑定啦</text>
+      <view class="bonds-empty-card__actions">
+        <button class="bonds-empty-card__btn" bindtap="goDirectory">🪐 去喵星球逛逛</button>
+        <button class="bonds-empty-card__btn bonds-empty-card__btn--ghost" bindtap="goPlaza">✨ 去喵广场刷作品</button>
+      </view>
     </view>
 
     <view wx:else class="bond-list">
@@ -179,6 +182,29 @@
       <view wx:if="{{activeCardBond.message}}" class="cat-id-card__oath">
         <text class="cat-id-card__oath-label">结伴契约宣言</text>
         <text class="cat-id-card__oath-text">“{{activeCardBond.message}}”</text>
+      </view>
+
+      <!-- 差异化布局：亲密伙伴名片采用「紧凑 4 宫格真实快照」 -->
+      <view wx:if="{{activeCardBond.partnerCat.lifePhotos && activeCardBond.partnerCat.lifePhotos.length}}" class="cat-id-card__life">
+        <view class="cat-id-card__life-head">
+          <text class="cat-id-card__works-title">📷 它的真实生活照</text>
+          <text class="cat-id-card__life-all" bindtap="openPartnerAlbum">全部 {{activeCardBond.partnerCat.lifePhotoCount}} 张 ›</text>
+        </view>
+        <view class="cat-id-card__life-grid">
+          <view
+            wx:for="{{activeCardBond.partnerCat.lifePhotos}}"
+            wx:key="id"
+            wx:if="{{index < 4}}"
+            class="cat-id-card__life-tile"
+            data-url="{{item.url}}"
+            bindtap="{{index === 3 && activeCardBond.partnerCat.lifePhotoCount > 4 ? 'openPartnerAlbum' : 'previewPartnerLifePhoto'}}"
+          >
+            <image class="cat-id-card__life-img" src="{{item.url}}" mode="aspectFill" />
+            <view wx:if="{{index === 3 && activeCardBond.partnerCat.lifePhotoCount > 4}}" class="cat-id-card__life-more">
+              +{{activeCardBond.partnerCat.lifePhotoCount - 4}}
+            </view>
+          </view>
+        </view>
       </view>
 
       <!-- 它在广场发布的最近作品 -->

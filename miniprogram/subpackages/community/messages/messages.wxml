@@ -1,0 +1,134 @@
+<view class="msg-page" bindtap="onPageTap">
+  <page-header title="消息中心" subtitle="赞评互动 · 结交好感 · 互助留言 · 官方通知" />
+
+  <!-- 1. 分类导航条 -->
+  <scroll-view class="msg-tabs-scroll" scroll-x="true" enable-flex="true" show-scrollbar="{{false}}">
+    <view class="msg-tabs">
+      <view
+        wx:for="{{tabs}}"
+        wx:key="key"
+        class="msg-tab {{activeCategory === item.key ? 'is-active' : ''}}"
+        data-key="{{item.key}}"
+        bindtap="onSelectCategory"
+      >
+        <text class="msg-tab__label">{{item.label}}</text>
+        <text wx:if="{{item.unread > 0}}" class="msg-tab__dot">{{item.unread > 99 ? '99+' : item.unread}}</text>
+        <view wx:if="{{activeCategory === item.key}}" class="msg-tab__bar"></view>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 2. 快捷管理栏（全部已读 / 清理已读） -->
+  <view class="msg-toolbar" wx:if="{{loggedIn}}">
+    <text class="msg-toolbar__stat">{{unread.total > 0 ? '共有 ' + unread.total + ' 条未读消息' : '所有消息都已读完啦'}}</text>
+    <view class="msg-toolbar__actions">
+      <text wx:if="{{unread.total > 0}}" class="msg-toolbar__btn" bindtap="onReadAll">✓ 全部已读</text>
+      <text wx:if="{{items.length}}" class="msg-toolbar__btn msg-toolbar__btn--muted" bindtap="onClearRead">清理已读</text>
+    </view>
+  </view>
+
+  <!-- 3. 未登录 / 加载中 / 空态 / 消息列表 -->
+  <view wx:if="{{!loggedIn}}" class="msg-empty">
+    <text class="msg-empty__emoji">🔔</text>
+    <text class="msg-empty__title">登录后查看你的消息</text>
+    <text class="msg-empty__desc">作品赞评、猫咪结伴申请、喵星球好感与官方通知都会集中展示在这里</text>
+    <button class="msg-empty__btn" bindtap="openLogin">立即登录</button>
+  </view>
+
+  <view wx:elif="{{loading && !items.length}}" class="msg-loading">正在读取消息…</view>
+
+  <view wx:elif="{{!items.length}}" class="msg-empty">
+    <text class="msg-empty__emoji">📭</text>
+    <text class="msg-empty__title">当前分类暂无消息</text>
+    <text class="msg-empty__desc">去喵广场晒晒主子或逛逛喵星球，很快就会收到新动态啦</text>
+  </view>
+
+  <view wx:else class="msg-list">
+    <view
+      wx:for="{{items}}"
+      wx:key="id"
+      class="msg-swipe-row {{item.isUnread ? 'is-unread' : ''}}"
+    >
+      <!-- 右滑露出的左侧红色删除按钮 -->
+      <view
+        wx:if="{{item.swipeOffset > 0}}"
+        class="msg-swipe-del msg-swipe-del--left"
+        data-id="{{item.id}}"
+        catchtap="onDeleteMessage"
+      >
+        <text class="msg-swipe-del__text">删除</text>
+      </view>
+
+      <!-- 左滑露出的右侧红色删除按钮 -->
+      <view
+        wx:if="{{item.swipeOffset < 0}}"
+        class="msg-swipe-del msg-swipe-del--right"
+        data-id="{{item.id}}"
+        catchtap="onDeleteMessage"
+      >
+        <text class="msg-swipe-del__text">删除</text>
+      </view>
+
+      <!-- 可滑动消息卡片主体 -->
+      <view
+        class="msg-card {{item.isUnread ? 'is-unread' : ''}} {{item.isSwiping ? 'is-swiping' : ''}}"
+        style="transform: translate3d({{item.swipeOffset || 0}}px, 0, 0);"
+        data-id="{{item.id}}"
+        bindtouchstart="onCardTouchStart"
+        bindtouchmove="onCardTouchMove"
+        bindtouchend="onCardTouchEnd"
+        bindtouchcancel="onCardTouchEnd"
+        catchtap="onTapMessage"
+      >
+        <view class="msg-card__left">
+          <image wx:if="{{item.actor && item.actor.avatarUrl}}" class="msg-card__avatar" src="{{item.actor.avatarUrl}}" mode="aspectFill" />
+          <view wx:else class="msg-card__icon msg-card__icon--{{item.category}}">{{item.iconEmoji}}</view>
+          <view wx:if="{{item.isUnread}}" class="msg-card__unread-dot"></view>
+        </view>
+
+        <view class="msg-card__body">
+          <view class="msg-card__top">
+            <text class="msg-card__cat msg-card__cat--{{item.category}}">{{item.categoryLabel}}</text>
+            <text class="msg-card__time">{{item.timeLabel}}</text>
+          </view>
+          <text class="msg-card__title">{{item.title}}</text>
+          <text wx:if="{{item.body}}" class="msg-card__desc">{{item.body}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{loadingMore}}" class="msg-footer">加载更多消息中…</view>
+  <view wx:elif="{{items.length && !hasMore}}" class="msg-footer">— 滑动消息可删除 · 已展示全部消息 —</view>
+
+  <!-- 4. 消息完整内容详情弹窗 -->
+  <view wx:if="{{detailMessage}}" class="msg-modal-mask" catchtap="closeDetailModal" catchtouchmove="noop">
+    <view class="msg-modal" catchtap="noop">
+      <view class="msg-modal__header">
+        <view class="msg-modal__meta">
+          <text class="msg-card__cat msg-card__cat--{{detailMessage.category}}">{{detailMessage.categoryLabel}}</text>
+          <text class="msg-modal__time">{{detailMessage.fullTimeLabel}}</text>
+        </view>
+        <view class="msg-modal__close" bindtap="closeDetailModal">×</view>
+      </view>
+
+      <view wx:if="{{detailMessage.actor && detailMessage.actor.nickname}}" class="msg-modal__actor">
+        <image wx:if="{{detailMessage.actor.avatarUrl}}" class="msg-modal__avatar" src="{{detailMessage.actor.avatarUrl}}" mode="aspectFill" />
+        <view wx:else class="msg-modal__avatar-fallback">{{detailMessage.iconEmoji}}</view>
+        <text class="msg-modal__actor-name">{{detailMessage.actor.nickname}}</text>
+      </view>
+
+      <text class="msg-modal__title">{{detailMessage.title}}</text>
+
+      <scroll-view class="msg-modal__body-scroll" scroll-y="true">
+        <text class="msg-modal__body" user-select="true">{{detailMessage.body || '暂无更多详细内容'}}</text>
+      </scroll-view>
+
+      <view class="msg-modal__actions">
+        <view class="msg-modal__btn msg-modal__btn--danger" data-id="{{detailMessage.id}}" bindtap="onDeleteFromDetail">删除消息</view>
+        <view wx:if="{{detailMessage.targetUrl}}" class="msg-modal__btn msg-modal__btn--primary" bindtap="onJumpFromDetail">{{detailMessage.actionLabel}}</view>
+        <view wx:else class="msg-modal__btn msg-modal__btn--primary" bindtap="closeDetailModal">我知道了</view>
+      </view>
+    </view>
+  </view>
+</view>

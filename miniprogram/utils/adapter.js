@@ -182,6 +182,15 @@ function createCanvasContext(id, page) {
   return host.createCanvasContext(id, page);
 }
 
+function getMenuButtonBoundingClientRect() {
+  if (typeof host.getMenuButtonBoundingClientRect !== 'function') return null;
+  try {
+    return host.getMenuButtonBoundingClientRect();
+  } catch (error) {
+    return null;
+  }
+}
+
 let recorderManager = null;
 let recorderPromise = null;
 
@@ -282,6 +291,7 @@ module.exports = {
   getLocation,
   createCameraContext,
   createCanvasContext,
+  getMenuButtonBoundingClientRect,
   recordAudio,
   stopRecording,
   readFileAsArrayBuffer,

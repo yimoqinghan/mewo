@@ -1,6 +1,8 @@
 import { query, withTransaction } from '../../db/pool.js';
 import { AppError, ok, errors } from '../../lib/errors.js';
 import { resolveAssetUrls, resolveUserAvatarUrl } from '../../services/assets.js';
+import { createNotification } from '../../services/notifications.js';
+import { loadLifePhotosPreviewMap } from '../../services/life-photos.js';
 
 export const BOND_TYPES = [
   { key: 'cp', label: '喵缘 CP', badge: '💞', desc: '灵魂伴侣 · 天生一对', theme: 'rose' },
@@ -85,10 +87,11 @@ async function hydrateBonds(rows, viewerUserId) {
     }
   });
 
-  const [assetMap, reqAvatars, tgtAvatars] = await Promise.all([
-    resolveAssetUrls(assetIds),
+  const [assetMap, reqAvatars, tgtAvatars, lifePhotoMap] = await Promise.all([
+    resolveAssetUrls(assetIds, { preview: true }),
     Promise.all(rows.map((r) => resolveUserAvatarUrl(r.req_user_avatar))),
-    Promise.all(rows.map((r) => resolveUserAvatarUrl(r.tgt_user_avatar)))
+    Promise.all(rows.map((r) => resolveUserAvatarUrl(r.tgt_user_avatar))),
+    loadLifePhotosPreviewMap(uniquePartnerCatIds, { perCat: 6 })
   ]);
 
   const postsByCat = new Map();
@@ -124,6 +127,7 @@ async function hydrateBonds(rows, viewerUserId) {
         };
 
     const partnerCatId = isRequester ? r.target_cat_id : r.requester_cat_id;
+    const partnerLife = lifePhotoMap.get(partnerCatId) || { total: 0, items: [] };
     const partnerCat = isRequester
       ? {
           id: r.target_cat_id,
@@ -137,6 +141,8 @@ async function hydrateBonds(rows, viewerUserId) {
           pastLifeRole: r.tgt_past_life_role || '',
           catchphrase: r.tgt_catchphrase || '',
           avatarUrl: r.tgt_cat_avatar_id ? (assetMap.get(r.tgt_cat_avatar_id) || '') : '',
+          lifePhotoCount: partnerLife.total,
+          lifePhotos: partnerLife.items,
           owner: {
             id: r.target_user_id,
             nickname: r.tgt_user_nickname || '言喵铲屎官',
@@ -156,6 +162,8 @@ async function hydrateBonds(rows, viewerUserId) {
           pastLifeRole: r.req_past_life_role || '',
           catchphrase: r.req_catchphrase || '',
           avatarUrl: r.req_cat_avatar_id ? (assetMap.get(r.req_cat_avatar_id) || '') : '',
+          lifePhotoCount: partnerLife.total,
+          lifePhotos: partnerLife.items,
           owner: {
             id: r.requester_user_id,
             nickname: r.req_user_nickname || '言喵铲屎官',
@@ -327,6 +335,19 @@ export default async function bondRoutes(app) {
             autoAccept ? new Date() : null
           ]
         );
+        if (!autoAccept) {
+          const actorName = request.user.display_name || '一位铲屎官';
+          createNotification({
+            userId: targetUserId,
+            category: 'social',
+            type: 'bond_request',
+            actorUserId: userId,
+            title: `${actorName} 发来亲密关系结伴申请 💞`,
+            body: message.trim() || `想与你家主子缔结专属亲密关系，快去查看确认吧~`,
+            refType: 'bond',
+            refId: inserted.rows[0].id
+          });
+        }
         return ok({
           id: inserted.rows[0].id,
           status: inserted.rows[0].status,
@@ -375,6 +396,17 @@ export default async function bondRoutes(app) {
            where id = $1`,
           [bondId]
         );
+        const actorName = request.user.display_name || '对方铲屎官';
+        createNotification({
+          userId: res.rows[0].requester_user_id,
+          category: 'social',
+          type: 'bond_accepted',
+          actorUserId: userId,
+          title: `${actorName} 同意了你的结伴邀请 🎉`,
+          body: '亲密关系已正式生效，快去每日贴贴提升亲密等级吧~',
+          refType: 'bond',
+          refId: bondId
+        });
         return ok({ id: bondId, status: 'accepted' });
       }
 

@@ -1,12 +1,94 @@
 const storage = require('../../utils/storage');
 const api = require('../../services/api');
 const adapter = require('../../utils/adapter');
+const sound = require('../../utils/sound');
 const { isLoggedIn, requireLogin } = require('../../utils/auth-guard');
 const { asset } = require('../../utils/assets');
 const { getActiveCats } = require('../../utils/cat-archive');
 const { decorateCat } = require('../../utils/cat-profile');
 
 const LIKE_STORAGE_KEY = 'ym_home_cat_likes';
+const ONBOARD_KEY = 'yanmiao_onboard_v1_done';
+
+function buildOnboardSteps(hasCats) {
+  const list = [];
+  if (!hasCats) {
+    list.push({
+      selector: '.stage-add-cta',
+      pad: 8,
+      radius: 28,
+      badge: '✨ 必做第 1 步 · 3D 专属小喵',
+      title: '先创建你的第一只 3D 小喵',
+      desc: '点这里上传一张主子照片，立即建立专属档案并一键生成可换装、会眨眼的 3D 立体小喵形象！',
+      actionLabel: '立即创建 3D 喵',
+      actionUrl: '/pages/cat-edit/cat-edit'
+    });
+  }
+  list.push(
+    {
+      selector: '.pet-ribbon',
+      pad: 6,
+      radius: 24,
+      badge: '🐾 猫咪身份条 & 3D 换装',
+      title: hasCats ? '管理主子档案与 3D 换装' : '随时切换多猫与记日程',
+      desc: hasCats
+        ? '点这里进入猫咪档案室，支持生成/更换 3D 立体形象、添加更多小喵与按月珍藏生活照，右侧角标可记日程。'
+        : '建好猫咪后，点这里查看完整档案、随时给 3D 小喵换装或添加多只主子，右侧小胶囊可记录疫苗与洗护日程。'
+    },
+    {
+      selector: '.hero-right-row',
+      pad: 6,
+      radius: 22,
+      badge: '🧰 工具箱 & 玩法',
+      title: '养猫护理工具与快捷玩法',
+      desc: '「工具箱」收纳疫苗、驱虫、体重、记账等 9 项健康工具；「玩法」可一键直达 AI 生图、贴纸与视频。'
+    },
+    {
+      selector: '.home-planet-orb',
+      pad: 6,
+      radius: 46,
+      badge: '🪐 悬浮黑猫星球',
+      title: '飞去喵星球邂逅同城小喵',
+      desc: '点击这颗旋转的小黑猫星球，即可左右滑结交全国同城小喵、查看 3D 护照卡并绑定亲密关系！'
+    },
+    {
+      selector: '.shutter-hero',
+      pad: 6,
+      radius: 26,
+      badge: '📸 AI 快门 · 拍一张',
+      title: '拍一张照，解锁 AI 喵作宇宙',
+      desc: '核心创作入口！上传或拍摄一张主子照片，一键生成异形大片、透明贴纸、循环 GIF 与沉浸喵视频。'
+    },
+    {
+      selector: '.bento-bar',
+      pad: 6,
+      radius: 22,
+      badge: '🧭 喵玩法库',
+      title: '全部 18+ 项玩法一键展开',
+      desc: '点这里随时打开全部玩法抽屉，还能进入「新手地图」查看完整图文指南与探索进度。'
+    },
+    {
+      componentId: '#homeBottomNav',
+      selector: '.js-nav-plaza',
+      pad: 8,
+      radius: 22,
+      badge: '🎡 喵广场',
+      title: '刷全服萌宠大片与亲测好物',
+      desc: '逛全服铲屎官晒出的 AI 喵作与萌宠日常，看猫粮/猫砂亲测避坑点评，顶部还可直达喵互助与爱心领养！'
+    },
+    {
+      componentId: '#homeBottomNav',
+      selector: '.js-nav-video',
+      pad: 8,
+      radius: 42,
+      badge: '🎬 喵视频 · 短视频流',
+      title: '上滑沉浸刷爆款喵视频',
+      desc: '点击底部热播小爪进入全屏竖屏短视频流：上滑秒切下一条、双击爆爱心，还能一键拍同款！'
+    }
+  );
+  const total = list.length;
+  return list.map((item, idx) => ({ ...item, step: `${idx + 1} / ${total}` }));
+}
 
 const pageAssets = {
   officialLogo: asset('design-webp/official-logo.webp'),
@@ -17,7 +99,9 @@ const pageAssets = {
   quickCamera: asset('submodule-icons-v2/create-camera.webp'),
   quickChat: asset('submodule-icons-v2/presence-chat.webp'),
   quickWorks: asset('submodule-icons-v2/create-works.webp'),
-  quickToolbox: asset('module-entries/play.webp')
+  quickFortune: asset('submodule-icons-v2/play-fortune.webp'),
+  quickToolbox: asset('module-entries/play.webp'),
+  meowPlanetIcon: asset('directory/meow-planet-blackcat.png')
 };
 
 const MORE_MENU_ITEMS = [
@@ -45,6 +129,7 @@ const TOOLBOX_ITEMS = [
   { key: 'emoji', title: '喵表情', icon: asset('submodule-icons-v2/create-emoji.webp') },
   { key: 'gif', title: 'GIF 动图', icon: asset('submodule-icons-v2/create-gif.webp') },
   { key: 'video', title: '喵视频', icon: asset('submodule-icons-v2/create-video.webp') },
+  { key: 'cat-directory', title: '喵星球', icon: asset('directory/meow-planet-blackcat.png') },
   { key: 'plaza', title: '喵广场', icon: asset('submodule-icons-v2/create-works.webp') },
   { key: 'notices', title: '喵互助', icon: asset('submodule-icons-v2/play-shop.webp') },
   { key: 'bonds', title: '亲密关系', icon: asset('submodule-icons-v2/presence-chat.webp') },
@@ -55,7 +140,8 @@ const TOOLBOX_ITEMS = [
   { key: 'fortune', title: '喵老仙', icon: asset('submodule-icons-v2/play-fortune.webp') },
   { key: 'cyber-blessing', title: '赛博祈福', icon: asset('design-webp/ui/cyber-blessing/wood-fish-generated.png') },
   { key: 'adoption', title: '爱心领养', icon: asset('design-webp/cat-home-cool-stand.webp') },
-  { key: 'welfare', title: '每日福利', icon: asset('submodule-icons-v2/play-shop.webp') }
+  { key: 'welfare', title: '每日福利', icon: asset('submodule-icons-v2/play-shop.webp') },
+  { key: 'guide', title: '新手地图', icon: asset('design-webp/official-logo.webp') }
 ];
 
 const PET_REPLIES = [
@@ -118,6 +204,13 @@ Page({
     catMeta: '添加你的第一只喵',
     catGenderSymbol: '',
     calendarBadgeText: '去建档',
+    unreadMsgCount: 0,
+    showPlanetTip: false,
+    showOnboarding: false,
+    onboardStep: 0,
+    onboardSteps: [],
+    spotlightRect: null,
+    tooltipPos: { top: 220, place: 'below', arrowLeft: 120 },
     likeCount: 0,
     likePulse: false,
     likeCombo: 0,
@@ -153,18 +246,69 @@ Page({
     const authed = isLoggedIn();
     this.setData({
       loggedIn: authed,
-      ...(authed ? {} : { showMoreMenu: false, showToolbox: false, showCareToolbox: false, showShareSheet: false })
+      ...(authed ? {} : { unreadMsgCount: 0, showMoreMenu: false, showToolbox: false, showCareToolbox: false, showShareSheet: false })
     });
     if (!authed) {
       this.stopTimers();
       return;
     }
+    if (!adapter.storageGet(ONBOARD_KEY, false) && !this.data.showOnboarding) {
+      clearTimeout(this._onboardTimer);
+      this._onboardTimer = setTimeout(() => {
+        if (!isLoggedIn()) return;
+        const steps = buildOnboardSteps((this.data.cats || []).length > 0);
+        this.setData({ onboardSteps: steps }, () => this.startSpotlightStep(0));
+      }, 320);
+    }
     this._refreshedAvatarIds = new Set();
     this.syncHomeData();
+    this.refreshUnreadMessages();
+    this.maybeShowPlanetTip();
     this.startBlinkLoop();
     api.syncCats().then(() => {
       this.syncHomeData();
     }).catch(() => {});
+  },
+
+  refreshUnreadMessages() {
+    if (!isLoggedIn() || typeof api.getUnreadNotificationCount !== 'function') return;
+    api.getUnreadNotificationCount().then((res) => {
+      const total = Number((res && res.unread && res.unread.total) || 0);
+      this.setData({ unreadMsgCount: total });
+    }).catch(() => {});
+  },
+
+  openMessages() {
+    if (!requireLogin({ toastText: '请先登录后查看消息' })) return;
+    adapter.navigateTo('/subpackages/community/messages/messages').catch(() => {});
+  },
+
+  maybeShowPlanetTip() {
+    const TIP_KEY = 'ym_planet_tip_seen_v1';
+    try {
+      if (adapter.getStorageSync(TIP_KEY)) return;
+      adapter.setStorageSync(TIP_KEY, '1');
+    } catch (e) {
+      return;
+    }
+    this.setData({ showPlanetTip: true });
+    clearTimeout(this.planetTipTimer);
+    this.planetTipTimer = setTimeout(() => {
+      this.setData({ showPlanetTip: false });
+    }, 3200);
+  },
+
+  openMeowPlanet() {
+    if (this.data.showPlanetTip) {
+      clearTimeout(this.planetTipTimer);
+      this.setData({ showPlanetTip: false });
+    }
+    adapter.navigateTo('/subpackages/community/cat-directory/cat-directory').catch(() => {});
+  },
+
+  openFortune() {
+    if (!requireLogin({ toastText: '请先登录后找喵大仙' })) return;
+    adapter.navigateTo('/subpackages/companion/fortune/fortune').catch(() => {});
   },
 
   openLogin() {
@@ -186,6 +330,7 @@ Page({
     clearTimeout(this.likePulseTimer);
     clearTimeout(this.likeComboTimer);
     clearTimeout(this.particleCleanTimer);
+    clearTimeout(this.planetTipTimer);
   },
 
   syncHomeData() {
@@ -508,6 +653,7 @@ Page({
     if (key === 'ai') return this.safeNavigate('/subpackages/creation/create/create');
     if (key === 'emoji' || key === 'gif') return this.safeNavigate(`/subpackages/creation/special-create/special-create?type=${key}`);
     if (key === 'video') return this.safeNavigate('/subpackages/creation/video-feed/video-feed', { animationType: 'none', animationDuration: 0 });
+    if (key === 'cat-directory') return this.safeNavigate('/subpackages/community/cat-directory/cat-directory');
     if (key === 'plaza') return this.safeNavigate('/subpackages/community/plaza/plaza');
     if (key === 'notices') return this.safeNavigate('/subpackages/community/notices/notices');
     if (key === 'bonds') return this.safeNavigate('/subpackages/community/bonds/bonds');
@@ -519,6 +665,107 @@ Page({
     if (key === 'cyber-blessing') return this.safeNavigate('/subpackages/companion/cyber-blessing/cyber-blessing');
     if (key === 'adoption') return this.safeNavigate('/subpackages/companion/adoption/adoption');
     if (key === 'welfare') return this.safeNavigate('/pages/welfare/welfare');
+    if (key === 'guide') return this.safeNavigate('/subpackages/companion/guide/guide');
+  },
+
+  startSpotlightStep(stepIndex) {
+    const steps = this.data.onboardSteps || [];
+    const step = steps[stepIndex];
+    if (!step) {
+      this.finishOnboarding();
+      return;
+    }
+    const sys = adapter.getSystemInfoSync ? adapter.getSystemInfoSync() : {};
+    const winW = Number(sys.windowWidth) || 375;
+    const winH = Number(sys.windowHeight) || 667;
+    const targetComp = step.componentId ? this.selectComponent(step.componentId) : null;
+    const query = targetComp ? adapter.createSelectorQuery().in(targetComp) : adapter.createSelectorQuery();
+    query.select(step.selector).boundingClientRect((rect) => {
+      if (!rect || !rect.width || !rect.height) {
+        // 若当前节点未渲染（极少数情况），自动跳至下一步
+        if (stepIndex + 1 < steps.length) {
+          this.startSpotlightStep(stepIndex + 1);
+        } else {
+          this.finishOnboarding();
+        }
+        return;
+      }
+      const pad = Number(step.pad) || 6;
+      const holeLeft = Math.max(4, Math.round(rect.left - pad));
+      const holeTop = Math.max(4, Math.round(rect.top - pad));
+      const holeW = Math.min(winW - holeLeft - 4, Math.round(rect.width + pad * 2));
+      const holeH = Math.round(rect.height + pad * 2);
+      const holeCenterX = holeLeft + holeW / 2;
+      const holeCenterY = holeTop + holeH / 2;
+
+      const cardMargin = 18;
+      const cardW = winW - cardMargin * 2;
+      const arrowLeft = Math.max(26, Math.min(cardW - 38, Math.round(holeCenterX - cardMargin - 8)));
+      const place = holeCenterY < winH * 0.54 ? 'below' : 'above';
+      const tooltipTop = place === 'below'
+        ? Math.min(winH - 220, holeTop + holeH + 16)
+        : Math.max(88, holeTop - 16);
+
+      this.setData({
+        showOnboarding: true,
+        onboardStep: stepIndex,
+        spotlightRect: {
+          left: holeLeft,
+          top: holeTop,
+          width: holeW,
+          height: holeH,
+          radius: step.radius || 20
+        },
+        tooltipPos: {
+          place,
+          top: tooltipTop,
+          bottom: place === 'above' ? Math.max(24, winH - holeTop + 16) : 0,
+          arrowLeft
+        }
+      });
+    }).exec();
+  },
+
+  nextOnboardStep() {
+    // 只要用户点击推进过引导，立即写入设备级已完成标记，即使中途退出也不会再次弹出
+    adapter.storageSet(ONBOARD_KEY, true);
+    const steps = this.data.onboardSteps || [];
+    const next = this.data.onboardStep + 1;
+    if (next < steps.length) {
+      sound.soft();
+      this.startSpotlightStep(next);
+    } else {
+      this.finishOnboarding();
+    }
+  },
+
+  onOnboardStepAction() {
+    const steps = this.data.onboardSteps || [];
+    const cur = steps[this.data.onboardStep];
+    if (!cur?.actionUrl) return;
+    sound.tap();
+    adapter.storageSet(ONBOARD_KEY, true);
+    this.setData({ showOnboarding: false, spotlightRect: null });
+    this.safeNavigate(cur.actionUrl);
+  },
+
+  skipOnboarding() {
+    sound.soft();
+    adapter.storageSet(ONBOARD_KEY, true);
+    this.setData({ showOnboarding: false, spotlightRect: null });
+  },
+
+  finishOnboarding() {
+    sound.pop();
+    adapter.storageSet(ONBOARD_KEY, true);
+    this.setData({ showOnboarding: false, spotlightRect: null });
+  },
+
+  openFullGuideFromOnboard() {
+    sound.tap();
+    adapter.storageSet(ONBOARD_KEY, true);
+    this.setData({ showOnboarding: false, spotlightRect: null });
+    this.safeNavigate('/subpackages/companion/guide/guide');
   },
 
   onToolboxIconLoad(event) {

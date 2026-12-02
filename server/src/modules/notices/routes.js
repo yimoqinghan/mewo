@@ -4,6 +4,7 @@ import { AppError, ok, errors } from '../../lib/errors.js';
 import { verifyAccessToken } from '../../lib/tokens.js';
 import { getUserById } from '../../services/identity.js';
 import { resolveAssetUrls, resolveUserAvatarUrl } from '../../services/assets.js';
+import { createNotification } from '../../services/notifications.js';
 
 export const NOTICE_TYPES = [
   { key: 'foster', label: '求寄养', badge: '🏠', theme: 'amber', desc: '短期出差/旅行寻找靠谱寄养家庭' },
@@ -41,7 +42,7 @@ async function ensureWelfareAccount(db, userId) {
   );
 }
 
-async function hydrateNotices(rows, viewerUserId = null) {
+async function hydrateNotices(rows, viewerUserId = null, { preview = false } = {}) {
   if (!rows.length) return [];
 
   const assetIds = [];
@@ -53,7 +54,7 @@ async function hydrateNotices(rows, viewerUserId = null) {
   });
 
   const [assetMap, authorAvatars] = await Promise.all([
-    resolveAssetUrls(assetIds),
+    resolveAssetUrls(assetIds, { preview }),
     Promise.all(rows.map((r) => resolveUserAvatarUrl(r.author_avatar_url)))
   ]);
 
@@ -163,7 +164,7 @@ export default async function noticeRoutes(app) {
 
     const hasMore = res.rows.length > limit;
     const sliced = hasMore ? res.rows.slice(0, limit) : res.rows;
-    const items = await hydrateNotices(sliced, viewer?.id || null);
+    const items = await hydrateNotices(sliced, viewer?.id || null, { preview: 'large' });
 
     const wallet = walletRes.rows.length
       ? {
@@ -374,7 +375,7 @@ export default async function noticeRoutes(app) {
 
         const result = await withTransaction(async (client) => {
           const nRes = await client.query(
-            'select id, user_id, status from community_notice where id = $1 for update',
+            'select id, user_id, title, status from community_notice where id = $1 for update',
             [noticeId]
           );
           if (!nRes.rows.length) throw errors.notFound('互助公告不存在');
@@ -393,8 +394,21 @@ export default async function noticeRoutes(app) {
             comment: inserted.rows[0],
             commentCount: Number(upd.rows[0].comment_count || 0),
             noticeOwnerId: nRes.rows[0].user_id,
+            noticeTitle: nRes.rows[0].title || '你的互助公告',
             noticeStatus: nRes.rows[0].status
           };
+        });
+
+        const actorName = request.user.display_name || '一位喵友';
+        createNotification({
+          userId: result.noticeOwnerId,
+          category: 'notice',
+          type: 'notice_comment',
+          actorUserId: userId,
+          title: `${actorName} 留言响应了你的互助公告`,
+          body: `「${result.noticeTitle}」：${content}`,
+          refType: 'notice',
+          refId: noticeId
         });
 
         const avatarUrl = await resolveUserAvatarUrl(request.user.avatar_url);

@@ -1,0 +1,61 @@
+<view class="album-page">
+  <page-header title="{{pageTitle}}" subtitle="{{total > 0 ? '共珍藏 ' + total + ' 张真实生活瞬间' : '记录它最真实的日常模样'}}" />
+
+  <!-- 顶部状态与管理条 -->
+  <view class="album-bar">
+    <view class="album-bar__left">
+      <text class="album-bar__badge">📷 真实生活照</text>
+      <text class="album-bar__count">{{total}} 张</text>
+    </view>
+    <view wx:if="{{isOwner && items.length}}" class="album-bar__right">
+      <text class="album-bar__manage {{manageMode ? 'is-on' : ''}}" bindtap="toggleManageMode">{{manageMode ? '完成' : '管理'}}</text>
+    </view>
+  </view>
+
+  <view wx:if="{{loading && !items.length}}" class="album-loading">正在翻开相册…</view>
+
+  <view wx:elif="{{!items.length}}" class="album-empty">
+    <text class="album-empty__emoji">📸</text>
+    <text class="album-empty__title">{{isOwner ? '还没有上传真实生活照' : '它还没有上传真实生活照'}}</text>
+    <text class="album-empty__desc">{{isOwner ? '除了可爱的 3D 形象，把它的睡颜、干饭、踩奶日常也放进来吧，喵星球和亲密伙伴都能看到哦' : '等铲屎官更新它的真实日常照片后再来看看吧'}}</text>
+    <button wx:if="{{isOwner}}" class="album-empty__btn" loading="{{uploading}}" bindtap="onUploadPhotos">＋ 上传第一组生活照</button>
+  </view>
+
+  <!-- 按月时间轴 3 列网格（适合海量生活照流畅浏览） -->
+  <view wx:else class="album-groups">
+    <view wx:for="{{groups}}" wx:key="monthKey" class="album-group">
+      <view class="album-group__head">
+        <text class="album-group__month">{{item.monthLabel}}</text>
+        <text class="album-group__cnt">{{item.photos.length}} 张</text>
+      </view>
+      <view class="album-grid">
+        <view
+          wx:for="{{item.photos}}"
+          wx:for-item="photo"
+          wx:key="id"
+          class="album-tile"
+          data-url="{{photo.url}}"
+          bindtap="onPreviewPhoto"
+        >
+          <image class="album-tile__img" src="{{photo.thumbUrl || photo.url}}" mode="aspectFill" lazy-load="true" />
+          <view
+            wx:if="{{isOwner && manageMode}}"
+            class="album-tile__del"
+            data-id="{{photo.id}}"
+            catchtap="onDeletePhoto"
+          >×</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{loadingMore}}" class="album-footer">加载更多生活照中…</view>
+  <view wx:elif="{{items.length && !hasMore}}" class="album-footer">— 共 {{total}} 张真实生活照 —</view>
+
+  <!-- 主人底部悬浮批量上传按钮 -->
+  <view wx:if="{{isOwner && items.length}}" class="album-fab-wrap">
+    <button class="album-fab" loading="{{uploading}}" disabled="{{uploading}}" bindtap="onUploadPhotos">
+      {{uploading ? uploadProgressText : '＋ 添加真实生活照'}}
+    </button>
+  </view>
+</view>

@@ -1,7 +1,7 @@
 .feedback-page {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: calc(env(safe-area-inset-top) + 28rpx) 28rpx calc(48rpx + env(safe-area-inset-bottom));
+  padding: 0 28rpx calc(48rpx + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #b8d7ff 0, #eef5ff 34%, #f8f7fb 74%);
 }
 

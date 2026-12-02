@@ -1649,3 +1649,172 @@
     transform: translate(-50%, -50%) scale(1.04);
   }
 }
+
+/* 跟随当前猫咪角色的亲密关系区 */
+.dock-bonds {
+  margin-top: 18rpx;
+  padding-top: 16rpx;
+  border-top: 2rpx dashed rgba(126, 138, 178, 0.16);
+}
+
+.dock-bonds__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 12rpx;
+}
+
+.dock-bonds__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+}
+
+.dock-bonds__title {
+  color: #35232b;
+  font-size: 23rpx;
+  font-weight: 800;
+}
+
+.dock-bonds__badge {
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #ff5f87, #ff8569);
+  color: #ffffff;
+  font-size: 18rpx;
+  font-weight: 700;
+}
+
+.dock-bonds__more {
+  flex-shrink: 0;
+  color: #7c85a0;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.dock-bonds__scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.dock-bonds__list {
+  display: inline-flex;
+  gap: 12rpx;
+  padding-bottom: 4rpx;
+}
+
+.dock-bond-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 10rpx 18rpx 10rpx 12rpx;
+  border-radius: 22rpx;
+  background: linear-gradient(135deg, #fff5f8 0%, #f5f7ff 100%);
+  border: 2rpx solid rgba(255, 160, 190, 0.35);
+}
+
+.dock-bond-chip__avatar {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 2rpx solid #ffffff;
+  background: #edf0f7;
+}
+
+.dock-bond-chip__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+}
+
+.dock-bond-chip__name {
+  color: #2b2344;
+  font-size: 22rpx;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.dock-bond-chip__rel {
+  color: #c85c7e;
+  font-size: 18rpx;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.dock-bonds__empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 18rpx;
+  background: rgba(255, 245, 248, 0.72);
+  border: 2rpx solid rgba(255, 184, 206, 0.32);
+}
+
+.dock-bonds__empty-txt {
+  color: #8f6b79;
+  font-size: 20rpx;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-bonds__empty-go {
+  flex-shrink: 0;
+  color: #d66d8e;
+  font-size: 24rpx;
+  font-weight: 800;
+}
+
+.mine-hero-bar__sub-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-top: 6rpx;
+  min-width: 0;
+}
+
+.mine-hero-bar__sub-row .mine-hero-bar__desc {
+  margin-top: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.mine-hero-bar__city {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: rgba(120, 180, 251, 0.18);
+  color: #365fb8;
+  font-size: 18rpx;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.profile-sheet__cities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 12rpx;
+}
+
+.profile-sheet__city-chip {
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: #f3f5fb;
+  color: #5a6482;
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.profile-sheet__city-chip.is-active {
+  background: #e8f1ff;
+  color: #2557d6;
+  font-weight: 800;
+}

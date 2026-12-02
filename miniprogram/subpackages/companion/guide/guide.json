@@ -1,0 +1,7 @@
+{
+  "navigationStyle": "custom",
+  "backgroundColor": "#EBF3FF",
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header"
+  }
+}

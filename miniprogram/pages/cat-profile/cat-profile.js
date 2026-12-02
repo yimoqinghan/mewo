@@ -3,10 +3,12 @@ const api = require('../../services/api');
 const adapter = require('../../utils/adapter');
 const {
   CAT_BREEDS,
+  CAT_PERSONALITY_PRESETS,
   calculateAge,
   calculateCatAgeInfo,
   decorateCat,
   avatarUrl,
+  splitTags,
   validateWeight
 } = require('../../utils/cat-profile');
 const { getActiveCats } = require('../../utils/cat-archive');
@@ -21,6 +23,9 @@ Page({
   data: {
     cat: null,
     photos: [],
+    lifePhotos: [],
+    lifePhotoCount: 0,
+    uploadingLifePhotos: false,
     heroImage: '',
     is3dHero: false,
     ageText: '',
@@ -40,6 +45,13 @@ Page({
     quickEditField: '',
     quickEditTitle: '',
     quickEditValue: '',
+    quickPersonalityMap: {},
+    personalityPresets: CAT_PERSONALITY_PRESETS,
+    quickPersonaRole: '',
+    quickPersonaSpeech: '',
+    quickPersonaCatchphrase: '',
+    quickLikes: '',
+    quickDislikes: '',
     breedKeyword: '',
     filteredBreeds: CAT_BREEDS
   },
@@ -110,10 +122,14 @@ Page({
     const heroImage = cat.avatar3d || photos[0]?.path || avatarUrl(cat);
     const traitList = String(cat.traits || '').split(' · ').filter(Boolean);
     const caption = `我家「${cat.name}」的言喵档案来啦！${cat.humanProfile?.role ? `它是${cat.humanProfile.role}，` : ''}快来看看有多可爱～`;
+    const lifePhotos = Array.isArray(cat.lifePhotos) ? cat.lifePhotos : [];
+    const lifePhotoCount = Number(cat.lifePhotoCount || lifePhotos.length || 0);
     this.heroRefreshedId = '';
     this.setData({
       cat,
       photos,
+      lifePhotos,
+      lifePhotoCount,
       heroImage,
       is3dHero,
       ageText: cat.ageText,
@@ -140,24 +156,44 @@ Page({
       gender: '选择性别',
       weight: '编辑体重',
       birthday: '编辑出生日期',
-      traits: '编辑毛色与特征'
+      traits: '编辑毛色与特征',
+      personality: '编辑它的猫格',
+      persona: '编辑拟人化设定',
+      preferences: '编辑偏好小档案'
     };
     const initialValues = {
       breed: cat.breed || '',
       gender: cat.gender || '',
       weight: cat.weight || '',
       birthday: cat.birthday || '',
-      traits: String(cat.traits || '').replace(/ · /g, '、')
+      traits: String(cat.traits || '').replace(/ · /g, '、'),
+      personality: cat.personality || ''
     };
     const quickValue = initialValues[field] || '';
     const quickBirthdayPreview = field === 'birthday' && quickValue
       ? calculateCatAgeInfo(quickValue, cat.age).ageSummary
       : '';
+    const quickPersonalityMap = {};
+    if (field === 'personality') {
+      splitTags(quickValue).forEach((tag) => { quickPersonalityMap[tag] = true; });
+    }
+    const savedCustomTags = storage.getCustomTags ? storage.getCustomTags() : [];
+    const personalityPresets = [...CAT_PERSONALITY_PRESETS];
+    savedCustomTags.forEach((tag) => {
+      if (!personalityPresets.includes(tag)) personalityPresets.push(tag);
+    });
     this.setData({
       quickEditField: field,
       quickEditTitle: titles[field] || '快捷编辑',
       quickEditValue: quickValue,
       quickBirthdayPreview,
+      quickPersonalityMap,
+      personalityPresets,
+      quickPersonaRole: cat.humanRole || cat.humanProfile?.role || '',
+      quickPersonaSpeech: cat.speechStyle || cat.humanProfile?.speechStyle || '',
+      quickPersonaCatchphrase: cat.catchphrase || cat.humanProfile?.catchphrase || '',
+      quickLikes: Array.isArray(cat.likes) ? cat.likes.join('、') : (cat.likes || ''),
+      quickDislikes: Array.isArray(cat.dislikes) ? cat.dislikes.join('、') : (cat.dislikes || ''),
       todayDate: getTodayDateString(),
       breedKeyword: '',
       filteredBreeds: CAT_BREEDS
@@ -170,6 +206,33 @@ Page({
 
   onQuickInput(event) {
     this.setData({ quickEditValue: event.detail.value });
+  },
+
+  onQuickSubInput(event) {
+    const key = event.currentTarget.dataset.key;
+    if (!key) return;
+    this.setData({ [key]: event.detail.value });
+  },
+
+  onQuickPersonalityInput(event) {
+    const value = event.detail.value || '';
+    const map = {};
+    splitTags(value).forEach((tag) => { map[tag] = true; });
+    this.setData({ quickEditValue: value, quickPersonalityMap: map });
+  },
+
+  toggleQuickPersonalityTag(event) {
+    const tag = event.currentTarget.dataset.tag;
+    if (!tag) return;
+    const current = splitTags(this.data.quickEditValue);
+    const exists = current.includes(tag);
+    const next = exists ? current.filter((t) => t !== tag) : [...current, tag];
+    const map = {};
+    next.forEach((t) => { map[t] = true; });
+    this.setData({
+      quickEditValue: next.join('、'),
+      quickPersonalityMap: map
+    });
   },
 
   onBreedSearch(event) {
@@ -198,7 +261,15 @@ Page({
   },
 
   confirmQuickEdit() {
-    const { quickEditField, quickEditValue } = this.data;
+    const {
+      quickEditField,
+      quickEditValue,
+      quickPersonaRole,
+      quickPersonaSpeech,
+      quickPersonaCatchphrase,
+      quickLikes,
+      quickDislikes
+    } = this.data;
     if (quickEditField === 'weight') {
       const check = validateWeight(quickEditValue);
       if (!check.ok) {
@@ -216,6 +287,26 @@ Page({
     if (quickEditField === 'traits') {
       const traits = String(quickEditValue || '').split(/[、,，\s]+/).map((s) => s.trim()).filter(Boolean);
       this.saveQuickPatch({ traits }, '已更新特征');
+      return;
+    }
+    if (quickEditField === 'personality') {
+      const personality = String(quickEditValue || '').trim();
+      this.saveQuickPatch({ personality }, '已更新它的猫格');
+      return;
+    }
+    if (quickEditField === 'persona') {
+      this.saveQuickPatch({
+        humanRole: String(quickPersonaRole || '').trim(),
+        speechStyle: String(quickPersonaSpeech || '').trim(),
+        catchphrase: String(quickPersonaCatchphrase || '').trim()
+      }, '已更新拟人化设定');
+      return;
+    }
+    if (quickEditField === 'preferences') {
+      this.saveQuickPatch({
+        likes: splitTags(quickLikes),
+        dislikes: splitTags(quickDislikes)
+      }, '已更新偏好小档案');
     }
   },
 
@@ -223,11 +314,30 @@ Page({
     const cat = this.data.cat;
     if (!cat) return;
     try {
-      if (api.isLoggedIn() && (patch.birthday !== undefined || patch.traits !== undefined)) {
+      if (api.isLoggedIn()) {
         const apiPayload = {};
+        if (patch.breed !== undefined) apiPayload.breed = patch.breed || undefined;
+        if (patch.gender !== undefined) apiPayload.gender = patch.gender || undefined;
         if (patch.birthday !== undefined) apiPayload.birthday = patch.birthday || undefined;
         if (patch.traits !== undefined) apiPayload.traits = patch.traits;
-        await api.updateCat(cat.id, apiPayload).catch(() => {});
+        if (patch.personality !== undefined) apiPayload.personality = patch.personality;
+        if (patch.likes !== undefined) apiPayload.likes = patch.likes;
+        if (patch.dislikes !== undefined) apiPayload.dislikes = patch.dislikes;
+        if (Object.keys(apiPayload).length) {
+          await api.updateCat(cat.id, apiPayload).catch(() => {});
+        }
+        if (
+          (patch.humanRole !== undefined || patch.speechStyle !== undefined || patch.catchphrase !== undefined)
+          && typeof api.savePersona === 'function'
+        ) {
+          await api.savePersona(cat.id, {
+            pastLifeRole: patch.humanRole ?? (cat.humanRole || cat.humanProfile?.role || ''),
+            speechStyle: patch.speechStyle ?? (cat.speechStyle || cat.humanProfile?.speechStyle || ''),
+            catchphrase: patch.catchphrase ?? (cat.catchphrase || cat.humanProfile?.catchphrase || ''),
+            promptSnippet: patch.humanRole ?? (cat.humanRole || cat.humanProfile?.role || ''),
+            status: 'confirmed'
+          }).catch(() => {});
+        }
       }
       storage.mergeCatLocal(cat.id, patch);
       const nextRaw = { ...cat, ...patch };
@@ -316,6 +426,55 @@ Page({
     const index = Number(event.currentTarget.dataset.index);
     const urls = this.data.photos.map((photo) => photo.path);
     adapter.previewImage(urls[index] || urls[0]).catch(() => {});
+  },
+
+  previewLifePhoto(event) {
+    const url = event.currentTarget.dataset.url;
+    if (!url) return;
+    const urls = (this.data.lifePhotos || []).map((p) => p.url).filter(Boolean);
+    adapter.previewImage(url, urls).catch(() => {});
+  },
+
+  openLifeAlbum() {
+    const cat = this.data.cat;
+    if (!cat || !cat.id) return;
+    adapter.navigateTo(
+      `/subpackages/companion/cat-album/cat-album?catId=${encodeURIComponent(cat.id)}&catName=${encodeURIComponent(cat.name || '')}`
+    ).catch(() => {});
+  },
+
+  async uploadLifePhotos() {
+    if (this.data.isPublicShare || this.data.uploadingLifePhotos || !this.data.cat) return;
+    if (!api.isLoggedIn || !api.isLoggedIn()) {
+      adapter.showToast('请先登录后上传生活照');
+      return;
+    }
+    try {
+      const paths = await adapter.chooseImages(['album', 'camera'], 9);
+      if (!paths || !paths.length) return;
+      this.setData({ uploadingLifePhotos: true });
+      const uploadedItems = [];
+      for (let i = 0; i < paths.length; i += 1) {
+        const assetId = await api.uploadImage(paths[i], 'input');
+        if (assetId) uploadedItems.push({ assetId });
+      }
+      if (!uploadedItems.length) {
+        adapter.showToast('未成功上传照片，请重试');
+        return;
+      }
+      const res = await api.addCatLifePhotos(this.data.cat.id, uploadedItems);
+      const added = Array.isArray(res?.items) ? res.items : [];
+      const nextList = [...added, ...(this.data.lifePhotos || [])].slice(0, 6);
+      const nextCount = Number(res?.total || nextList.length);
+      storage.mergeCatLocal(this.data.cat.id, { lifePhotos: nextList, lifePhotoCount: nextCount });
+      this.setData({ lifePhotos: nextList, lifePhotoCount: nextCount });
+      adapter.showToast(`已添加 ${added.length} 张真实生活照`, 'success');
+    } catch (error) {
+      if (error && /cancel/i.test(String(error.errMsg || error.message || ''))) return;
+      adapter.showToast(error?.message || '上传失败，请重试');
+    } finally {
+      this.setData({ uploadingLifePhotos: false });
+    }
   },
 
   back() { adapter.navigateBack().catch(() => adapter.navigateTo('/pages/cats/cats')); },

@@ -108,6 +108,9 @@ Page({
     showSettings: false,
     processing: false,
     photoPath: '',
+    photoBakedOverlay: false,
+    canvasWidth: 351,
+    canvasHeight: 468,
     error: ''
   },
 
@@ -117,7 +120,12 @@ Page({
     this.cameraViewport = getCameraViewport();
     const sysInfo = (() => { try { return adapter.getSystemInfoSync() || {}; } catch { return {}; } })();
     const topSafePx = Math.max(24, (Number(sysInfo.statusBarHeight) || 24) + 6);
-    this.setData({ overlayFrameStyle: getOverlayFrameStyle(), topSafePx });
+    this.setData({
+      overlayFrameStyle: getOverlayFrameStyle(),
+      topSafePx,
+      canvasWidth: this.cameraViewport.width,
+      canvasHeight: this.cameraViewport.height
+    });
     this.loadTemplates();
     adapter.setNavigationBarColor({ frontColor: '#ffffff', backgroundColor: '#090B10' }).catch(() => {});
   },
@@ -176,6 +184,7 @@ Page({
       activeTemplate: template.id || '',
       activeTemplateName: template.name || '',
       activeTemplateOverlay: template.overlay || null,
+      photoBakedOverlay: false,
       activeBeautyValue: beautyValues[activeTool.id] || 0,
       error: ''
     });
@@ -187,6 +196,7 @@ Page({
       activeTemplate: '',
       activeTemplateName: '',
       activeTemplateOverlay: null,
+      photoBakedOverlay: false,
       selectedFilter: 'natural',
       activeFilterName: '原色'
     });
@@ -326,21 +336,30 @@ Page({
     if (!path || !this.pageAlive) return;
     this.rawPhotoPath = path;
     this.rawPhotoMirror = Boolean(options.mirror);
-    this.setData({ photoPath: path, previewMode: true, processing: true, error: '' });
+    this.setData({ photoPath: path, photoBakedOverlay: false, previewMode: true, processing: true, error: '' });
     let processedPath = path;
+    let bakedOverlay = false;
     try {
       // 即使选择原色，也先按取景框比例裁剪，确保拍摄时看到的构图与拍后保持一致。
-      processedPath = await this.applyPhotoEffect(path, { mirror: Boolean(options.mirror) });
+      const result = await this.applyPhotoEffect(path, { mirror: Boolean(options.mirror) });
+      processedPath = result?.path || path;
+      bakedOverlay = Boolean(result?.bakedOverlay);
     } catch (error) {
       // 原图仍可继续生成，不让轻量美化阻断主创作闭环。
       this.setData({ error: '美化处理未完成，已保留原图，可以继续创作。' });
     }
-    if (this.pageAlive) this.setData({ photoPath: processedPath || path, processing: false });
+    if (this.pageAlive) {
+      this.setData({
+        photoPath: processedPath || path,
+        photoBakedOverlay: bakedOverlay,
+        processing: false
+      });
+    }
   },
 
   applyPhotoEffect(path, options = {}) {
     const context = adapter.createCanvasContext('capture-canvas', this);
-    if (!context) return Promise.resolve(path);
+    if (!context) return Promise.resolve({ path, bakedOverlay: false });
     return adapter.getImageInfo(path).then(async (info) => {
       const sourceWidth = Number(info.width) || 1080;
       const sourceHeight = Number(info.height) || 1440;
@@ -354,7 +373,9 @@ Page({
         }
       }
       const viewport = this.cameraViewport || getCameraViewport();
-      const viewportRatio = viewport.width / viewport.height;
+      const drawWidth = Math.max(1, Math.round(viewport.width));
+      const drawHeight = Math.max(1, Math.round(viewport.height));
+      const viewportRatio = drawWidth / drawHeight;
       const sourceRatio = sourceWidth / sourceHeight;
       let cropWidth = sourceWidth;
       let cropHeight = sourceHeight;
@@ -368,62 +389,86 @@ Page({
         cropY = (sourceHeight - cropHeight) / 2;
       }
       const outputScale = Math.min(1, 1600 / Math.max(cropWidth, cropHeight));
-      const width = Math.max(1, Math.round(cropWidth * outputScale));
-      const height = Math.max(1, Math.round(cropHeight * outputScale));
+      const destWidth = Math.max(drawWidth, Math.round(cropWidth * outputScale));
+      const destHeight = Math.max(drawHeight, Math.round(cropHeight * outputScale));
       const values = this.data.beautyEnabled ? this.data.beautyValues : {};
       const natural = Number(values.natural || 0) / 100;
       const light = Number(values.light || 0) / 100;
       const clarity = Number(values.clarity || 0) / 100;
       const color = Number(values.color || 0) / 100;
-      context.clearRect(0, 0, width, height);
+      context.setGlobalAlpha(1);
+      context.clearRect(0, 0, drawWidth, drawHeight);
       if (options.mirror) {
         context.save();
-        context.translate(width, 0);
+        context.translate(drawWidth, 0);
         context.scale(-1, 1);
-        context.drawImage(path, cropX, cropY, cropWidth, cropHeight, 0, 0, width, height);
+        context.drawImage(path, cropX, cropY, cropWidth, cropHeight, 0, 0, drawWidth, drawHeight);
         context.restore();
       } else {
-        context.drawImage(path, cropX, cropY, cropWidth, cropHeight, 0, 0, width, height);
+        context.drawImage(path, cropX, cropY, cropWidth, cropHeight, 0, 0, drawWidth, drawHeight);
       }
       if (natural > 0) {
         context.setGlobalAlpha(0.03 + natural * 0.08);
         context.setFillStyle('#fff8ef');
-        context.fillRect(0, 0, width, height);
+        context.fillRect(0, 0, drawWidth, drawHeight);
       }
       if (light > 0) {
         context.setGlobalAlpha(light * 0.12);
         context.setFillStyle('#fffdf8');
-        context.fillRect(0, 0, width, height);
+        context.fillRect(0, 0, drawWidth, drawHeight);
       }
       if (clarity > 0) {
         context.setGlobalAlpha(clarity * 0.035);
         context.setFillStyle('#172238');
-        context.fillRect(0, 0, width, height);
+        context.fillRect(0, 0, drawWidth, drawHeight);
       }
       if (color > 0) {
         context.setGlobalAlpha(color * 0.1);
         context.setFillStyle('#ffd9c2');
-        context.fillRect(0, 0, width, height);
+        context.fillRect(0, 0, drawWidth, drawHeight);
       }
       const tint = { warm: '#ffd7a8', cool: '#cfe3ff', film: '#28314a' }[this.data.selectedFilter];
       if (tint) {
         context.setGlobalAlpha(this.data.selectedFilter === 'film' ? 0.08 : 0.1);
         context.setFillStyle(tint);
-        context.fillRect(0, 0, width, height);
-      }
-      if (overlayPath) {
-        const overlayWidth = Number(overlayInfo?.width) || width;
-        const overlayHeight = Number(overlayInfo?.height) || height;
-        const overlayScale = Math.min(width / overlayWidth, height / overlayHeight);
-        const drawWidth = overlayWidth * overlayScale;
-        const drawHeight = overlayHeight * overlayScale;
-        context.drawImage(overlayPath, 0, 0, overlayWidth, overlayHeight, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+        context.fillRect(0, 0, drawWidth, drawHeight);
       }
       context.setGlobalAlpha(1);
+      if (overlayPath) {
+        const overlayWidth = Number(overlayInfo?.width) || drawWidth;
+        const overlayHeight = Number(overlayInfo?.height) || drawHeight;
+        const overlayScale = Math.min(drawWidth / overlayWidth, drawHeight / overlayHeight);
+        const overlayDrawWidth = overlayWidth * overlayScale;
+        const overlayDrawHeight = overlayHeight * overlayScale;
+        context.drawImage(
+          overlayPath,
+          0,
+          0,
+          overlayWidth,
+          overlayHeight,
+          (drawWidth - overlayDrawWidth) / 2,
+          (drawHeight - overlayDrawHeight) / 2,
+          overlayDrawWidth,
+          overlayDrawHeight
+        );
+      }
       return new Promise((resolve, reject) => {
         context.draw(false, () => {
-          adapter.canvasToTempFilePath({ canvasId: 'capture-canvas', x: 0, y: 0, width, height, destWidth: width, destHeight: height, fileType: 'jpg', quality: 0.92 })
-            .then((result) => resolve(result.tempFilePath || path))
+          adapter.canvasToTempFilePath({
+            canvasId: 'capture-canvas',
+            x: 0,
+            y: 0,
+            width: drawWidth,
+            height: drawHeight,
+            destWidth,
+            destHeight,
+            fileType: 'jpg',
+            quality: 0.92
+          })
+            .then((result) => resolve({
+              path: result.tempFilePath || path,
+              bakedOverlay: Boolean(result.tempFilePath && overlayPath)
+            }))
             .catch(reject);
         });
       });
@@ -449,7 +494,7 @@ Page({
     if (this.data.processing) return;
     this.rawPhotoPath = '';
     this.rawPhotoMirror = false;
-    this.setData({ photoPath: '', previewMode: false, cameraReady: false, error: '' }, () => {
+    this.setData({ photoPath: '', photoBakedOverlay: false, previewMode: false, cameraReady: false, error: '' }, () => {
       this.cameraContext = adapter.createCameraContext('capture-camera');
     });
   },

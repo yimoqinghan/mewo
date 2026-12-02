@@ -153,6 +153,8 @@
 .brand-header__row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
   height: 82rpx;
 }
 
@@ -160,6 +162,159 @@
   width: 218rpx;
   height: 82rpx;
   display: block;
+  flex-shrink: 0;
+}
+
+.home-msg-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  height: 60rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.86);
+  border: 2rpx solid rgba(255, 255, 255, 0.96);
+  box-shadow: 0 8rpx 20rpx rgba(95, 134, 198, 0.16);
+  flex-shrink: 0;
+}
+
+.home-msg-btn--hover {
+  transform: scale(0.96);
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.home-msg-btn__icon {
+  font-size: 26rpx;
+  line-height: 1;
+}
+
+.home-msg-btn__label {
+  font-size: 24rpx;
+  font-weight: 800;
+  color: #20243c;
+  letter-spacing: 0.4rpx;
+}
+
+.home-msg-btn__badge {
+  position: absolute;
+  top: -10rpx;
+  right: -8rpx;
+  min-width: 34rpx;
+  height: 34rpx;
+  padding: 0 8rpx;
+  border-radius: 999rpx;
+  background: #f66e9c;
+  color: #ffffff;
+  font-size: 20rpx;
+  font-weight: 900;
+  line-height: 30rpx;
+  text-align: center;
+  border: 3rpx solid #ffffff;
+  box-sizing: border-box;
+  box-shadow: 0 4rpx 10rpx rgba(246, 110, 156, 0.42);
+}
+
+/* 首页悬浮 3D 小毛绒黑喵星球直达入口（透明背景 + 持续旋转动效） */
+.home-planet-orb {
+  position: absolute;
+  top: 20rpx;
+  right: 26rpx;
+  z-index: 16;
+  width: 112rpx;
+  height: 112rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.home-planet-orb--hover {
+  transform: scale(0.92);
+}
+
+/* 首次进入首页 3 秒自动消失的轻气泡引导 */
+.home-planet-tip {
+  position: absolute;
+  right: 118rpx;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  background: rgba(32, 36, 60, 0.86);
+  color: #ffffff;
+  font-size: 21rpx;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 10rpx 24rpx rgba(32, 36, 60, 0.22);
+  animation: planetTipPop 0.32s cubic-bezier(0.22, 1.2, 0.36, 1);
+  pointer-events: none;
+}
+
+.home-planet-tip::after {
+  content: '';
+  position: absolute;
+  right: -10rpx;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 8rpx 0 8rpx 10rpx;
+  border-style: solid;
+  border-color: transparent transparent transparent rgba(32, 36, 60, 0.86);
+}
+
+@keyframes planetTipPop {
+  from { opacity: 0; transform: translateY(-50%) translateX(12rpx) scale(0.9); }
+  to { opacity: 1; transform: translateY(-50%) translateX(0) scale(1); }
+}
+
+.home-planet-orb__glow {
+  position: absolute;
+  inset: 4rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(120, 180, 251, 0.4) 0%, rgba(246, 110, 156, 0.16) 56%, rgba(255, 255, 255, 0) 76%);
+  pointer-events: none;
+}
+
+.home-planet-orb__img {
+  position: relative;
+  z-index: 2;
+  width: 108rpx;
+  height: 108rpx;
+  display: block;
+  filter: drop-shadow(0 10rpx 18rpx rgba(48, 56, 92, 0.24));
+  animation: homePlanetSpin 12s linear infinite;
+}
+
+.home-planet-orb__star {
+  position: absolute;
+  z-index: 3;
+  color: #f66e9c;
+  pointer-events: none;
+  animation: homePlanetTwinkle 2.2s ease-in-out infinite;
+}
+
+.home-planet-orb__star--1 {
+  top: 0;
+  right: 2rpx;
+  font-size: 20rpx;
+}
+
+.home-planet-orb__star--2 {
+  bottom: 4rpx;
+  left: 0;
+  font-size: 16rpx;
+  color: #6ca6ff;
+  animation-delay: 1.1s;
+}
+
+@keyframes homePlanetSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes homePlanetTwinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.15); }
 }
 
 .art-slogan {
@@ -1524,4 +1679,301 @@
 
 .home-auth-card__btn::after {
   border: 0;
+}
+
+
+/* ==================== 首次 3 步轻量新手引导浮层 ==================== */
+.onboard-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 36rpx;
+  background: rgba(20, 24, 42, 0.62);
+  backdrop-filter: blur(8px);
+  box-sizing: border-box;
+}
+
+.onboard-card {
+  width: 100%;
+  padding: 28rpx 28rpx 32rpx;
+  border-radius: 38rpx;
+  background: linear-gradient(180deg, #ffffff 0%, #f8faff 100%);
+  border: 3rpx solid rgba(255, 255, 255, 0.98);
+  box-shadow: 0 24rpx 60rpx rgba(25, 36, 74, 0.28);
+  box-sizing: border-box;
+}
+
+.onboard-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.onboard-card__step {
+  color: #6b88e8;
+  font-size: 21rpx;
+  font-weight: 900;
+  letter-spacing: 2rpx;
+}
+
+.onboard-card__skip {
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: #f2f4fa;
+  color: #7c85a0;
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.onboard-swiper {
+  width: 100%;
+  height: 520rpx;
+  margin-top: 10rpx;
+}
+
+.onboard-slide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 8rpx 6rpx 0;
+}
+
+.onboard-slide__visual {
+  width: 240rpx;
+  height: 240rpx;
+  border-radius: 44rpx;
+  background: linear-gradient(145deg, #eaf3ff 0%, #fff0f6 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20rpx;
+  box-sizing: border-box;
+  box-shadow: 0 12rpx 28rpx rgba(107, 136, 232, 0.14);
+}
+
+.onboard-slide__img {
+  width: 100%;
+  height: 100%;
+}
+
+.onboard-slide__badge {
+  margin-top: 22rpx;
+  padding: 5rpx 18rpx;
+  border-radius: 999rpx;
+  background: #eef4ff;
+  color: #3f68d4;
+  font-size: 20rpx;
+  font-weight: 800;
+}
+
+.onboard-slide__title {
+  margin-top: 14rpx;
+  color: #20243c;
+  font-size: 32rpx;
+  font-weight: 900;
+}
+
+.onboard-slide__desc {
+  margin-top: 10rpx;
+  color: #6b7492;
+  font-size: 22rpx;
+  line-height: 1.6;
+  padding: 0 8rpx;
+}
+
+.onboard-slide__tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10rpx;
+  margin-top: 16rpx;
+}
+
+.onboard-slide__tag {
+  padding: 5rpx 14rpx;
+  border-radius: 999rpx;
+  background: #fff3f8;
+  color: #d64e7f;
+  font-size: 19rpx;
+  font-weight: 700;
+}
+
+.onboard-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  margin-top: 8rpx;
+}
+
+.onboard-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 999rpx;
+  background: #dce3f5;
+  transition: all 0.2s ease;
+}
+
+.onboard-dot.is-active {
+  width: 34rpx;
+  background: linear-gradient(90deg, #69a6ff 0%, #f66e9c 100%);
+}
+
+.onboard-actions {
+  margin-top: 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.onboard-primary {
+  height: 84rpx;
+  line-height: 84rpx;
+  text-align: center;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #68a4ff 0%, #4477e6 55%, #f66e9c 100%);
+  color: #ffffff;
+  font-size: 26rpx;
+  font-weight: 900;
+  box-shadow: 0 12rpx 26rpx rgba(88, 126, 232, 0.28);
+}
+
+.onboard-guide-link {
+  text-align: center;
+  padding: 8rpx 0;
+  color: #4f72dc;
+  font-size: 22rpx;
+  font-weight: 800;
+}
+
+
+/* ==================== 聚光灯高亮蒙层交互引导 ==================== */
+.spotlight-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  overflow: hidden;
+}
+
+.spotlight-hole {
+  position: fixed;
+  box-shadow: 0 0 0 9999px rgba(14, 18, 36, 0.74), 0 0 0 4rpx rgba(255, 255, 255, 0.92), 0 0 28rpx rgba(118, 174, 255, 0.65);
+  transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              top 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              border-radius 0.28s ease;
+  pointer-events: none;
+}
+
+.spotlight-tip {
+  position: fixed;
+  left: 36rpx;
+  right: 36rpx;
+  z-index: 9995;
+  padding: 24rpx 24rpx 22rpx;
+  border-radius: 30rpx;
+  background: rgba(255, 255, 255, 0.98);
+  border: 2rpx solid rgba(255, 255, 255, 1);
+  box-shadow: 0 18rpx 44rpx rgba(14, 18, 36, 0.32);
+  box-sizing: border-box;
+}
+
+.spotlight-tip__arrow {
+  position: absolute;
+  width: 22rpx;
+  height: 22rpx;
+  background: #ffffff;
+  transform: rotate(45deg);
+}
+
+.spotlight-tip__arrow--below {
+  top: -10rpx;
+}
+
+.spotlight-tip__arrow--above {
+  bottom: -10rpx;
+}
+
+.spotlight-tip__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.spotlight-tip__badge {
+  padding: 5rpx 16rpx;
+  border-radius: 999rpx;
+  background: #eef4ff;
+  color: #3d68d6;
+  font-size: 20rpx;
+  font-weight: 800;
+}
+
+.spotlight-tip__step {
+  color: #8b94ae;
+  font-size: 20rpx;
+  font-weight: 900;
+}
+
+.spotlight-tip__title {
+  display: block;
+  margin-top: 12rpx;
+  color: #20243c;
+  font-size: 29rpx;
+  font-weight: 900;
+}
+
+.spotlight-tip__desc {
+  display: block;
+  margin-top: 8rpx;
+  color: #5c6582;
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.spotlight-tip__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  padding-top: 14rpx;
+  border-top: 2rpx solid #f2f4fa;
+}
+
+.spotlight-tip__skip {
+  color: #8b94ae;
+  font-size: 21rpx;
+  font-weight: 700;
+  padding: 8rpx 6rpx;
+}
+
+.spotlight-tip__btns {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.spotlight-tip__map {
+  padding: 12rpx 20rpx;
+  border-radius: 999rpx;
+  background: #eef4ff;
+  color: #3d68d6;
+  font-size: 22rpx;
+  font-weight: 800;
+}
+
+.spotlight-tip__next {
+  padding: 12rpx 28rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #68a4ff 0%, #4477e6 55%, #f66e9c 100%);
+  color: #ffffff;
+  font-size: 22rpx;
+  font-weight: 900;
+  box-shadow: 0 8rpx 18rpx rgba(88, 126, 232, 0.28);
 }

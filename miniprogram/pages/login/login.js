@@ -42,6 +42,21 @@ Page({
       .catch(() => {});
   },
 
+  async syncUserCityAfterLogin() {
+    if (!adapter.getLocation || !api.saveUserCity) return;
+    try {
+      const loc = await adapter.getLocation({ type: 'gcj02' });
+      if (loc && Number.isFinite(Number(loc.latitude)) && Number.isFinite(Number(loc.longitude))) {
+        await api.saveUserCity({
+          latitude: Number(loc.latitude),
+          longitude: Number(loc.longitude)
+        });
+      }
+    } catch (error) {
+      // 用户未授权定位时不阻塞登录，后续仍可在喵星球内手动设置城市
+    }
+  },
+
   toggleAgreement() {
     if (!this.data.busy) this.setData({ agreed: !this.data.agreed, error: '' });
   },
@@ -114,6 +129,8 @@ Page({
       }
 
       await api.syncCats().catch(() => {});
+      // 登录成功后请求一次位置授权，仅解析并保存城市信息作为猫咪的城市归属（拒绝不阻塞登录）
+      this.syncUserCityAfterLogin().catch(() => {});
 
       // 方案三核心：服务端判定老用户直接秒进；仅新用户/资料为空才进入第 2 步完善名片
       const needsProfile = Boolean(authData?.account?.needsProfile);

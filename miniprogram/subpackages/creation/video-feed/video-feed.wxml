@@ -17,7 +17,9 @@
     <swiper class="video-feed-swiper" vertical="{{true}}" current="{{currentIndex}}" duration="260" bindchange="onSwiperChange">
       <swiper-item wx:for="{{videos}}" wx:key="id">
         <view class="video-feed-item">
-          <video id="video-{{index}}" class="video-feed-player" src="{{item.url}}" poster="{{item.poster}}" autoplay="{{index === currentIndex}}" paused="{{index !== currentIndex || !isPlaying}}" loop="{{true}}" controls="{{false}}" show-center-play-btn="{{false}}" show-fullscreen="{{false}}" object-fit="cover" bindtap="onPlayerTap" binderror="onVideoError" />
+          <!-- 虚拟化播放器：仅挂载当前项（播放）+ 下一项（静默预缓冲），并发原生 <video> ≤ 2，上滑 0 黑屏秒播 -->
+          <video wx:if="{{index === currentIndex || index === currentIndex + 1}}" id="video-{{index}}" class="video-feed-player" src="{{item.url}}" poster="{{item.poster}}" autoplay="{{index === currentIndex && isPlaying}}" paused="{{index !== currentIndex || !isPlaying}}" muted="{{index !== currentIndex}}" loop="{{true}}" controls="{{false}}" show-center-play-btn="{{false}}" show-fullscreen="{{false}}" object-fit="cover" bindtap="onPlayerTap" binderror="onVideoError" />
+          <image wx:else class="video-feed-poster" src="{{item.poster || assets.menuCat}}" mode="aspectFill" />
           <view class="video-feed-shade"></view>
 
           <!-- 双击屏幕爆发爱心层 -->

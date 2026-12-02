@@ -58,11 +58,11 @@
       <cover-image class="cam-overlay-img" style="{{overlayFrameStyle}}" src="{{activeTemplateOverlay.src}}" />
     </cover-view>
     <image
-      wx:if="{{previewMode && activeTemplateOverlay}}"
+      wx:if="{{previewMode && activeTemplateOverlay && !photoBakedOverlay}}"
       class="cam-overlay-img cam-overlay-img--preview"
       style="{{overlayFrameStyle}}"
       src="{{activeTemplateOverlay.src}}"
-      mode="aspectFill"
+      mode="aspectFit"
     />
 
     <!-- 实时滤镜轻柔色罩 -->
@@ -287,6 +287,10 @@
     </view>
   </view>
 
-  <canvas canvas-id="capture-canvas" class="capture-canvas"></canvas>
+  <canvas
+    canvas-id="capture-canvas"
+    class="capture-canvas"
+    style="width: {{canvasWidth}}px; height: {{canvasHeight}}px;"
+  ></canvas>
   <view wx:if="{{error}}" class="cam-error">{{error}}</view>
 </view>

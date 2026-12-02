@@ -11,7 +11,7 @@
   </view>
   <text wx:if="{{qrLoading}}" class="cat-card-qr-note">正在生成微信扫码入口…</text>
   <text wx:elif="{{qrPath}}" class="cat-card-qr-note">已加入扫码查看完整喵档案的小程序码</text>
-  <text wx:else class="cat-card-qr-note">{{qrError || '登录后可生成可扫码的小程序码'}}</text>
+  <text wx:elif="{{qrError}}" class="cat-card-qr-note">{{qrError}}</text>
   <text class="cat-card-note">照片和档案默认私密，只有你主动保存或分享时才会离开言喵。</text>
   <canvas canvas-id="cat-card-canvas" class="cat-card-canvas"></canvas>
 </view>

@@ -3,6 +3,7 @@ import { AppError, ok, errors } from '../../lib/errors.js';
 import { verifyAccessToken } from '../../lib/tokens.js';
 import { getUserById } from '../../services/identity.js';
 import { resolveAssetUrls, resolveUserAvatarUrl } from '../../services/assets.js';
+import { createNotification } from '../../services/notifications.js';
 
 async function resolveOptionalUser(request) {
   const header = request.headers.authorization || '';
@@ -18,7 +19,7 @@ async function resolveOptionalUser(request) {
   }
 }
 
-async function hydratePosts(rows, viewerUserId = null) {
+async function hydratePosts(rows, viewerUserId = null, { preview = false } = {}) {
   if (!rows.length) return [];
 
   const allAssetIds = [];
@@ -31,8 +32,14 @@ async function hydratePosts(rows, viewerUserId = null) {
     if (r.cat_avatar_asset_id) allAssetIds.push(r.cat_avatar_asset_id);
   });
 
-  const [assetMap, userAvatars, likedSet, favSet] = await Promise.all([
-    resolveAssetUrls(allAssetIds),
+  const uniqueAssetIds = [...new Set(allAssetIds)];
+
+  const [assetMap, mimeMap, userAvatars, likedSet, favSet] = await Promise.all([
+    resolveAssetUrls(uniqueAssetIds, { preview }),
+    uniqueAssetIds.length
+      ? query('select id, mime, object_key from asset where id = any($1::uuid[])', [uniqueAssetIds])
+          .then((res) => new Map(res.rows.map((x) => [x.id, { mime: x.mime || '', key: x.object_key || '' }])))
+      : Promise.resolve(new Map()),
     Promise.all(rows.map((r) => resolveUserAvatarUrl(r.author_avatar_url))),
     viewerUserId
       ? query(
@@ -48,20 +55,49 @@ async function hydratePosts(rows, viewerUserId = null) {
       : Promise.resolve(new Set())
   ]);
 
+  const gifCoverIds = [];
+  if (preview) {
+    rows.forEach((row) => {
+      const firstId = Array.isArray(row.image_asset_ids) ? row.image_asset_ids[0] : null;
+      if (!firstId) return;
+      const meta = mimeMap.get(firstId);
+      if (meta && (meta.mime === 'image/gif' || /\.gif$/i.test(meta.key || ''))) {
+        gifCoverIds.push(firstId);
+      }
+    });
+  }
+  const gifPosterMap = gifCoverIds.length
+    ? await resolveAssetUrls(gifCoverIds, { preview: 'gif-poster' })
+    : new Map();
+
   return rows.map((row, idx) => {
     const imageIds = Array.isArray(row.image_asset_ids) ? row.image_asset_ids : [];
     const images = imageIds
-      .map((id) => ({ assetId: id, url: assetMap.get(id) || null }))
+      .map((id) => {
+        const meta = mimeMap.get(id);
+        const url = assetMap.get(id) || null;
+        const mime = meta?.mime || '';
+        const isGif = mime === 'image/gif' || /\.gif$/i.test(meta?.key || '') || /\.gif(\?|$)/i.test(url || '');
+        return { assetId: id, url, mime, isGif };
+      })
       .filter((img) => Boolean(img.url));
     const coverUrl = images[0]?.url || '';
+    const coverIsGif = Boolean(images[0]?.isGif);
+    const coverPosterUrl = coverIsGif && images[0]?.assetId ? (gifPosterMap.get(images[0].assetId) || '') : '';
     const catAvatarUrl = row.cat_avatar_asset_id ? (assetMap.get(row.cat_avatar_asset_id) || '') : '';
 
     return {
       id: row.id,
+      workId: row.work_id || null,
+      postType: row.post_type || 'normal',
+      goodieMeta: row.goodie_meta || null,
+      isPureWork: Boolean(row.post_type !== 'goodie' && row.work_id && String(row.content || '').trim().length <= 16),
       title: row.title || '',
       content: row.content || '',
       tags: Array.isArray(row.tags) ? row.tags : [],
       coverUrl,
+      coverIsGif,
+      coverPosterUrl,
       images,
       coverAspectRatio: Number(row.cover_aspect_ratio || 1.25),
       likeCount: Number(row.like_count || 0),
@@ -97,6 +133,8 @@ export default async function communityRoutes(app) {
     const tab = String(request.query.tab || 'recommend').trim();
     const q = String(request.query.q || '').trim();
     const catIdFilter = String(request.query.catId || '').trim();
+    const postTypeFilter = String(request.query.postType || '').trim();
+    const goodieCategory = String(request.query.goodieCategory || '').trim();
     const limit = Math.min(Math.max(Number(request.query.limit) || 20, 1), 40);
     const offset = Math.max(Number(request.query.offset) || 0, 0);
 
@@ -108,10 +146,13 @@ export default async function communityRoutes(app) {
     const params = [];
     const where = [`p.status = 'published'`];
     let joinExtra = '';
-    let orderBy = 'p.like_count desc, p.created_at desc';
+    let orderBy = '(p.like_count + p.comment_count) desc, p.like_count desc, p.comment_count desc, p.created_at desc';
 
     if (tab === 'latest') {
       orderBy = 'p.created_at desc';
+    } else if (tab === 'goodie') {
+      where.push(`p.post_type = 'goodie'`);
+      orderBy = '(p.like_count + p.comment_count) desc, p.created_at desc';
     } else if (tab === 'following') {
       params.push(viewer.id);
       joinExtra = `join user_follow uf on uf.followee_id = p.user_id and uf.follower_id = $${params.length}`;
@@ -130,6 +171,16 @@ export default async function communityRoutes(app) {
       orderBy = 'p.created_at desc';
     }
 
+    if (postTypeFilter === 'goodie' || postTypeFilter === 'normal') {
+      params.push(postTypeFilter);
+      where.push(`p.post_type = $${params.length}`);
+    }
+
+    if (goodieCategory) {
+      params.push(goodieCategory);
+      where.push(`p.post_type = 'goodie' and coalesce(p.goodie_meta->>'category', '') = $${params.length}`);
+    }
+
     if (catIdFilter) {
       params.push(catIdFilter);
       where.push(`p.cat_id = $${params.length}`);
@@ -139,7 +190,7 @@ export default async function communityRoutes(app) {
     if (q) {
       params.push(`%${q}%`);
       const idx = params.length;
-      where.push(`(p.title ilike $${idx} or p.content ilike $${idx} or c.name ilike $${idx} or u.display_name ilike $${idx})`);
+      where.push(`(p.title ilike $${idx} or p.content ilike $${idx} or c.name ilike $${idx} or u.display_name ilike $${idx} or coalesce(p.goodie_meta->>'name', '') ilike $${idx})`);
     }
 
     params.push(limit + 1);
@@ -170,7 +221,7 @@ export default async function communityRoutes(app) {
     const res = await query(sql, params);
     const hasMore = res.rows.length > limit;
     const sliced = hasMore ? res.rows.slice(0, limit) : res.rows;
-    const items = await hydratePosts(sliced, viewer?.id || null);
+    const items = await hydratePosts(sliced, viewer?.id || null, { preview: true });
 
     return ok({ items, hasMore, requiresLogin: false });
   });
@@ -266,6 +317,17 @@ export default async function communityRoutes(app) {
             properties: {
               catId: { type: 'string', format: 'uuid' },
               workId: { type: ['string', 'null'] },
+              postType: { type: 'string', enum: ['normal', 'goodie'] },
+              goodieMeta: {
+                type: ['object', 'null'],
+                properties: {
+                  name: { type: 'string', maxLength: 48 },
+                  category: { type: 'string', maxLength: 20 },
+                  verdict: { type: 'string', maxLength: 20 },
+                  priceRange: { type: 'string', maxLength: 24 },
+                  suitableFor: { type: 'string', maxLength: 48 }
+                }
+              },
               title: { type: 'string', maxLength: 60 },
               content: { type: 'string', maxLength: 1000 },
               tags: { type: 'array', maxItems: 6, items: { type: 'string', maxLength: 20 } },
@@ -305,9 +367,37 @@ export default async function communityRoutes(app) {
           throw errors.badRequest('请至少选择一张创作作品或猫咪照片');
         }
 
+        const uniqueAssetIds = [...new Set(imageAssetIds)];
+        const assetRes = await query(
+          `select id from asset where id = any($1::uuid[]) and owner_user_id = $2 and status = 'ready'`,
+          [uniqueAssetIds, userId]
+        );
+        if (assetRes.rows.length !== uniqueAssetIds.length) {
+          throw errors.badRequest('部分图片尚未上传完成或无权使用，请重新选择');
+        }
+
+        const postType = b.postType === 'goodie' ? 'goodie' : 'normal';
+        let goodieMeta = null;
+        if (postType === 'goodie') {
+          const gm = b.goodieMeta || {};
+          const gName = String(gm.name || '').trim().slice(0, 48);
+          if (!gName) {
+            throw errors.badRequest('请填写好物名称');
+          }
+          const validCats = ['主粮', '零食冻干', '猫砂', '玩具', '日用', '保健'];
+          const validVerdicts = ['无限回购', '强烈安利', '谨慎避坑'];
+          goodieMeta = {
+            name: gName,
+            category: validCats.includes(gm.category) ? gm.category : '日用',
+            verdict: validVerdicts.includes(gm.verdict) ? gm.verdict : '强烈安利',
+            priceRange: String(gm.priceRange || '').trim().slice(0, 24),
+            suitableFor: String(gm.suitableFor || '').trim().slice(0, 48)
+          };
+        }
+
         const title = String(b.title || '').trim();
         const content = String(b.content || '').trim();
-        if (!title && !content) {
+        if (!title && !content && !goodieMeta) {
           throw errors.badRequest('请填写作品标题或配文');
         }
 
@@ -318,21 +408,30 @@ export default async function communityRoutes(app) {
 
         const inserted = await query(
           `insert into community_post (
-             user_id, cat_id, work_id, title, content, tags,
+             user_id, cat_id, work_id, post_type, goodie_meta, title, content, tags,
              image_asset_ids, cover_aspect_ratio
-           ) values ($1, $2, $3, $4, $5, $6, $7::uuid[], $8)
+           ) values ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9::uuid[], $10)
            returning id`,
           [
             userId,
             b.catId,
             workId,
-            title || content.slice(0, 24),
+            postType,
+            goodieMeta ? JSON.stringify(goodieMeta) : null,
+            title || (goodieMeta ? goodieMeta.name : content.slice(0, 24)),
             content,
             tags,
             imageAssetIds,
             b.coverAspectRatio || 1.25
           ]
         );
+
+        if (workId) {
+          await query(
+            `update work set visibility = 'public', saved_at = coalesce(saved_at, now()) where id = $1 and user_id = $2`,
+            [workId, userId]
+          );
+        }
 
         return ok({ id: inserted.rows[0].id });
       }
@@ -344,10 +443,21 @@ export default async function communityRoutes(app) {
         `update community_post
          set status = 'deleted', updated_at = now()
          where id = $1 and user_id = $2 and status <> 'deleted'
-         returning id`,
+         returning id, work_id`,
         [request.params.id, request.user.id]
       );
       if (!res.rows.length) throw errors.notFound('作品不存在或无权删除');
+      const linkedWorkId = res.rows[0].work_id;
+      if (linkedWorkId) {
+        await query(
+          `update work set visibility = 'private'
+           where id = $1 and user_id = $2
+             and not exists (
+               select 1 from community_post where work_id = $1 and status = 'published'
+             )`,
+          [linkedWorkId, request.user.id]
+        );
+      }
       return ok({ deleted: true, id: request.params.id });
     });
 
@@ -357,10 +467,12 @@ export default async function communityRoutes(app) {
       const userId = request.user.id;
       const result = await withTransaction(async (client) => {
         const postRes = await client.query(
-          `select id, like_count from community_post where id = $1 and status = 'published' for update`,
+          `select id, user_id, title, like_count from community_post where id = $1 and status = 'published' for update`,
           [postId]
         );
         if (!postRes.rows.length) throw errors.notFound('作品不存在');
+        const postOwnerId = postRes.rows[0].user_id;
+        const postTitle = postRes.rows[0].title || '你的广场笔记';
 
         const existing = await client.query(
           'select 1 from community_post_like where post_id = $1 and user_id = $2',
@@ -391,9 +503,22 @@ export default async function communityRoutes(app) {
           liked = true;
           likeCount = Number(upd.rows[0].like_count || 0);
         }
-        return { liked, likeCount };
+        return { liked, likeCount, postOwnerId, postTitle };
       });
-      return ok(result);
+      if (result.liked) {
+        const actorName = request.user.display_name || '一位喵友';
+        createNotification({
+          userId: result.postOwnerId,
+          category: 'interaction',
+          type: 'post_like',
+          actorUserId: userId,
+          title: `${actorName} 赞了你的广场笔记`,
+          body: `「${result.postTitle}」收获了一个新赞 ♥`,
+          refType: 'post',
+          refId: postId
+        });
+      }
+      return ok({ liked: result.liked, likeCount: result.likeCount });
     });
 
     /** 收藏 / 取消收藏 */
@@ -402,10 +527,12 @@ export default async function communityRoutes(app) {
       const userId = request.user.id;
       const result = await withTransaction(async (client) => {
         const postRes = await client.query(
-          `select id, favorite_count from community_post where id = $1 and status = 'published' for update`,
+          `select id, user_id, title, favorite_count from community_post where id = $1 and status = 'published' for update`,
           [postId]
         );
         if (!postRes.rows.length) throw errors.notFound('作品不存在');
+        const postOwnerId = postRes.rows[0].user_id;
+        const postTitle = postRes.rows[0].title || '你的广场笔记';
 
         const existing = await client.query(
           'select 1 from community_post_favorite where post_id = $1 and user_id = $2',
@@ -436,9 +563,22 @@ export default async function communityRoutes(app) {
           favorited = true;
           favoriteCount = Number(upd.rows[0].favorite_count || 0);
         }
-        return { favorited, favoriteCount };
+        return { favorited, favoriteCount, postOwnerId, postTitle };
       });
-      return ok(result);
+      if (result.favorited) {
+        const actorName = request.user.display_name || '一位喵友';
+        createNotification({
+          userId: result.postOwnerId,
+          category: 'interaction',
+          type: 'post_favorite',
+          actorUserId: userId,
+          title: `${actorName} 收藏了你的广场笔记`,
+          body: `「${result.postTitle}」被加入收藏夹 ★`,
+          refType: 'post',
+          refId: postId
+        });
+      }
+      return ok({ favorited: result.favorited, favoriteCount: result.favoriteCount });
     });
 
     /** 发表评论 */
@@ -463,7 +603,7 @@ export default async function communityRoutes(app) {
 
         const result = await withTransaction(async (client) => {
           const postRes = await client.query(
-            `select id from community_post where id = $1 and status = 'published' for update`,
+            `select id, user_id, title from community_post where id = $1 and status = 'published' for update`,
             [postId]
           );
           if (!postRes.rows.length) throw errors.notFound('作品不存在');
@@ -480,8 +620,22 @@ export default async function communityRoutes(app) {
           );
           return {
             comment: inserted.rows[0],
-            commentCount: Number(upd.rows[0].comment_count || 0)
+            commentCount: Number(upd.rows[0].comment_count || 0),
+            postOwnerId: postRes.rows[0].user_id,
+            postTitle: postRes.rows[0].title || '你的广场笔记'
           };
+        });
+
+        const actorName = request.user.display_name || request.user.nickname || '言喵铲屎官';
+        createNotification({
+          userId: result.postOwnerId,
+          category: 'interaction',
+          type: 'post_comment',
+          actorUserId: userId,
+          title: `${actorName} 评论了你的笔记`,
+          body: `「${result.postTitle}」：${content}`,
+          refType: 'post',
+          refId: postId
         });
 
         const avatarUrl = await resolveUserAvatarUrl(request.user.avatar_url);

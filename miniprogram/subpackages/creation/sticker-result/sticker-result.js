@@ -28,7 +28,11 @@ Page({
     try {
       const data = await api.getWork(this.workId);
       if (!data.work?.cover?.url) throw new Error('贴纸图片暂时无法读取，请稍后重试');
-      this.setData({ loading: false, work: data.work, error: '' });
+      const url = data.work.cover.url;
+      const isGif = data.work.outputMime === 'image/gif'
+        || data.work.templateKey === 'special-gif'
+        || /\.gif(\?|$)/i.test(String(url || ''));
+      this.setData({ loading: false, work: { ...data.work, isGif }, error: '' });
     } catch (error) { this.setData({ loading: false, error: error.message || '贴纸加载失败' }); }
   },
   async saveWork() {

@@ -20,5 +20,5 @@ page { background: #f8f7fb; }
 .cat-card-action--share { background: #f66e9c; color: #fff; }
 .cat-card-note { display: block; margin: 18rpx 18rpx 0; color: #969bab; font-size: 18rpx; line-height: 1.6; text-align: center; }
 .cat-card-qr-note { display: block; margin: 18rpx 18rpx 0; color: #6e5a9f; font-size: 19rpx; line-height: 1.5; text-align: center; }
-.cat-card-canvas { position: fixed; top: -2200rpx; left: -2200rpx; width: 750rpx; height: 1000rpx; opacity: 0; pointer-events: none; }
+.cat-card-canvas { position: fixed; top: -9999px; left: -9999px; width: 750px; height: 1000px; opacity: 0; pointer-events: none; }
 @keyframes cat-card-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }

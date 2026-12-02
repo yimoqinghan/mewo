@@ -1,6 +1,7 @@
 const api = require('../../services/api');
 const storage = require('../../utils/storage');
 const adapter = require('../../utils/adapter');
+const sound = require('../../utils/sound');
 const { isLoggedIn, requireLogin } = require('../../utils/auth-guard');
 const { asset } = require('../../utils/assets');
 const { decorateCat } = require('../../utils/cat-profile');
@@ -30,12 +31,21 @@ Page({
     editProfile: {
       nickname: '',
       avatar: '',
-      signature: ''
+      signature: '',
+      city: ''
     },
+    hotCities: ['上海', '北京', '深圳', '广州', '杭州', '成都', '南京', '武汉'],
+    locatingCity: false,
     loggedIn: isLoggedIn(),
+    soundEnabled: sound.isEnabled(),
     coinIcon: asset('welfare/cat-coin.webp'),
+    defaultCatAvatar: asset('design-webp/cat-home.webp'),
     welfare: { coins: 0, streak: 0, checkedIn: false },
     bondSummary: { acceptedCount: 0, incomingCount: 0 },
+    allBonds: [],
+    incomingBonds: [],
+    currentCatBonds: [],
+    currentCatIncomingCount: 0,
     cats: [],
     activeCatIndex: 0,
     currentCatId: '',
@@ -53,7 +63,18 @@ Page({
   },
 
   onLoad() {
-    this.setData({ loggedIn: isLoggedIn() });
+    this.setData({ loggedIn: isLoggedIn(), soundEnabled: sound.isEnabled() });
+  },
+
+  onToggleSound(event) {
+    const enabled = Boolean(event?.detail?.value);
+    sound.setEnabled(enabled);
+    this.setData({ soundEnabled: enabled });
+  },
+
+  openGuide() {
+    sound.tap();
+    adapter.navigateTo('/subpackages/companion/guide/guide').catch(() => {});
   },
 
   onShow() {
@@ -62,9 +83,33 @@ Page({
       Promise.all([
         api.syncCats().catch(() => {}),
         api.syncWelfare ? api.syncWelfare().catch(() => {}) : Promise.resolve(),
+        api.listDirectoryCats
+          ? api.listDirectoryCats({ limit: 1 }).then((res) => {
+              const city = res?.summary?.myCity || '';
+              if (city) {
+                const prev = storage.getUserProfile ? storage.getUserProfile() : {};
+                if (prev.city !== city && storage.saveUserProfile) {
+                  storage.saveUserProfile({ ...prev, city });
+                }
+              }
+            }).catch(() => {})
+          : Promise.resolve(),
         api.listCatBonds
           ? api.listCatBonds().then((res) => {
-              if (res?.summary) this.setData({ bondSummary: res.summary });
+              const allBonds = Array.isArray(res?.accepted) ? res.accepted : [];
+              const incomingBonds = Array.isArray(res?.incomingPending) ? res.incomingPending : [];
+              const catId = this.data.currentCatId;
+              const currentCatBonds = catId ? allBonds.filter((b) => b.myCat?.id === catId) : allBonds;
+              const currentCatIncomingCount = catId
+                ? incomingBonds.filter((b) => b.myCat?.id === catId).length
+                : incomingBonds.length;
+              this.setData({
+                bondSummary: res?.summary || { acceptedCount: allBonds.length, incomingCount: incomingBonds.length },
+                allBonds,
+                incomingBonds,
+                currentCatBonds,
+                currentCatIncomingCount
+              });
             }).catch(() => {})
           : Promise.resolve()
       ]).then(() => {
@@ -98,14 +143,23 @@ Page({
       ? works.filter((w) => w.catId === currentCat.id || (Array.isArray(w.catIds) && w.catIds.includes(currentCat.id)))
       : works;
     const userProfile = storage.getUserProfile();
+    const resolvedCatId = currentCat ? currentCat.id : '';
+    const allBonds = this.data.allBonds || [];
+    const incomingBonds = this.data.incomingBonds || [];
+    const currentCatBonds = resolvedCatId ? allBonds.filter((b) => b.myCat?.id === resolvedCatId) : allBonds;
+    const currentCatIncomingCount = resolvedCatId
+      ? incomingBonds.filter((b) => b.myCat?.id === resolvedCatId).length
+      : incomingBonds.length;
     this.setData({
       user: storage.getUser(),
       userProfile,
       loggedIn: api.isLoggedIn(),
       cats,
       activeCatIndex,
-      currentCatId: currentCat ? currentCat.id : '',
+      currentCatId: resolvedCatId,
       currentCat,
+      currentCatBonds,
+      currentCatIncomingCount,
       deletingCatId: '',
       stats: {
         worksCount: catWorks.length,
@@ -117,6 +171,12 @@ Page({
         checkedIn: welfare.lastCheckIn === today
       }
     });
+  },
+
+  onUserAvatarError() {
+    if (this.data.userProfile?.avatar) {
+      this.setData({ 'userProfile.avatar': '' });
+    }
   },
 
   login() { api.openLogin(); },
@@ -229,10 +289,14 @@ Page({
     if (api.isLoggedIn() && api.setDefaultCat) api.setDefaultCat(currentCat.id).catch(() => {});
     const works = storage.getWorks() || [];
     const catWorks = works.filter((w) => w.catId === currentCat.id || (Array.isArray(w.catIds) && w.catIds.includes(currentCat.id)));
+    const currentCatBonds = (this.data.allBonds || []).filter((b) => b.myCat?.id === currentCat.id);
+    const currentCatIncomingCount = (this.data.incomingBonds || []).filter((b) => b.myCat?.id === currentCat.id).length;
     this.setData({
       activeCatIndex: index,
       currentCatId: currentCat.id,
       currentCat,
+      currentCatBonds,
+      currentCatIncomingCount,
       deletingCatId: '',
       stats: {
         worksCount: catWorks.length,
@@ -262,10 +326,14 @@ Page({
     const catWorks = currentCat
       ? works.filter((w) => w.catId === currentCat.id || (Array.isArray(w.catIds) && w.catIds.includes(currentCat.id)))
       : works;
+    const currentCatBonds = (this.data.allBonds || []).filter((b) => b.myCat?.id === catId);
+    const currentCatIncomingCount = (this.data.incomingBonds || []).filter((b) => b.myCat?.id === catId).length;
     this.setData({
       activeCatIndex: index,
       currentCatId: catId,
       currentCat,
+      currentCatBonds,
+      currentCatIncomingCount,
       stats: {
         worksCount: catWorks.length,
         photosCount: currentCat ? (currentCat.photos?.length || 0) : 0
@@ -330,7 +398,23 @@ Page({
 
   openBonds() {
     if (!requireLogin()) return;
-    adapter.navigateTo('/subpackages/community/bonds/bonds');
+    const catId = this.data.currentCatId;
+    const qs = catId ? `?catId=${encodeURIComponent(catId)}` : '';
+    adapter.navigateTo(`/subpackages/community/bonds/bonds${qs}`);
+  },
+
+  openBondPartner(event) {
+    if (!requireLogin()) return;
+    const bondId = event.currentTarget.dataset.id;
+    const catId = this.data.currentCatId;
+    const params = [];
+    if (catId) params.push(`catId=${encodeURIComponent(catId)}`);
+    if (bondId) params.push(`bondId=${encodeURIComponent(bondId)}`);
+    adapter.navigateTo(`/subpackages/community/bonds/bonds${params.length ? '?' + params.join('&') : ''}`);
+  },
+
+  openDirectory() {
+    adapter.navigateTo('/subpackages/community/cat-directory/cat-directory');
   },
 
   openPlaza() {
@@ -352,7 +436,8 @@ Page({
       editProfile: {
         nickname: profile.nickname || '',
         avatar: profile.avatar || '',
-        signature: profile.signature || ''
+        signature: profile.signature || '',
+        city: profile.city || ''
       }
     });
   },
@@ -386,18 +471,51 @@ Page({
     this.setData({ 'editProfile.signature': String(event.detail?.value || '').slice(0, 40) });
   },
 
+  onProfileCityInput(event) {
+    this.setData({ 'editProfile.city': String(event.detail?.value || '').slice(0, 16) });
+  },
+
+  pickProfileHotCity(event) {
+    const city = event.currentTarget.dataset.city || '';
+    if (city) this.setData({ 'editProfile.city': city });
+  },
+
+  async locateProfileCity() {
+    if (this.data.locatingCity) return;
+    this.setData({ locatingCity: true });
+    try {
+      const loc = await adapter.getLocation({ type: 'gcj02' });
+      if (loc && Number.isFinite(Number(loc.latitude)) && Number.isFinite(Number(loc.longitude))) {
+        const res = await api.saveUserCity({ latitude: Number(loc.latitude), longitude: Number(loc.longitude) });
+        if (res?.city) {
+          this.setData({ 'editProfile.city': res.city });
+          adapter.showToast(`已定位到「${res.city}」`, 'success');
+        }
+      }
+    } catch (error) {
+      adapter.showToast('未获得定位授权，可手动输入或点选城市');
+    } finally {
+      this.setData({ locatingCity: false });
+    }
+  },
+
   randomizeNickname() {
     this.setData({ 'editProfile.nickname': storage.generateRandomNickname() });
   },
 
   async saveProfileEditor() {
-    const { nickname, avatar, signature } = this.data.editProfile;
+    const { nickname, avatar, signature, city } = this.data.editProfile;
     const finalNickname = String(nickname || '').trim() || storage.generateRandomNickname();
+    const finalCity = String(city || '').trim().replace(/市$/, '').slice(0, 16);
     const saved = storage.saveUserProfile({
       nickname: finalNickname,
       avatar: avatar || '',
-      signature: String(signature || '').trim()
+      signature: String(signature || '').trim(),
+      city: finalCity
     });
+    if (api.isLoggedIn() && finalCity && api.saveUserCity) {
+      await api.saveUserCity({ city: finalCity }).catch(() => {});
+    }
     if (api.isLoggedIn() && api.updateMe) {
       const isLocalTemp = /^(https?:\/\/tmp\/|wxfile:\/\/|ttfile:\/\/|file:\/\/)/i.test(avatar || '');
       let remoteAvatarUrl = /^https?:\/\//i.test(avatar || '') && !isLocalTemp ? avatar : undefined;

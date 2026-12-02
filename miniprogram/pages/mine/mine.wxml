@@ -14,7 +14,7 @@
   <view class="mine-hero-bar">
     <view class="mine-hero-bar__user" catchtap="openProfileEditor">
       <view class="mine-hero-bar__avatar {{userProfile.avatar ? 'has-img' : ''}}">
-        <image wx:if="{{userProfile.avatar}}" class="mine-hero-bar__avatar-img" src="{{userProfile.avatar}}" mode="aspectFill" />
+        <image wx:if="{{userProfile.avatar}}" class="mine-hero-bar__avatar-img" src="{{userProfile.avatar}}" mode="aspectFill" binderror="onUserAvatarError" />
         <view wx:else class="mine-hero-bar__paw ui-paw-icon"></view>
       </view>
       <view class="mine-hero-bar__copy">
@@ -22,7 +22,10 @@
           <text class="mine-hero-bar__name">{{userProfile.nickname || '言喵铲屎官'}}</text>
           <text class="mine-hero-bar__edit-icon">✎</text>
         </view>
-        <text class="mine-hero-bar__desc">{{userProfile.signature || '点击设置个人签名，和猫一起把日子过可爱'}}</text>
+        <view class="mine-hero-bar__sub-row">
+          <text class="mine-hero-bar__city">📍 {{userProfile.city || '设置城市'}}</text>
+          <text class="mine-hero-bar__desc">{{userProfile.signature || '点击设置个人签名，和猫一起把日子过可爱'}}</text>
+        </view>
       </view>
     </view>
     <view class="mine-hero-bar__right">
@@ -131,6 +134,39 @@
             <text class="dock-metric__label">连续陪伴</text>
           </view>
         </view>
+
+        <!-- 跟随当前猫咪角色的亲密关系区：点击伙伴直达对方基础资料名片卡 -->
+        <view class="dock-bonds">
+          <view class="dock-bonds__head" catchtap="openBonds">
+            <view class="dock-bonds__title-wrap">
+              <text class="dock-bonds__title">💞 {{currentCat.name}}的亲密关系</text>
+              <text wx:if="{{currentCatIncomingCount > 0}}" class="dock-bonds__badge">{{currentCatIncomingCount}}条新邀请</text>
+            </view>
+            <text class="dock-bonds__more">{{currentCatBonds.length ? '全部 ' + currentCatBonds.length + ' ›' : '去管理 ›'}}</text>
+          </view>
+
+          <scroll-view wx:if="{{currentCatBonds.length}}" class="dock-bonds__scroll" scroll-x="true" enable-flex="true" show-scrollbar="{{false}}">
+            <view class="dock-bonds__list">
+              <view
+                wx:for="{{currentCatBonds}}"
+                wx:key="id"
+                class="dock-bond-chip"
+                data-id="{{item.id}}"
+                catchtap="openBondPartner"
+              >
+                <image class="dock-bond-chip__avatar" src="{{item.partnerCat.avatarUrl || defaultCatAvatar}}" mode="aspectFill" />
+                <view class="dock-bond-chip__info">
+                  <text class="dock-bond-chip__name">{{item.partnerCat.name}}</text>
+                  <text class="dock-bond-chip__rel">{{item.relationBadge}} {{item.customTitle || item.relationLabel}} · Lv.{{item.intimacy.level}}</text>
+                </view>
+              </view>
+            </view>
+          </scroll-view>
+          <view wx:else class="dock-bonds__empty" catchtap="openBonds">
+            <text class="dock-bonds__empty-txt">暂无亲密伙伴 · 去广场给「{{currentCat.name}}」结识 CP 或闺蜜搭子</text>
+            <text class="dock-bonds__empty-go">›</text>
+          </view>
+        </view>
       </view>
     </block>
 
@@ -175,41 +211,21 @@
     </view>
   </view>
 
-  <!-- 3.5 爱心领养 / 喵缘转送专栏入口 -->
-  <view class="adoption-banner" bindtap="openAdoption">
-    <view class="adoption-banner__heart">♥</view>
-    <view class="adoption-banner__copy">
-      <view class="adoption-banner__title-row">
-        <text class="adoption-banner__title">爱心领养 · 喵缘转送</text>
-        <text class="adoption-banner__tag">社区专栏</text>
-      </view>
-      <text class="adoption-banner__desc">无法继续陪伴时，在这里为小喵寻找温暖有缘人并留言交流</text>
-    </view>
-    <text class="adoption-banner__cta">去看看 ›</text>
-  </view>
-
   <!-- 4. 极简磨砂设置组 -->
   <view class="settings-list">
-    <view class="setting-row" bindtap="openBonds">
+    <view class="setting-row" bindtap="openGuide">
       <view class="setting-row__copy">
-        <text class="setting-row__title">💞 猫咪亲密关系{{bondSummary.incomingCount > 0 ? '（' + bondSummary.incomingCount + '条新邀请）' : ''}}</text>
-        <text class="setting-row__desc">查看主子的 CP / 闺蜜 / 干饭搭子名片卡 · 已结伴 {{bondSummary.acceptedCount}} 组</text>
+        <text class="setting-row__title">🗺️ 新手地图 · 全功能图文指南</text>
+        <text class="setting-row__desc">6 大核心站点图文速览 · 一键直达与重看新手引导</text>
       </view>
       <text class="setting-row__arrow">›</text>
     </view>
-    <view class="setting-row" bindtap="openPlaza">
+    <view class="setting-row">
       <view class="setting-row__copy">
-        <text class="setting-row__title">✨ 喵广场社区</text>
-        <text class="setting-row__desc">晒出 AI 喵作与萌宠日常 · 点赞收藏评论并结识同好</text>
+        <text class="setting-row__title">界面点击音效</text>
+        <text class="setting-row__desc">清脆键盘质感点击音 · 自动遵循手机静音键</text>
       </view>
-      <text class="setting-row__arrow">›</text>
-    </view>
-    <view class="setting-row" bindtap="openNotices">
-      <view class="setting-row__copy">
-        <text class="setting-row__title">📢 喵互助公告</text>
-        <text class="setting-row__desc">求寄养 · 一起玩 · 紧急求助 · 支持喵币悬赏托管</text>
-      </view>
-      <text class="setting-row__arrow">›</text>
+      <switch checked="{{soundEnabled}}" color="#6b88e8" bindchange="onToggleSound" />
     </view>
     <view class="setting-row" bindtap="openAddresses">
       <view class="setting-row__copy">
@@ -263,6 +279,29 @@
           value="{{editProfile.nickname}}"
           bindinput="onProfileNicknameInput"
         />
+      </view>
+
+      <view class="profile-sheet__field">
+        <view class="profile-sheet__label-row">
+          <text class="profile-sheet__label">所在城市（将作为猫咪在喵星球的城市）</text>
+          <text class="profile-sheet__random" catchtap="locateProfileCity">{{locatingCity ? '定位中…' : '📡 自动定位'}}</text>
+        </view>
+        <input
+          class="profile-sheet__input"
+          maxlength="16"
+          placeholder="输入城市名（如：上海），未填写则显示未知"
+          value="{{editProfile.city}}"
+          bindinput="onProfileCityInput"
+        />
+        <view class="profile-sheet__cities">
+          <text
+            wx:for="{{hotCities}}"
+            wx:key="*this"
+            class="profile-sheet__city-chip {{editProfile.city === item ? 'is-active' : ''}}"
+            data-city="{{item}}"
+            catchtap="pickProfileHotCity"
+          >{{item}}</text>
+        </view>
       </view>
 
       <view class="profile-sheet__field">

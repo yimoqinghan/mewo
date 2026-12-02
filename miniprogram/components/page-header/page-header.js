@@ -10,18 +10,31 @@ Component({
   },
 
   data: {
-    statusBarHeight: 44
+    navTop: 48,
+    navHeight: 36
   },
 
   lifetimes: {
     attached() {
       try {
-        const info = adapter.getSystemInfoSync();
-        if (info && info.statusBarHeight) {
-          this.setData({ statusBarHeight: info.statusBarHeight });
+        const info = adapter.getSystemInfoSync() || {};
+        const statusBarHeight = Number(info.statusBarHeight) || 44;
+        const menuRect = adapter.getMenuButtonBoundingClientRect
+          ? adapter.getMenuButtonBoundingClientRect()
+          : null;
+        if (menuRect && Number(menuRect.top) > 0 && Number(menuRect.height) > 0) {
+          this.setData({
+            navTop: Math.round(menuRect.top),
+            navHeight: Math.round(menuRect.height)
+          });
+        } else {
+          this.setData({
+            navTop: statusBarHeight + 4,
+            navHeight: 40
+          });
         }
       } catch (error) {
-        // 使用默认状态栏高度兜底
+        // 使用默认高度兜底
       }
     }
   },

@@ -2,23 +2,40 @@
   <view class="works-head">
     <view>
       <text class="works-head__title">喵作集</text>
-      <text class="works-head__sub">{{works.length ? '共 ' + works.length + ' 份专属作品 · 原比例珍藏' : '把和它一起的可爱，慢慢收进来'}}</text>
+      <text class="works-head__sub">{{works.length ? '共 ' + works.length + ' 份作品 · ' + plazaCount + ' 份已在广场' : '把和它一起的可爱，慢慢收进来'}}</text>
     </view>
     <button class="add-button" bindtap="goCreate">＋ 去创作</button>
   </view>
 
+  <!-- 私有 / 广场分段切换器 -->
+  <view class="vis-seg" wx:if="{{works.length}}">
+    <view class="vis-seg__item {{visibilityFilter === 'all' ? 'is-active' : ''}}" data-vis="all" bindtap="selectVisibility">
+      <text class="vis-seg__label">全部作品</text>
+      <text class="vis-seg__num">{{works.length}}</text>
+    </view>
+    <view class="vis-seg__item {{visibilityFilter === 'plaza' ? 'is-active' : ''}}" data-vis="plaza" bindtap="selectVisibility">
+      <text class="vis-seg__label">✦ 已发广场</text>
+      <text class="vis-seg__num">{{plazaCount}}</text>
+    </view>
+    <view class="vis-seg__item {{visibilityFilter === 'private' ? 'is-active' : ''}}" data-vis="private" bindtap="selectVisibility">
+      <text class="vis-seg__label">私密珍藏</text>
+      <text class="vis-seg__num">{{privateCount}}</text>
+    </view>
+  </view>
+
   <scroll-view class="works-filter" scroll-x enhanced show-scrollbar="{{false}}" bounces="{{false}}">
     <view class="works-filter__inner">
-      <button
+      <view
         wx:for="{{categories}}"
         wx:key="id"
-        class="category-chip {{selectedCategory === item.id ? 'category-chip--active' : ''}}"
+        class="cat-tab {{selectedCategory === item.id ? 'is-active' : ''}}"
         data-category="{{item.id}}"
         bindtap="selectCategory"
       >
-        <text>{{item.label}}</text>
-        <text class="category-chip__count">{{item.count}}</text>
-      </button>
+        <text class="cat-tab__label">{{item.label}}</text>
+        <text wx:if="{{item.count > 0}}" class="cat-tab__count">{{item.count}}</text>
+        <view wx:if="{{selectedCategory === item.id}}" class="cat-tab__bar"></view>
+      </view>
     </view>
   </scroll-view>
 
@@ -26,16 +43,20 @@
   <view class="masonry-grid" wx:if="{{filteredWorks.length}}">
     <view class="masonry-col">
       <view class="work-card" wx:for="{{leftWorks}}" wx:key="id" data-id="{{item.id}}" bindtap="openWork">
-        <view class="work-card__media {{item.isVideo ? 'is-video' : ''}} {{item.isGif ? 'is-gif' : ''}}">
-          <video wx:if="{{item.isVideo}}" class="work-card__video" src="{{item.image}}" controls="{{false}}" show-center-play-btn="{{true}}" object-fit="contain" />
+        <view class="work-card__media {{item.isVideo ? 'is-video' : ''}} {{item.isGif ? 'is-gif js-gif-work' : ''}}" data-id="{{item.id}}">
+          <view wx:if="{{item.isVideo}}" class="work-card__video-cover">
+            <image class="work-card__video-poster" src="{{assets.menuCat}}" mode="aspectFit" />
+            <view class="work-card__play-badge">
+              <view class="work-card__play-tri"></view>
+            </view>
+            <text class="work-card__video-tip">轻点播放喵视频</text>
+          </view>
           <image
             wx:elif="{{item.isGif}}"
             class="work-card__gif"
-            src="{{item.image}}"
+            src="{{playingGifMap[item.id] ? item.image : (item.posterUrl || item.image)}}"
             mode="aspectFit"
-            data-id="{{item.id}}"
-            bindload="handleWorkImageLoad"
-            binderror="handleWorkImageError"
+            show-menu-by-longpress="true"
           />
           <image
             wx:else
@@ -52,29 +73,42 @@
             <text>{{item.imageError ? '加载失败' : '加载中…'}}</text>
           </view>
           <text class="work-card__tag">{{item.categoryLabel}}</text>
+          <text wx:if="{{!item.isVideo}}" class="work-card__vis {{item.inPlaza ? 'is-plaza' : ''}}">{{item.inPlaza ? '✦ 已在广场' : '仅私有'}}</text>
         </view>
         <view class="work-card__foot">
           <view class="work-card__cat">
             <view class="ui-paw-icon ui-paw-icon--sm work-card__paw"></view>
             <text class="work-card__cat-name">{{item.catName}}</text>
           </view>
-          <text class="work-card__time">{{item.shortTimeLabel}}</text>
+          <view
+            wx:if="{{!item.isVideo}}"
+            class="work-card__plaza-btn {{item.inPlaza ? 'is-plaza' : ''}}"
+            data-id="{{item.id}}"
+            catchtap="togglePlaza"
+          >
+            {{togglingId === item.id ? '处理中' : (item.inPlaza ? '撤回私密' : '发到广场')}}
+          </view>
+          <text wx:else class="work-card__time">{{item.shortTimeLabel}}</text>
         </view>
       </view>
     </view>
 
     <view class="masonry-col">
       <view class="work-card" wx:for="{{rightWorks}}" wx:key="id" data-id="{{item.id}}" bindtap="openWork">
-        <view class="work-card__media {{item.isVideo ? 'is-video' : ''}} {{item.isGif ? 'is-gif' : ''}}">
-          <video wx:if="{{item.isVideo}}" class="work-card__video" src="{{item.image}}" controls="{{false}}" show-center-play-btn="{{true}}" object-fit="contain" />
+        <view class="work-card__media {{item.isVideo ? 'is-video' : ''}} {{item.isGif ? 'is-gif js-gif-work' : ''}}" data-id="{{item.id}}">
+          <view wx:if="{{item.isVideo}}" class="work-card__video-cover">
+            <image class="work-card__video-poster" src="{{assets.menuCat}}" mode="aspectFit" />
+            <view class="work-card__play-badge">
+              <view class="work-card__play-tri"></view>
+            </view>
+            <text class="work-card__video-tip">轻点播放喵视频</text>
+          </view>
           <image
             wx:elif="{{item.isGif}}"
             class="work-card__gif"
-            src="{{item.image}}"
+            src="{{playingGifMap[item.id] ? item.image : (item.posterUrl || item.image)}}"
             mode="aspectFit"
-            data-id="{{item.id}}"
-            bindload="handleWorkImageLoad"
-            binderror="handleWorkImageError"
+            show-menu-by-longpress="true"
           />
           <image
             wx:else
@@ -91,13 +125,22 @@
             <text>{{item.imageError ? '加载失败' : '加载中…'}}</text>
           </view>
           <text class="work-card__tag">{{item.categoryLabel}}</text>
+          <text wx:if="{{!item.isVideo}}" class="work-card__vis {{item.inPlaza ? 'is-plaza' : ''}}">{{item.inPlaza ? '✦ 已在广场' : '仅私有'}}</text>
         </view>
         <view class="work-card__foot">
           <view class="work-card__cat">
             <view class="ui-paw-icon ui-paw-icon--sm work-card__paw"></view>
             <text class="work-card__cat-name">{{item.catName}}</text>
           </view>
-          <text class="work-card__time">{{item.shortTimeLabel}}</text>
+          <view
+            wx:if="{{!item.isVideo}}"
+            class="work-card__plaza-btn {{item.inPlaza ? 'is-plaza' : ''}}"
+            data-id="{{item.id}}"
+            catchtap="togglePlaza"
+          >
+            {{togglingId === item.id ? '处理中' : (item.inPlaza ? '撤回私密' : '发到广场')}}
+          </view>
+          <text wx:else class="work-card__time">{{item.shortTimeLabel}}</text>
         </view>
       </view>
     </view>

@@ -1,7 +1,7 @@
 .notices-page {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: calc(env(safe-area-inset-top) + 20rpx) 24rpx calc(150rpx + env(safe-area-inset-bottom));
+  padding: 0 24rpx calc(150rpx + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #fff5eb 0%, #faf9fc 30%, #f5f6fa 100%);
   color: #242942;
 }

@@ -67,7 +67,7 @@
 .ph-subtitle {
   display: block;
   padding: 0 40rpx;
-  margin-top: 2rpx;
+  margin-top: 10rpx;
   color: #7c7894;
   font-size: 22rpx;
   line-height: 1.4;

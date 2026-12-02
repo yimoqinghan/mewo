@@ -1,11 +1,17 @@
 <view class="pub-page">
-  <page-header title="发布广场笔记" subtitle="分享你的 AI 喵作与萌宠日常" />
+  <page-header title="发布笔记" subtitle="晒喵日常 · 好物分享" />
+
+  <!-- 发布模式切换：晒喵动态 / 分享好物 -->
+  <view class="pub-mode-switch">
+    <view class="pub-mode-item {{postType === 'normal' ? 'is-active' : ''}}" data-type="normal" bindtap="selectPostType">🐾 晒喵动态</view>
+    <view class="pub-mode-item {{postType === 'goodie' ? 'is-active' : ''}}" data-type="goodie" bindtap="selectPostType">🛍️ 分享好物</view>
+  </view>
 
   <!-- 图片区 -->
   <view class="pub-card">
     <view class="pub-card__head">
-      <text class="pub-card__title">作品图片 ({{images.length}}/4)</text>
-      <view class="pub-work-btn" bindtap="openWorkPicker">✨ 导入我的 AI 喵作</view>
+      <text class="pub-card__title">{{postType === 'goodie' ? '好物实拍图' : '作品图片'}} ({{images.length}}/4)</text>
+      <view wx:if="{{postType !== 'goodie'}}" class="pub-work-btn" bindtap="openWorkPicker">✨ 导入我的 AI 喵作</view>
     </view>
 
     <view class="pub-media-grid">
@@ -21,11 +27,55 @@
     </view>
   </view>
 
+  <!-- 结构化亲测好物卡（仅分享好物模式展示） -->
+  <view wx:if="{{postType === 'goodie'}}" class="pub-card pub-goodie-card">
+    <view class="pub-card__head">
+      <text class="pub-card__title">🛍️ 亲测好物档案</text>
+      <text class="pub-card__hint">结构化展示在好物频道与详情卡</text>
+    </view>
+
+    <view class="pub-field">
+      <text class="pub-field__lbl">好物名称 *</text>
+      <input class="pub-field__input" placeholder="如：生骨肉冻干鸡肉粒 / 混合细颗粒豆腐猫砂" maxlength="48" value="{{goodieName}}" data-key="goodieName" bindinput="onGoodieInput" />
+    </view>
+
+    <view class="pub-field">
+      <text class="pub-field__lbl">所属品类</text>
+      <view class="pub-chips">
+        <view
+          wx:for="{{goodieCategories}}"
+          wx:key="*this"
+          class="pub-chip {{goodieCategory === item ? 'is-active' : ''}}"
+          data-val="{{item}}"
+          bindtap="selectGoodieCategory"
+        >{{item}}</view>
+      </view>
+    </view>
+
+    <view class="pub-field">
+      <text class="pub-field__lbl">推荐态度</text>
+      <view class="pub-verdicts">
+        <view
+          wx:for="{{goodieVerdicts}}"
+          wx:key="key"
+          class="pub-verdict pub-verdict--{{item.tone}} {{goodieVerdict === item.key ? 'is-active' : ''}}"
+          data-val="{{item.key}}"
+          bindtap="selectGoodieVerdict"
+        >{{item.label}}</view>
+      </view>
+    </view>
+
+    <view class="pub-field">
+      <text class="pub-field__lbl">适用猫型（选填）</text>
+      <input class="pub-field__input" placeholder="如：挑食 / 玻璃胃 / 多猫家庭" maxlength="48" value="{{goodieSuitable}}" data-key="goodieSuitable" bindinput="onGoodieInput" />
+    </view>
+  </view>
+
   <!-- 标题与正文 -->
   <view class="pub-card">
     <input
       class="pub-title-input"
-      placeholder="填写吸引人的标题（如：晒出我的小橘猫！）"
+      placeholder="{{postType === 'goodie' ? '填写好物体验标题（如：挑食怪狂炫的冻干！）' : '填写吸引人的标题（如：晒出我的小橘猫！）'}}"
       placeholder-class="pub-ph"
       maxlength="60"
       value="{{title}}"
@@ -34,7 +84,7 @@
     <view class="pub-divider"></view>
     <textarea
       class="pub-content-area"
-      placeholder="分享创作灵感、猫咪的趣事，或者在这里给主子招个亲密 CP 搭子吧～"
+      placeholder="{{postType === 'goodie' ? '聊聊真实使用感受、优缺点或避坑提醒吧～' : '分享创作灵感、猫咪的趣事，或者在这里给主子招个亲密 CP 搭子吧～'}}"
       placeholder-class="pub-ph"
       maxlength="600"
       value="{{content}}"
@@ -45,7 +95,7 @@
       <view
         wx:for="{{quickTags}}"
         wx:key="*this"
-        class="pub-tag {{selectedTags.indexOf(item) >= 0 ? 'is-active' : ''}}"
+        class="pub-tag {{selectedTagMap[item] ? 'is-active' : ''}}"
         data-tag="{{item}}"
         bindtap="toggleTag"
       >
@@ -54,8 +104,8 @@
     </view>
   </view>
 
-  <!-- 绑定猫咪 -->
-  <view class="pub-card">
+  <!-- 绑定猫咪（仅晒喵动态展示） -->
+  <view wx:if="{{postType !== 'goodie'}}" class="pub-card">
     <view class="pub-card__head">
       <text class="pub-card__title">关联出镜猫咪</text>
       <text class="pub-card__hint">别人可以通过作品认识并绑定亲密关系</text>

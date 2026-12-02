@@ -152,6 +152,8 @@ const listCommunityPosts = (params = {}) => {
   if (params.tab) qs.push(`tab=${encodeURIComponent(params.tab)}`);
   if (params.q) qs.push(`q=${encodeURIComponent(params.q)}`);
   if (params.catId) qs.push(`catId=${encodeURIComponent(params.catId)}`);
+  if (params.postType) qs.push(`postType=${encodeURIComponent(params.postType)}`);
+  if (params.goodieCategory) qs.push(`goodieCategory=${encodeURIComponent(params.goodieCategory)}`);
   if (params.limit) qs.push(`limit=${encodeURIComponent(params.limit)}`);
   if (params.offset) qs.push(`offset=${encodeURIComponent(params.offset)}`);
   return http.request({
@@ -313,6 +315,28 @@ const getPublicCatShare = (shareCode) =>
 
 const savePersona = (catId, payload) =>
   http.request({ path: `/v1/cats/${catId}/persona`, method: 'PUT', data: payload });
+
+const listCatLifePhotos = (catId, params = {}) => {
+  const qs = [];
+  if (params.limit) qs.push(`limit=${encodeURIComponent(params.limit)}`);
+  if (params.offset) qs.push(`offset=${encodeURIComponent(params.offset)}`);
+  return http.request({
+    path: `/v1/cats/${encodeURIComponent(catId)}/life-photos${qs.length ? `?${qs.join('&')}` : ''}`
+  });
+};
+
+const addCatLifePhotos = (catId, items) =>
+  http.request({
+    path: `/v1/cats/${encodeURIComponent(catId)}/life-photos`,
+    method: 'POST',
+    data: { items }
+  });
+
+const deleteCatLifePhoto = (catId, photoId) =>
+  http.request({
+    path: `/v1/cats/${encodeURIComponent(catId)}/life-photos/${encodeURIComponent(photoId)}`,
+    method: 'DELETE'
+  });
 
 // ---------------- 素材上传 ----------------
 
@@ -520,6 +544,146 @@ const updateWork = (workId, payload) =>
 const deleteWork = (workId) =>
   http.request({ path: `/v1/works/${workId}`, method: 'DELETE' });
 
+const toggleWorkPlaza = (workId, published, extra = {}) =>
+  http.request({
+    path: `/v1/works/${encodeURIComponent(workId)}/plaza`,
+    method: 'POST',
+    data: { published: Boolean(published), ...extra }
+  });
+
+// ---------------- 入驻喵星球（图鉴、同名喵缘、感兴趣、城市定位） ----------------
+const listDirectoryCats = (params = {}) => {
+  const qs = [];
+  if (params.tab) qs.push(`tab=${encodeURIComponent(params.tab)}`);
+  if (params.q) qs.push(`q=${encodeURIComponent(params.q)}`);
+  if (params.breed) qs.push(`breed=${encodeURIComponent(params.breed)}`);
+  if (params.city) qs.push(`city=${encodeURIComponent(params.city)}`);
+  if (params.limit) qs.push(`limit=${encodeURIComponent(params.limit)}`);
+  if (params.offset) qs.push(`offset=${encodeURIComponent(params.offset)}`);
+  return http.request({
+    path: `/v1/directory/cats${qs.length ? `?${qs.join('&')}` : ''}`,
+    needAuth: http.hasSession()
+  });
+};
+
+const saveUserCity = (payload = {}) =>
+  http.request({ path: '/v1/directory/city', method: 'POST', data: payload });
+
+const expressCatInterest = (catId, payload = {}) =>
+  http.request({
+    path: `/v1/directory/cats/${encodeURIComponent(catId)}/interest`,
+    method: 'POST',
+    data: payload
+  });
+
+const cancelCatInterest = (catId) =>
+  http.request({
+    path: `/v1/directory/cats/${encodeURIComponent(catId)}/interest`,
+    method: 'DELETE'
+  });
+
+const listCatInterestsInbox = () =>
+  http.request({ path: '/v1/directory/interests/inbox' });
+
+const markCatInterestsRead = () =>
+  http.request({ path: '/v1/directory/interests/read-all', method: 'POST', data: {} });
+
+// ---------------- 统一消息中心（赞评互动 / 结交好感 / 互助求助 / 官方通知） ----------------
+const getUnreadNotificationCount = () =>
+  http.request({ path: '/v1/notifications/unread-count' });
+
+const listNotifications = (params = {}) => {
+  const qs = [];
+  if (params.category) qs.push(`category=${encodeURIComponent(params.category)}`);
+  if (params.limit) qs.push(`limit=${encodeURIComponent(params.limit)}`);
+  if (params.offset) qs.push(`offset=${encodeURIComponent(params.offset)}`);
+  return http.request({ path: `/v1/notifications${qs.length ? `?${qs.join('&')}` : ''}` });
+};
+
+const markNotificationRead = (id) =>
+  http.request({ path: `/v1/notifications/${encodeURIComponent(id)}/read`, method: 'POST', data: {} });
+
+const markAllNotificationsRead = (category = 'all') =>
+  http.request({ path: '/v1/notifications/read-all', method: 'POST', data: { category } });
+
+const deleteNotification = (id) =>
+  http.request({ path: `/v1/notifications/${encodeURIComponent(id)}`, method: 'DELETE' });
+
+const clearNotifications = (payload = {}) =>
+  http.request({ path: '/v1/notifications/clear', method: 'POST', data: payload });
+
+// ---------------- 爱心领养闭环（发布 / 诚意卡 / 选定 / 双向确认 / 喜报祝福） ----------------
+const listAdoptions = (params = {}) => {
+  const qs = [];
+  if (params.city) qs.push(`city=${encodeURIComponent(params.city)}`);
+  if (params.status) qs.push(`status=${encodeURIComponent(params.status)}`);
+  if (params.sourceType) qs.push(`sourceType=${encodeURIComponent(params.sourceType)}`);
+  if (params.limit) qs.push(`limit=${encodeURIComponent(params.limit)}`);
+  if (params.offset) qs.push(`offset=${encodeURIComponent(params.offset)}`);
+  return http.request({
+    path: `/v1/adoptions${qs.length ? `?${qs.join('&')}` : ''}`,
+    needAuth: http.hasSession()
+  });
+};
+
+const getAdoption = (id) =>
+  http.request({
+    path: `/v1/adoptions/${encodeURIComponent(id)}`,
+    needAuth: http.hasSession()
+  });
+
+const createAdoption = (payload) =>
+  http.request({ path: '/v1/adoptions', method: 'POST', data: payload });
+
+const createAdoptionComment = (id, content) =>
+  http.request({
+    path: `/v1/adoptions/${encodeURIComponent(id)}/comments`,
+    method: 'POST',
+    data: { content }
+  });
+
+const applyAdoption = (id, payload) =>
+  http.request({
+    path: `/v1/adoptions/${encodeURIComponent(id)}/apply`,
+    method: 'POST',
+    data: payload
+  });
+
+const selectAdoptionAdopter = (id, applicationId) =>
+  http.request({
+    path: `/v1/adoptions/${encodeURIComponent(id)}/select-adopter`,
+    method: 'POST',
+    data: { applicationId }
+  });
+
+const unlockAdoption = (id) =>
+  http.request({
+    path: `/v1/adoptions/${encodeURIComponent(id)}/unlock`,
+    method: 'POST',
+    data: {}
+  });
+
+const confirmAdoptionHandover = (id) =>
+  http.request({
+    path: `/v1/adoptions/${encodeURIComponent(id)}/confirm-handover`,
+    method: 'POST',
+    data: {}
+  });
+
+const blessAdoption = (id) =>
+  http.request({
+    path: `/v1/adoptions/${encodeURIComponent(id)}/bless`,
+    method: 'POST',
+    data: {}
+  });
+
+const closeAdoption = (id) =>
+  http.request({
+    path: `/v1/adoptions/${encodeURIComponent(id)}/close`,
+    method: 'POST',
+    data: {}
+  });
+
 async function castFortune(payload) {
   return http.request({
     path: '/v1/fortune',
@@ -608,7 +772,33 @@ const remoteApi = {
   getWork,
   saveWork,
   updateWork,
-  deleteWork
+  deleteWork,
+  toggleWorkPlaza,
+  listDirectoryCats,
+  saveUserCity,
+  expressCatInterest,
+  cancelCatInterest,
+  listCatInterestsInbox,
+  markCatInterestsRead,
+  getUnreadNotificationCount,
+  listNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
+  deleteNotification,
+  clearNotifications,
+  listCatLifePhotos,
+  addCatLifePhotos,
+  deleteCatLifePhoto,
+  listAdoptions,
+  getAdoption,
+  createAdoption,
+  createAdoptionComment,
+  applyAdoption,
+  selectAdoptionAdopter,
+  unlockAdoption,
+  confirmAdoptionHandover,
+  blessAdoption,
+  closeAdoption
 };
 
 
@@ -623,6 +813,8 @@ function normalizeCat(cat) {
     avatar3dWorkId: remote3d?.workId || cat.avatar3dWorkId || '',
     avatar3dAssetId: remote3d?.assetId || cat.avatar3dAssetId || '',
     avatar3dHistory: Array.isArray(cat.avatar3dHistory) ? cat.avatar3dHistory : [],
+    lifePhotoCount: Number(cat.lifePhotoCount || 0),
+    lifePhotos: Array.isArray(cat.lifePhotos) ? cat.lifePhotos : [],
     traits: Array.isArray(cat.traits) ? cat.traits.join(' · ') : (cat.traits || '')
   };
 }

@@ -36,7 +36,9 @@
         "cyber-blessing/cyber-blessing",
         "cat-ledger/cat-ledger",
         "care-tool/care-tool",
-        "adoption/adoption"
+        "adoption/adoption",
+        "cat-album/cat-album",
+        "guide/guide"
       ]
     },
     {
@@ -47,7 +49,9 @@
         "post-detail/post-detail",
         "bonds/bonds",
         "notices/notices",
-        "notice-detail/notice-detail"
+        "notice-detail/notice-detail",
+        "cat-directory/cat-directory",
+        "messages/messages"
       ]
     }
   ],
@@ -60,13 +64,14 @@
   },
   "permission": {
     "scope.userLocation": {
-      "desc": "用于在喵迹地图记录遇见流浪猫的位置及选择收货地址"
+      "desc": "用于获取所在城市展示猫咪城市归属、喵迹地图及收货地址"
     },
     "scope.record": {
       "desc": "用于把你口述的画面描述转换成文字"
     }
   },
   "requiredPrivateInfos": [
+    "getLocation",
     "chooseLocation",
     "chooseAddress"
   ],

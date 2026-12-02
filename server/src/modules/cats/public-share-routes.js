@@ -3,6 +3,7 @@ import { query } from '../../db/pool.js';
 import { ok, errors } from '../../lib/errors.js';
 import { resolveAssetUrls } from '../../services/assets.js';
 import { getWxaCodeUnlimit } from '../../services/wechat.js';
+import { loadLifePhotosPreviewMap } from '../../services/life-photos.js';
 
 const SHARE_CODE_ALPHABET = '23456789abcdefghijkmnpqrstuvwxyz';
 
@@ -11,7 +12,7 @@ function makeShareCode(length = 14) {
   return Array.from(bytes, (value) => SHARE_CODE_ALPHABET[value % SHARE_CODE_ALPHABET.length]).join('');
 }
 
-function serializePublic(row, urlMap) {
+function serializePublic(row, urlMap, lifeEntry = { total: 0, items: [] }) {
   return {
     id: row.id,
     name: row.name,
@@ -27,6 +28,8 @@ function serializePublic(row, urlMap) {
     avatar: row.avatar_asset_id
       ? { assetId: row.avatar_asset_id, url: urlMap.get(row.avatar_asset_id) || null }
       : null,
+    lifePhotoCount: lifeEntry.total,
+    lifePhotos: lifeEntry.items,
     persona: row.persona_id
       ? {
           pastLifeRole: row.past_life_role,
@@ -66,8 +69,11 @@ export async function publicCatShareRoutes(app) {
     if (!result.rows.length) throw errors.notFound('喵档案分享已失效或已被收回');
 
     const row = result.rows[0];
-    const urlMap = await resolveAssetUrls([row.avatar_asset_id]);
-    return ok({ cat: serializePublic(row, urlMap) });
+    const [urlMap, lifePhotoMap] = await Promise.all([
+      resolveAssetUrls([row.avatar_asset_id]),
+      loadLifePhotosPreviewMap([row.id], { perCat: 6 })
+    ]);
+    return ok({ cat: serializePublic(row, urlMap, lifePhotoMap.get(row.id)) });
   });
 }
 

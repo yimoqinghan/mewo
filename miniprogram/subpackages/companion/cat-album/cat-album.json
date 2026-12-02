@@ -1,0 +1,8 @@
+{
+  "navigationStyle": "custom",
+  "enablePullDownRefresh": true,
+  "backgroundColor": "#EAF3FF",
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header"
+  }
+}

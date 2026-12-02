@@ -1,5 +1,5 @@
-<view class="ph-wrap ph-wrap--{{theme}}" style="padding-top: {{statusBarHeight}}px;">
-  <view class="ph-bar">
+<view class="ph-wrap ph-wrap--{{theme}}" style="padding-top: {{navTop}}px;">
+  <view class="ph-bar" style="height: {{navHeight}}px;">
     <view class="ph-side ph-side--left">
       <view wx:if="{{showBack}}" class="ph-back" bindtap="onBack" aria-label="返回">
         <view class="ph-back__arrow"></view>

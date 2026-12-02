@@ -15,20 +15,51 @@
   <view wx:if="{{loading}}" class="detail-loading">加载作品中…</view>
 
   <block wx:elif="{{post}}">
-    <!-- 大图轮播 -->
-    <view class="detail-gallery">
-      <swiper class="detail-swiper" indicator-dots="{{post.images.length > 1}}" indicator-active-color="#ff8566" bindchange="onSwiperChange">
-        <swiper-item wx:for="{{post.images}}" wx:key="assetId">
-          <image
-            class="detail-swiper__img"
-            src="{{item.url}}"
-            mode="aspectFill"
-            data-url="{{item.url}}"
-            bindtap="previewImages"
-          />
-        </swiper-item>
-      </swiper>
-      <view wx:if="{{post.images.length > 1}}" class="detail-gallery__count">{{currentImageIndex + 1}}/{{post.images.length}}</view>
+    <!-- 大图展示：单图（特别是 GIF 动图）直接渲染，避免 iOS 下 swiper 缓存冻结动图首帧 -->
+    <view class="detail-gallery {{post.coverIsGif ? 'is-gif' : ''}}">
+      <block wx:if="{{post.images.length === 1}}">
+        <image
+          class="detail-single__img"
+          src="{{post.images[0].url}}"
+          mode="{{post.images[0].isGif || post.coverIsGif ? 'aspectFit' : 'aspectFill'}}"
+          show-menu-by-longpress="true"
+          data-url="{{post.images[0].url}}"
+          bindtap="previewImages"
+        />
+        <view wx:if="{{post.images[0].isGif || post.coverIsGif}}" class="detail-gallery__gif-tag">GIF 动图</view>
+      </block>
+      <block wx:else>
+        <swiper class="detail-swiper" indicator-dots="{{post.images.length > 1}}" indicator-active-color="#ff8566" bindchange="onSwiperChange">
+          <swiper-item wx:for="{{post.images}}" wx:key="assetId">
+            <image
+              class="detail-swiper__img"
+              src="{{item.url}}"
+              mode="{{item.isGif ? 'aspectFit' : 'aspectFill'}}"
+              show-menu-by-longpress="true"
+              data-url="{{item.url}}"
+              bindtap="previewImages"
+            />
+          </swiper-item>
+        </swiper>
+        <view wx:if="{{post.images.length > 1}}" class="detail-gallery__count">{{currentImageIndex + 1}}/{{post.images.length}}</view>
+      </block>
+    </view>
+
+    <!-- 亲测好物结构化信息卡（仅好物帖展示，无价格、不带猫咪信息） -->
+    <view wx:if="{{post.postType === 'goodie' && post.goodieMeta}}" class="goodie-detail-card">
+      <view class="goodie-detail-card__top">
+        <text class="goodie-detail-card__by">🛍️ 铲屎官亲测好物</text>
+        <text class="goodie-detail-card__verdict {{post.goodieMeta.verdict === '谨慎避坑' ? 'is-warn' : (post.goodieMeta.verdict === '无限回购' ? 'is-buy' : 'is-love')}}">
+          {{post.goodieMeta.verdict === '谨慎避坑' ? '⚠️ ' : (post.goodieMeta.verdict === '无限回购' ? '♾️ ' : '✨ ')}}{{post.goodieMeta.verdict || '强烈安利'}}
+        </text>
+      </view>
+      <view class="goodie-detail-card__main">
+        <text class="goodie-detail-card__name">{{post.goodieMeta.name}}</text>
+      </view>
+      <view class="goodie-detail-card__tags">
+        <text class="goodie-detail-card__cat">分类 · {{post.goodieMeta.category || '养猫好物'}}</text>
+        <text wx:if="{{post.goodieMeta.suitableFor}}" class="goodie-detail-card__suit">适用 · {{post.goodieMeta.suitableFor}}</text>
+      </view>
     </view>
 
     <!-- 正文区 -->
@@ -41,8 +72,8 @@
       <text class="detail-time">发布于 {{post.timeText}}</text>
     </view>
 
-    <!-- 出镜猫咪名片 & 绑定亲密关系入口 -->
-    <view class="cat-bond-card">
+    <!-- 出镜猫咪名片 & 绑定亲密关系入口（好物分享帖不展示） -->
+    <view wx:if="{{post.postType !== 'goodie'}}" class="cat-bond-card">
       <view class="cat-bond-card__left">
         <image class="cat-bond-card__avatar" src="{{post.cat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
         <view class="cat-bond-card__info">
@@ -92,15 +123,15 @@
       <view wx:if="{{commentText}}" class="detail-dock__send" bindtap="submitComment">发送</view>
     </view>
     <view class="detail-dock__action {{post.liked ? 'is-liked' : ''}}" bindtap="onToggleLike">
-      <text class="detail-dock__icon">{{post.liked ? '♥' : '♡'}}</text>
+      <view class="dock-svg-icon dock-svg-icon--like {{post.liked ? 'is-on' : ''}}"></view>
       <text class="detail-dock__num">{{post.likeCount}}</text>
     </view>
     <view class="detail-dock__action {{post.favorited ? 'is-fav' : ''}}" bindtap="onToggleFavorite">
-      <text class="detail-dock__icon">{{post.favorited ? '★' : '☆'}}</text>
+      <view class="dock-svg-icon dock-svg-icon--fav {{post.favorited ? 'is-on' : ''}}"></view>
       <text class="detail-dock__num">{{post.favoriteCount}}</text>
     </view>
-    <view class="detail-dock__action" bindtap="openShareSheet">
-      <text class="detail-dock__icon">↗</text>
+    <view class="detail-dock__action detail-dock__action--share" bindtap="openShareSheet">
+      <view class="dock-svg-icon dock-svg-icon--share"></view>
       <text class="detail-dock__num">分发</text>
     </view>
   </view>

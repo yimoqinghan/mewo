@@ -1,13 +1,14 @@
 import { query, withTransaction } from '../../db/pool.js';
 import { ok, errors } from '../../lib/errors.js';
 import { resolveAssetUrls } from '../../services/assets.js';
+import { loadLifePhotosPreviewMap } from '../../services/life-photos.js';
 
 const CAT_FIELDS = `
   id, name, gender, age, birthday::text as birthday, breed, coat, traits, personality,
   likes, dislikes, avatar_asset_id, is_default, archived_at, created_at, updated_at
 `;
 
-function serialize(row, urlMap, avatar3dMap = new Map()) {
+function serialize(row, urlMap, avatar3dMap = new Map(), lifePhotoMap = new Map()) {
   const historyRaw = avatar3dMap.get(row.id) || [];
   const avatar3dHistory = historyRaw
     .map((item) => ({
@@ -18,6 +19,7 @@ function serialize(row, urlMap, avatar3dMap = new Map()) {
     }))
     .filter((item) => Boolean(item.url));
   const latest3d = avatar3dHistory[0] || null;
+  const lifeEntry = lifePhotoMap.get(row.id) || { total: 0, items: [] };
   return {
     id: row.id,
     name: row.name,
@@ -35,6 +37,8 @@ function serialize(row, urlMap, avatar3dMap = new Map()) {
       : null,
     avatar3d: latest3d,
     avatar3dHistory,
+    lifePhotoCount: lifeEntry.total,
+    lifePhotos: lifeEntry.items,
     isDefault: row.is_default,
     archived: Boolean(row.archived_at),
     createdAt: row.created_at,
@@ -116,15 +120,16 @@ export default async function catRoutes(app) {
        order by is_default desc, created_at asc`,
       [request.user.id]
     );
-    const { avatar3dMap, assetIds: avatar3dAssetIds } = await loadCat3dAvatarMap(
-      request.user.id,
-      result.rows.map((row) => row.id)
-    );
+    const catIds = result.rows.map((row) => row.id);
+    const [{ avatar3dMap, assetIds: avatar3dAssetIds }, lifePhotoMap] = await Promise.all([
+      loadCat3dAvatarMap(request.user.id, catIds),
+      loadLifePhotosPreviewMap(catIds, { perCat: 6, includePrivateForUserId: request.user.id })
+    ]);
     const urlMap = await resolveAssetUrls([
       ...result.rows.map((row) => row.avatar_asset_id),
       ...avatar3dAssetIds
     ]);
-    return ok({ items: result.rows.map((row) => serialize(row, urlMap, avatar3dMap)) });
+    return ok({ items: result.rows.map((row) => serialize(row, urlMap, avatar3dMap, lifePhotoMap)) });
   });
 
   app.post(
@@ -180,11 +185,15 @@ export default async function catRoutes(app) {
 
   app.get('/:id', async (request) => {
     const row = await loadCat(request.user.id, request.params.id);
-    const persona = await query('select * from cat_persona where cat_id = $1', [row.id]);
-    const { avatar3dMap, assetIds: avatar3dAssetIds } = await loadCat3dAvatarMap(request.user.id, [row.id]);
+    const [persona, avatar3dBundle, lifePhotoMap] = await Promise.all([
+      query('select * from cat_persona where cat_id = $1', [row.id]),
+      loadCat3dAvatarMap(request.user.id, [row.id]),
+      loadLifePhotosPreviewMap([row.id], { perCat: 6, includePrivateForUserId: request.user.id })
+    ]);
+    const { avatar3dMap, assetIds: avatar3dAssetIds } = avatar3dBundle;
     const urlMap = await resolveAssetUrls([row.avatar_asset_id, ...avatar3dAssetIds]);
     return ok({
-      cat: serialize(row, urlMap, avatar3dMap),
+      cat: serialize(row, urlMap, avatar3dMap, lifePhotoMap),
       persona: persona.rows[0] ? serializePersona(persona.rows[0]) : null
     });
   });
@@ -337,6 +346,162 @@ export default async function catRoutes(app) {
       return ok({ persona: serializePersona(result.rows[0]) });
     }
   );
+
+  // ---------- 真实生活照相册 ----------
+
+  app.get('/:id/life-photos', async (request) => {
+    const catId = String(request.params.id || '').trim();
+    const limit = Math.min(Math.max(Number(request.query?.limit) || 30, 1), 60);
+    const offset = Math.max(Number(request.query?.offset) || 0, 0);
+
+    const catRes = await query(
+      `select id, user_id, name, breed from cat where id = $1 and archived_at is null`,
+      [catId]
+    );
+    if (!catRes.rows.length) throw errors.notFound('猫咪档案不存在');
+    const catRow = catRes.rows[0];
+    const isOwner = catRow.user_id === request.user.id;
+    const visClause = isOwner ? `true` : `visibility = 'public'`;
+
+    const [countRes, listRes] = await Promise.all([
+      query(
+        `select count(*)::int as total from cat_life_photo where cat_id = $1 and deleted_at is null and ${visClause}`,
+        [catId]
+      ),
+      query(
+        `select id, asset_id, caption, taken_at, visibility, created_at
+         from cat_life_photo
+         where cat_id = $1 and deleted_at is null and ${visClause}
+         order by created_at desc
+         limit $2 offset $3`,
+        [catId, limit + 1, offset]
+      )
+    ]);
+
+    const hasMore = listRes.rows.length > limit;
+    const sliced = hasMore ? listRes.rows.slice(0, limit) : listRes.rows;
+    const ids = sliced.map((r) => r.asset_id);
+    const [urlMap, thumbMap] = await Promise.all([
+      resolveAssetUrls(ids),
+      resolveAssetUrls(ids, { preview: true })
+    ]);
+
+    return ok({
+      cat: { id: catRow.id, name: catRow.name || '小喵', breed: catRow.breed || '' },
+      isOwner,
+      total: Number(countRes.rows[0]?.total || 0),
+      hasMore,
+      items: sliced.map((r) => ({
+        id: r.id,
+        assetId: r.asset_id,
+        url: urlMap.get(r.asset_id) || '',
+        thumbUrl: thumbMap.get(r.asset_id) || urlMap.get(r.asset_id) || '',
+        caption: r.caption || '',
+        takenAt: r.taken_at ? new Date(r.taken_at).toISOString().slice(0, 10) : '',
+        visibility: r.visibility || 'public',
+        createdAt: new Date(r.created_at).getTime()
+      }))
+    });
+  });
+
+  app.post(
+    '/:id/life-photos',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['items'],
+          properties: {
+            items: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 9,
+              items: {
+                type: 'object',
+                required: ['assetId'],
+                properties: {
+                  assetId: { type: 'string', format: 'uuid' },
+                  caption: { type: 'string', maxLength: 200 },
+                  takenAt: { type: 'string', pattern: '^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$' },
+                  visibility: { type: 'string', enum: ['public', 'private'] }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    async (request) => {
+      const catRow = await loadCat(request.user.id, request.params.id);
+      const incoming = request.body.items;
+      const assetIds = [...new Set(incoming.map((x) => x.assetId))];
+
+      const ownedAssets = await query(
+        `select id from asset where id = any($1::uuid[]) and user_id = $2`,
+        [assetIds, request.user.id]
+      );
+      const ownedSet = new Set(ownedAssets.rows.map((r) => r.id));
+      const validItems = incoming.filter((x) => ownedSet.has(x.assetId));
+      if (!validItems.length) throw errors.badRequest('未找到有效的上传照片资源');
+
+      const insertedRows = await withTransaction(async (client) => {
+        const rows = [];
+        for (const item of validItems) {
+          const res = await client.query(
+            `insert into cat_life_photo (cat_id, user_id, asset_id, caption, taken_at, visibility)
+             values ($1, $2, $3, $4, $5, $6)
+             returning id, asset_id, caption, taken_at, visibility, created_at`,
+            [
+              catRow.id,
+              request.user.id,
+              item.assetId,
+              String(item.caption || '').trim().slice(0, 200),
+              item.takenAt || null,
+              item.visibility === 'private' ? 'private' : 'public'
+            ]
+          );
+          rows.push(res.rows[0]);
+        }
+        return rows;
+      });
+
+      const [urlMap, countRes] = await Promise.all([
+        resolveAssetUrls(insertedRows.map((r) => r.asset_id)),
+        query(`select count(*)::int as total from cat_life_photo where cat_id = $1 and deleted_at is null`, [catRow.id])
+      ]);
+
+      return ok({
+        total: Number(countRes.rows[0]?.total || 0),
+        items: insertedRows.map((r) => ({
+          id: r.id,
+          assetId: r.asset_id,
+          url: urlMap.get(r.asset_id) || '',
+          caption: r.caption || '',
+          takenAt: r.taken_at ? new Date(r.taken_at).toISOString().slice(0, 10) : '',
+          visibility: r.visibility || 'public',
+          createdAt: new Date(r.created_at).getTime()
+        }))
+      });
+    }
+  );
+
+  app.delete('/:id/life-photos/:photoId', async (request) => {
+    const catRow = await loadCat(request.user.id, request.params.id);
+    const photoId = String(request.params.photoId || '').trim();
+    const res = await query(
+      `update cat_life_photo
+       set deleted_at = now()
+       where id = $1 and cat_id = $2 and user_id = $3 and deleted_at is null
+       returning id`,
+      [photoId, catRow.id, request.user.id]
+    );
+    if (!res.rows.length) throw errors.notFound('照片不存在或已删除');
+    const countRes = await query(
+      `select count(*)::int as total from cat_life_photo where cat_id = $1 and deleted_at is null`,
+      [catRow.id]
+    );
+    return ok({ deleted: true, total: Number(countRes.rows[0]?.total || 0) });
+  });
 }
 
 function serializePersona(row) {

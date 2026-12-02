@@ -16,8 +16,14 @@ Page({
     defaultAvatar: asset('design-webp/cat-home.webp')
   },
 
-  onLoad() {
+  onLoad(options) {
     adapter.setNavigationBarColor({ frontColor: '#3A232D', backgroundColor: '#FFF1F5' }).catch(() => {});
+    if (options?.catId) {
+      this.setData({ selectedCatId: decodeURIComponent(options.catId) });
+    }
+    if (options?.bondId) {
+      this._pendingOpenBondId = decodeURIComponent(options.bondId);
+    }
   },
 
   onShow() {
@@ -36,17 +42,31 @@ Page({
       const incomingPending = Array.isArray(data?.incomingPending) ? data.incomingPending : [];
       const outgoingPending = Array.isArray(data?.outgoingPending) ? data.outgoingPending : [];
       const myCats = Array.isArray(data?.myCats) ? data.myCats : [];
-      const selectedCatId = this.data.selectedCatId;
+      let selectedCatId = this.data.selectedCatId;
+      if (selectedCatId !== 'all' && !myCats.some((c) => c.id === selectedCatId)) {
+        selectedCatId = 'all';
+      }
       const filteredAccepted = selectedCatId === 'all'
         ? accepted
         : accepted.filter((b) => b.myCat?.id === selectedCatId);
 
+      let activeCardBond = this.data.activeCardBond;
+      if (this._pendingOpenBondId) {
+        const targetId = this._pendingOpenBondId;
+        this._pendingOpenBondId = '';
+        activeCardBond = accepted.find((b) => b.id === targetId)
+          || incomingPending.find((b) => b.id === targetId)
+          || activeCardBond;
+      }
+
       this.setData({
         myCats,
+        selectedCatId,
         accepted,
         filteredAccepted,
         incomingPending,
         outgoingPending,
+        activeCardBond,
         summary: data?.summary || {
           acceptedCount: accepted.length,
           incomingCount: incomingPending.length,
@@ -147,8 +167,28 @@ Page({
     }
   },
 
+  goDirectory() {
+    adapter.navigateTo('/subpackages/community/cat-directory/cat-directory');
+  },
+
   goPlaza() {
     adapter.navigateTo('/subpackages/community/plaza/plaza');
+  },
+
+  previewPartnerLifePhoto(event) {
+    const url = event.currentTarget.dataset.url;
+    const cat = this.data.activeCardBond?.partnerCat;
+    if (!url || !cat) return;
+    const urls = (cat.lifePhotos || []).map((p) => p.url).filter(Boolean);
+    adapter.previewImage(url, urls).catch(() => {});
+  },
+
+  openPartnerAlbum() {
+    const cat = this.data.activeCardBond?.partnerCat;
+    if (!cat || !cat.id) return;
+    adapter.navigateTo(
+      `/subpackages/companion/cat-album/cat-album?catId=${encodeURIComponent(cat.id)}&catName=${encodeURIComponent(cat.name || '')}`
+    ).catch(() => {});
   },
 
   noop() {}

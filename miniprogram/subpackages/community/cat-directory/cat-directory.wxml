@@ -1,0 +1,562 @@
+<view class="planet-page">
+  <page-header title="喵星球" subtitle="滑动探索 3D 星球小喵，右滑心动 · 轻点展开星际名片" />
+
+  <!-- 1. 顶部搜索 + 城市 + 收件箱 -->
+  <view class="top-tools">
+    <view class="search-box">
+      <text class="search-box__icon">⌕</text>
+      <input
+        class="search-box__input"
+        placeholder="搜同名喵、品种或城市"
+        confirm-type="search"
+        value="{{searchQuery}}"
+        bindinput="onSearchInput"
+        bindconfirm="onSearchConfirm"
+      />
+      <text wx:if="{{searchQuery}}" class="search-box__clear" bindtap="clearSearch">×</text>
+    </view>
+
+    <view class="city-chip {{summary.myCity ? 'is-set' : ''}}" bindtap="openCitySheet">
+      <text class="city-chip__pin">📍</text>
+      <text class="city-chip__text">{{summary.myCity || '城市'}}</text>
+    </view>
+
+    <view class="inbox-btn" bindtap="openInbox">
+      <text class="inbox-btn__icon">💌</text>
+      <view wx:if="{{summary.unreadInterestsCount > 0}}" class="inbox-btn__dot">
+        {{summary.unreadInterestsCount > 99 ? '99+' : summary.unreadInterestsCount}}
+      </view>
+    </view>
+  </view>
+
+  <!-- 2. 模式切换 + 品种筛选弹窗触发胶囊 -->
+  <view class="filter-bar">
+    <view class="tab-pills">
+      <view
+        class="tab-pill {{activeTab === 'all' ? 'is-active' : ''}}"
+        data-tab="all"
+        bindtap="onSelectTab"
+      >
+        <text>全部</text>
+        <text class="tab-pill__num">{{summary.totalCats}}</text>
+      </view>
+      <view
+        class="tab-pill {{activeTab === 'same-city' ? 'is-active' : ''}}"
+        data-tab="same-city"
+        bindtap="onSelectTab"
+      >
+        <text>📍同城</text>
+        <text class="tab-pill__num">{{summary.sameCityCount}}</text>
+      </view>
+    </view>
+
+    <view class="breed-trigger {{selectedBreed ? 'is-active' : ''}}" bindtap="openBreedSheet">
+      <text class="breed-trigger__icon">🐾</text>
+      <text class="breed-trigger__text">{{selectedBreed || '全部品种'}}</text>
+      <text wx:if="{{selectedBreed}}" class="breed-trigger__clear" catchtap="clearBreedFilter">×</text>
+      <text wx:else class="breed-trigger__arrow">▾</text>
+    </view>
+  </view>
+
+  <!-- 3. 主舞台：加载 / 空态 / 探探式堆叠卡片 -->
+  <view wx:if="{{loading && !items.length}}" class="state-loading">
+    <view class="planet-paw-loader planet-paw-loader--inline" aria-hidden="true">
+      <view class="planet-paw-loader__toe planet-paw-loader__toe--1"></view>
+      <view class="planet-paw-loader__toe planet-paw-loader__toe--2"></view>
+      <view class="planet-paw-loader__toe planet-paw-loader__toe--3"></view>
+      <view class="planet-paw-loader__toe planet-paw-loader__toe--4"></view>
+      <view class="planet-paw-loader__pad"></view>
+    </view>
+    <text class="state-loading__txt">正在扫描喵星球居民…</text>
+  </view>
+
+  <view wx:elif="{{requiresLogin}}" class="planet-empty">
+    <view class="planet-empty__copy">
+      <text class="planet-empty__emoji">🔐</text>
+      <text class="planet-empty__title">登录后解锁同城喵友</text>
+      <text class="planet-empty__desc">登录并授权城市后，就能发现身边的同城 3D 小喵</text>
+      <view class="planet-empty__btn" bindtap="openLogin">立即登录</view>
+    </view>
+    <view class="planet-empty__art">
+      <image class="planet-empty__hero" src="{{heroBanner}}" mode="widthFix" />
+      <view class="planet-empty__fade"></view>
+    </view>
+  </view>
+
+  <view wx:elif="{{needsCity}}" class="planet-empty">
+    <view class="planet-empty__copy">
+      <text class="planet-empty__emoji">📍</text>
+      <text class="planet-empty__title">先设置你的所在城市</text>
+      <text class="planet-empty__desc">设置城市后就能发现同城 3D 小喵，也可以点击上方「城市」随时切换</text>
+      <view class="planet-empty__btn" bindtap="openCitySheet">定位 / 选择城市</view>
+    </view>
+    <view class="planet-empty__art">
+      <image class="planet-empty__hero" src="{{heroBanner}}" mode="widthFix" />
+      <view class="planet-empty__fade"></view>
+    </view>
+  </view>
+
+  <view wx:elif="{{!items.length}}" class="planet-empty">
+    <view class="planet-empty__copy">
+      <text class="planet-empty__title">{{selectedBreed ? '暂时还没有「' + selectedBreed + '」居民' : '星球还在等待更多 3D 小喵点亮'}}</text>
+      <text class="planet-empty__desc">{{selectedBreed ? '换个品种看看，或者点击下方恢复全部星球喵' : '猫咪创建满 1 天、填完基础资料并生成 3D 形象后将自动更新到喵星球'}}</text>
+      <view wx:if="{{selectedBreed}}" class="planet-empty__btn" data-breed="" bindtap="onSelectBreed">查看全部品种</view>
+    </view>
+    <view class="planet-empty__art">
+      <image class="planet-empty__hero" src="{{heroBanner}}" mode="widthFix" />
+      <view class="planet-empty__fade"></view>
+    </view>
+  </view>
+
+  <!-- 探探式三层堆叠滑卡舞台 -->
+  <view wx:else class="deck-wrap">
+    <view class="deck-counter">
+      <text wx:if="{{activeIndex < items.length}}">{{activeIndex + 1}} / {{items.length}} · 左右滑动切换</text>
+      <text wx:else>本轮 {{items.length}} 只星球喵已逛完</text>
+    </view>
+
+    <!-- 堆叠卡片区 -->
+    <view class="deck-stage">
+      <view wx:if="{{activeIndex >= items.length}}" class="deck-done">
+        <text class="deck-done__emoji">🪐</text>
+        <text class="deck-done__title">这一轮小喵都认识完啦</text>
+        <text class="deck-done__desc">可以换个品种筛选，或者再逛一轮给喜欢的小喵送出心动</text>
+        <view class="deck-done__btn" bindtap="restartDeck">再逛一轮 ↻</view>
+      </view>
+
+      <block wx:else>
+        <!-- 按 wx:key="id" 渲染真实三层堆叠队列，切卡时下一张原位接管，彻底消除闪烁与回弹 -->
+        <view
+          wx:for="{{deckStack}}"
+          wx:key="id"
+          class="deck-card deck-card--slot-{{item._slot}} {{item._slot === 0 && isDragging ? 'is-dragging' : ''}} {{item._slot === 0 && flyDir === 'right' ? 'is-fly-right' : ''}} {{item._slot === 0 && flyDir === 'left' ? 'is-fly-left' : ''}}"
+          style="{{item._slot === 0 ? (flyDir ? '' : 'transform: translate3d(' + dragX + 'px, ' + dragY + 'px, 0) rotate(' + dragRotate + 'deg);') : (item._slot === 1 ? 'transform: translate3d(0, ' + (24 - nextProgress * 24) + 'rpx, 0) scale(' + (0.94 + nextProgress * 0.06) + ');' : 'transform: translate3d(0, ' + (46 - nextProgress * 22) + 'rpx, 0) scale(' + (0.88 + nextProgress * 0.06) + ');')}}"
+          data-slot="{{item._slot}}"
+          bindtouchstart="onDeckTouchStart"
+          catchtouchmove="onDeckTouchMove"
+          bindtouchend="onDeckTouchEnd"
+          bindtouchcancel="onDeckTouchEnd"
+          catchtap="onTapTopCard"
+        >
+          <!-- 右滑心动 / 左滑下一只 印章（仅顶卡） -->
+          <view wx:if="{{item._slot === 0}}" class="swipe-stamp swipe-stamp--like" style="opacity: {{likeOpacity}};">♥ 心动</view>
+          <view wx:if="{{item._slot === 0}}" class="swipe-stamp swipe-stamp--pass" style="opacity: {{passOpacity}};">下一只 ↻</view>
+
+          <!-- 圆角大图展示舞台 -->
+          <view class="deck-card__photo-box">
+            <view wx:if="{{!loadedImgMap[item.id]}}" class="planet-paw-loader" aria-hidden="true">
+              <view class="planet-paw-loader__toe planet-paw-loader__toe--1"></view>
+              <view class="planet-paw-loader__toe planet-paw-loader__toe--2"></view>
+              <view class="planet-paw-loader__toe planet-paw-loader__toe--3"></view>
+              <view class="planet-paw-loader__toe planet-paw-loader__toe--4"></view>
+              <view class="planet-paw-loader__pad"></view>
+            </view>
+            <image
+              class="deck-card__photo {{loadedImgMap[item.id] ? 'is-loaded' : ''}}"
+              src="{{item.avatar3dUrl || item.avatarUrl || defaultAvatar}}"
+              mode="aspectFill"
+              data-key="{{item.id}}"
+              bindload="onImgLoaded"
+              binderror="onImgLoaded"
+            />
+            <view class="deck-card__scrim"></view>
+
+            <!-- 顶部浮标：品种 + 城市 -->
+            <view class="deck-card__badges">
+              <text class="deck-badge deck-badge--breed">✦ {{item.breed || '星球小喵'}}</text>
+              <text class="deck-badge deck-badge--city">📍 {{item.owner.city || '未知'}}</text>
+            </view>
+
+            <!-- 底部信息叠层 -->
+            <view class="deck-card__overlay">
+              <view class="deck-card__title-row">
+                <text class="deck-card__name">{{item.name}}</text>
+                <text wx:if="{{item.genderSymbol}}" class="deck-card__gender {{item.genderClass}}">{{item.genderSymbol}}</text>
+                <text wx:if="{{item.age}}" class="deck-card__age">{{item.age}}</text>
+              </view>
+              <view wx:if="{{item.lifePhotoCount > 0 || item.interestCount > 0}}" class="deck-card__sub-row">
+                <text wx:if="{{item.lifePhotoCount > 0}}" class="deck-card__life-pill">📷 {{item.lifePhotoCount}}张生活照</text>
+                <text wx:if="{{item.interestCount > 0}}" class="deck-card__life-pill">♥ {{item.interestCount}} 份心动</text>
+              </view>
+            </view>
+          </view>
+
+          <!-- 卡片底部极简提示栏 -->
+          <view class="deck-card__foot">
+            <text class="deck-card__hint">{{item.personality || item.pastLifeRole || '轻点卡片展开 3D 星际名片'}}</text>
+            <text class="deck-card__peek">看名片 ✦</text>
+          </view>
+        </view>
+      </block>
+    </view>
+
+    <!-- 探探式底部 4 颗圆形操作台 -->
+    <view class="deck-controls" wx:if="{{activeIndex < items.length}}">
+      <view class="ctrl-btn ctrl-btn--undo {{activeIndex <= 0 ? 'is-disabled' : ''}}" bindtap="undoSwipe">
+        <text class="ctrl-btn__icon">↺</text>
+      </view>
+      <view class="ctrl-btn ctrl-btn--pass" bindtap="triggerPass">
+        <text class="ctrl-btn__icon">✕</text>
+      </view>
+      <view class="ctrl-btn ctrl-btn--card" bindtap="openCurrentDetail">
+        <text class="ctrl-btn__icon">✦</text>
+        <text class="ctrl-btn__lbl">名片</text>
+      </view>
+      <view class="ctrl-btn ctrl-btn--like" bindtap="triggerLike">
+        <text class="ctrl-btn__icon">♥</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 4. 创意 3D 星际护照收藏卡弹窗（3D 透视翻转展开 + 全息流光 + 全图圆角） -->
+  <view wx:if="{{activeCat}}" class="holo-mask" bindtap="closeCenterCard" catchtouchmove="noop">
+    <view class="holo-card" catchtap="noop">
+      <!-- 模式 1：星际护照收藏名片 -->
+      <block wx:if="{{cardPanel === 'profile'}}">
+        <!-- 顶部全息流光横幅 -->
+        <view class="holo-hero">
+          <view class="holo-hero__sheen"></view>
+          <view class="holo-hero__top">
+            <view class="holo-pass-tag">
+              <text class="holo-pass-tag__dot">✦</text>
+              <text>MEOW PLANET PASS</text>
+            </view>
+            <view class="holo-close" bindtap="closeCenterCard">×</view>
+          </view>
+
+          <!-- 圆角宝丽来主角肖像框 -->
+          <view class="holo-portrait-wrap">
+            <view class="holo-portrait-frame">
+              <view wx:if="{{!loadedImgMap['modal-' + activeCat.id]}}" class="planet-paw-loader" aria-hidden="true">
+                <view class="planet-paw-loader__toe planet-paw-loader__toe--1"></view>
+                <view class="planet-paw-loader__toe planet-paw-loader__toe--2"></view>
+                <view class="planet-paw-loader__toe planet-paw-loader__toe--3"></view>
+                <view class="planet-paw-loader__toe planet-paw-loader__toe--4"></view>
+                <view class="planet-paw-loader__pad"></view>
+              </view>
+              <image
+                class="holo-portrait-img {{loadedImgMap['modal-' + activeCat.id] ? 'is-loaded' : ''}}"
+                src="{{activeCat.avatar3dUrl || activeCat.avatarUrl || defaultAvatar}}"
+                mode="aspectFill"
+                data-key="{{'modal-' + activeCat.id}}"
+                bindload="onImgLoaded"
+                binderror="onImgLoaded"
+              />
+              <text wx:if="{{activeCat.isSameName}}" class="holo-same-badge">✨ 同名喵缘</text>
+              <text class="holo-city-badge">📍 {{activeCat.owner.city || '未知'}}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 可滚动内容区（纯猫咪详细档案，不展示用户信息） -->
+        <scroll-view class="holo-body-scroll" scroll-y="true" show-scrollbar="{{false}}">
+          <view class="holo-body">
+            <!-- 名字 + 性别 + 心动计数 -->
+            <view class="holo-identity">
+              <view class="holo-name-row">
+                <text class="holo-name">{{activeCat.name}}</text>
+                <text wx:if="{{activeCat.genderSymbol}}" class="holo-gender {{activeCat.genderClass}}">{{activeCat.genderSymbol}}</text>
+                <text class="holo-heart-chip">♥ {{activeCat.interestCount}}</text>
+              </view>
+              <text wx:if="{{activeCat.pastLifeRole}}" class="holo-role-sub">✨ {{activeCat.pastLifeRole}}</text>
+            </view>
+
+            <!-- 基础详细资料四格 -->
+            <view class="holo-specs">
+              <view class="holo-spec">
+                <text class="holo-spec__label">品种</text>
+                <text class="holo-spec__val">{{activeCat.breed || '可爱喵'}}</text>
+              </view>
+              <view class="holo-spec">
+                <text class="holo-spec__label">性别</text>
+                <text class="holo-spec__val">{{activeCat.genderText}}</text>
+              </view>
+              <view class="holo-spec">
+                <text class="holo-spec__label">年龄</text>
+                <text class="holo-spec__val">{{activeCat.age || '保密'}}</text>
+              </view>
+              <view class="holo-spec">
+                <text class="holo-spec__label">城市</text>
+                <text class="holo-spec__val">{{activeCat.owner.city || '未知'}}</text>
+              </view>
+            </view>
+
+            <!-- 补充属性条（生日 / 毛色 / 特征标签） -->
+            <view wx:if="{{activeCat.birthday || activeCat.coat || activeCat.traits.length}}" class="holo-extra-tags">
+              <text wx:if="{{activeCat.birthday}}" class="holo-pill holo-pill--blue">🎂 生日 {{activeCat.birthday}}</text>
+              <text wx:if="{{activeCat.coat}}" class="holo-pill holo-pill--amber">🎨 {{activeCat.coat}}</text>
+              <text wx:for="{{activeCat.traits}}" wx:key="*this" class="holo-pill holo-pill--lavender">#{{item}}</text>
+            </view>
+
+            <!-- 猫格与拟人化设定卡 -->
+            <view class="holo-story">
+              <text class="holo-story__quote">“</text>
+              <text class="holo-section-hd">🐾 猫格与性格</text>
+              <text class="holo-story__line">{{activeCat.personality || '温柔可爱的星球小居民，等待你来进一步了解它~'}}</text>
+              <text wx:if="{{activeCat.speechStyle}}" class="holo-story__sub">🗣️ 说话风格：{{activeCat.speechStyle}}</text>
+              <text wx:if="{{activeCat.catchphrase}}" class="holo-story__catch">💬 口头禅：“{{activeCat.catchphrase}}”</text>
+            </view>
+
+            <!-- 偏好小档案卡 -->
+            <view class="holo-prefs">
+              <text class="holo-section-hd">♡ 偏好小档案</text>
+              <view class="holo-pref-row">
+                <text class="holo-pref-lbl holo-pref-lbl--love">喜欢</text>
+                <text class="holo-pref-val">{{activeCat.likesText}}</text>
+              </view>
+              <view class="holo-pref-row">
+                <text class="holo-pref-lbl holo-pref-lbl--avoid">不喜欢</text>
+                <text class="holo-pref-val">{{activeCat.dislikesText}}</text>
+              </view>
+            </view>
+
+            <!-- 真实生活照横向胶片滑轨（全圆角） -->
+            <view wx:if="{{activeCat.lifePhotos && activeCat.lifePhotos.length}}" class="center-card__life">
+              <view class="center-card__life-head">
+                <text class="center-card__life-title">📷 真实生活照</text>
+                <text class="center-card__life-all" bindtap="openActiveCatAlbum">全部 {{activeCat.lifePhotoCount}} 张 ›</text>
+              </view>
+              <scroll-view class="center-card__filmstrip" scroll-x="true" enable-flex="true" show-scrollbar="{{false}}">
+                <view class="center-card__film-track">
+                  <view
+                    wx:for="{{activeCat.lifePhotos}}"
+                    wx:key="id"
+                    class="center-card__film-tile"
+                    data-url="{{item.url}}"
+                    bindtap="previewActiveLifePhoto"
+                  >
+                    <view wx:if="{{!loadedImgMap['life-' + item.id]}}" class="planet-paw-loader planet-paw-loader--sm" aria-hidden="true">
+                      <view class="planet-paw-loader__toe planet-paw-loader__toe--1"></view>
+                      <view class="planet-paw-loader__toe planet-paw-loader__toe--2"></view>
+                      <view class="planet-paw-loader__toe planet-paw-loader__toe--3"></view>
+                      <view class="planet-paw-loader__toe planet-paw-loader__toe--4"></view>
+                      <view class="planet-paw-loader__pad"></view>
+                    </view>
+                    <image
+                      class="center-card__film-img {{loadedImgMap['life-' + item.id] ? 'is-loaded' : ''}}"
+                      src="{{item.url}}"
+                      mode="aspectFill"
+                      data-key="{{'life-' + item.id}}"
+                      bindload="onImgLoaded"
+                      binderror="onImgLoaded"
+                    />
+                  </view>
+                  <view wx:if="{{activeCat.lifePhotoCount > activeCat.lifePhotos.length}}" class="center-card__film-more" bindtap="openActiveCatAlbum">
+                    <text class="center-card__film-more-num">+{{activeCat.lifePhotoCount - activeCat.lifePhotos.length}}</text>
+                    <text class="center-card__film-more-txt">看全部</text>
+                  </view>
+                </view>
+              </scroll-view>
+            </view>
+          </view>
+        </scroll-view>
+
+        <!-- 底部双操作按钮 -->
+        <view class="holo-foot">
+          <view wx:if="{{!activeCat.isMine}}" class="holo-foot__btns">
+            <view class="holo-btn holo-btn--bond" data-type="bond" bindtap="openFavorPanelWithType">💞 申请结伴</view>
+            <view class="holo-btn {{activeCat.interested ? 'holo-btn--liked' : 'holo-btn--like'}}" data-type="interest" bindtap="openFavorPanelWithType">
+              {{activeCat.interested ? '💗 已发送心动' : '💗 发送心动'}}
+            </view>
+          </view>
+          <view wx:else class="center-card__mine-tip">✨ 这是你家的小主角，已收获 {{activeCat.interestCount}} 份心动</view>
+        </view>
+      </block>
+
+      <!-- 模式 2：发送好感 / 申请建立亲密关系 -->
+      <block wx:else>
+        <view class="favor-panel">
+          <view class="favor-head">
+            <text class="favor-head__back" bindtap="backToProfilePanel">‹ 返回名片</text>
+            <text class="favor-head__title">给「{{activeCat.name}}」发送好感</text>
+            <view class="holo-close holo-close--plain" bindtap="closeCenterCard">×</view>
+          </view>
+
+          <view class="favor-switch">
+            <view class="favor-switch__item {{favorType === 'interest' ? 'is-active' : ''}}" data-type="interest" bindtap="selectFavorType">
+              <text class="favor-switch__emoji">💗</text>
+              <text class="favor-switch__name">基础感兴趣</text>
+              <text class="favor-switch__sub">打个招呼交朋友</text>
+            </view>
+            <view class="favor-switch__item {{favorType === 'bond' ? 'is-active' : ''}}" data-type="bond" bindtap="selectFavorType">
+              <text class="favor-switch__emoji">💞</text>
+              <text class="favor-switch__name">建立亲密关系</text>
+              <text class="favor-switch__sub">申请 CP / 闺蜜 / 邻居</text>
+            </view>
+          </view>
+
+          <block wx:if="{{favorType === 'interest'}}">
+            <view class="quick-greetings">
+              <text
+                wx:for="{{quickGreetings}}"
+                wx:key="*this"
+                class="greeting-chip"
+                data-msg="{{item}}"
+                bindtap="pickGreeting"
+              >{{item}}</text>
+            </view>
+            <textarea
+              class="favor-textarea"
+              placeholder="写一句想对 TA 说的话（选填）"
+              maxlength="120"
+              value="{{interestMsg}}"
+              bindinput="onInterestMsgInput"
+            />
+            <view class="favor-actions">
+              <view wx:if="{{activeCat.interested}}" class="favor-cancel" bindtap="cancelActiveInterest">取消感兴趣</view>
+              <button class="favor-submit" loading="{{sendingInterest}}" bindtap="submitActiveInterest">
+                {{activeCat.interested ? '更新好感留言' : '发送感兴趣 💌'}}
+              </button>
+            </view>
+          </block>
+
+          <block wx:else>
+            <text class="favor-label">选择我家出战的小喵</text>
+            <scroll-view class="mycats-scroll" scroll-x="true" enable-flex="true" show-scrollbar="{{false}}">
+              <view class="mycats-list">
+                <view
+                  wx:for="{{myCats}}"
+                  wx:key="id"
+                  class="mycat-chip {{selectedMyCatId === item.id ? 'is-active' : ''}}"
+                  data-id="{{item.id}}"
+                  bindtap="selectBondMyCat"
+                >
+                  <image class="mycat-chip__img" src="{{item.avatar3d || item.avatar || defaultAvatar}}" mode="aspectFill" />
+                  <text class="mycat-chip__name">{{item.name}}</text>
+                </view>
+              </view>
+            </scroll-view>
+
+            <text class="favor-label">想建立什么关系</text>
+            <view class="rel-grid">
+              <view
+                wx:for="{{relationTypes}}"
+                wx:key="key"
+                class="rel-chip {{selectedRelation === item.key ? 'is-active' : ''}}"
+                data-key="{{item.key}}"
+                bindtap="selectBondRelation"
+              >
+                <text>{{item.badge}} {{item.label}}</text>
+              </view>
+            </view>
+
+            <input
+              class="favor-input"
+              placeholder="附上一句结伴宣言吧（选填）"
+              maxlength="80"
+              value="{{bondMessage}}"
+              bindinput="onBondMessageInput"
+            />
+            <button class="favor-submit favor-submit--bond" loading="{{submittingBond}}" bindtap="submitBondRequest">
+              发送亲密关系申请 💞
+            </button>
+          </block>
+        </view>
+      </block>
+    </view>
+  </view>
+
+  <!-- 5. 收到好感消息箱底部弹窗 -->
+  <view wx:if="{{showInbox}}" class="sheet-mask" bindtap="closeInbox">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet__head">
+        <text class="sheet__title">💌 收到的星球好感</text>
+        <text class="sheet__close" bindtap="closeInbox">×</text>
+      </view>
+      <view wx:if="{{loadingInbox}}" class="sheet__empty">读取消息中…</view>
+      <view wx:elif="{{!inboxItems.length}}" class="sheet__empty">还没有收到好感消息，去展示自家小喵吧~</view>
+      <scroll-view wx:else class="inbox-list" scroll-y="true">
+        <view wx:for="{{inboxItems}}" wx:key="id" class="inbox-item">
+          <image class="inbox-item__avatar" src="{{item.fromUser.avatarUrl || defaultAvatar}}" mode="aspectFill" />
+          <view class="inbox-item__body">
+            <view class="inbox-item__top">
+              <text class="inbox-item__user">{{item.fromUser.nickname}}</text>
+              <text class="inbox-item__time">{{item.timeLabel}}</text>
+            </view>
+            <text class="inbox-item__target">对「{{item.targetCat.name}}」表示感兴趣{{item.fromUser.city ? ' · 来自 ' + item.fromUser.city : ''}}</text>
+            <text wx:if="{{item.message}}" class="inbox-item__msg">“{{item.message}}”</text>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- 6. 城市选择 / 定位弹窗 -->
+  <view wx:if="{{showCitySheet}}" class="sheet-mask" bindtap="closeCitySheet">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet__head">
+        <text class="sheet__title">📍 设置我的城市</text>
+        <text class="sheet__close" bindtap="closeCitySheet">×</text>
+      </view>
+      <text class="sheet__sub">城市信息将自动同步为你家猫咪的所在城市，用于发现同城喵友</text>
+
+      <button class="locate-btn" loading="{{locatingCity}}" bindtap="locateMyCity">
+        📡 自动定位当前城市
+      </button>
+
+      <view class="custom-city-row">
+        <input
+          class="custom-city-input"
+          placeholder="或手动输入城市名（如 苏州）"
+          maxlength="20"
+          value="{{customCityInput}}"
+          bindinput="onCustomCityInput"
+        />
+        <view class="custom-city-save" bindtap="saveCustomCity">确定</view>
+      </view>
+
+      <view class="hot-cities">
+        <view
+          wx:for="{{hotCities}}"
+          wx:key="*this"
+          class="hot-city {{summary.myCity === item ? 'is-active' : ''}}"
+          data-city="{{item}}"
+          bindtap="pickHotCity"
+        >{{item}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 7. 底部品种图鉴筛选抽屉 -->
+  <view wx:if="{{showBreedSheet}}" class="sheet-mask" bindtap="closeBreedSheet">
+    <view class="sheet breed-sheet" catchtap="noop">
+      <view class="sheet__head">
+        <text class="sheet__title">🐾 按品种筛选</text>
+        <text class="sheet__close" bindtap="closeBreedSheet">×</text>
+      </view>
+
+      <view class="breed-search">
+        <text class="breed-search__icon">⌕</text>
+        <input
+          class="breed-search__input"
+          placeholder="搜索品种，如 布偶、狸花、银渐层"
+          value="{{breedKeyword}}"
+          bindinput="onBreedSearchInput"
+        />
+        <text wx:if="{{breedKeyword}}" class="breed-search__clear" bindtap="clearBreedSearch">×</text>
+      </view>
+
+      <view class="breed-all-row">
+        <view class="breed-all-btn {{!selectedBreed ? 'is-active' : ''}}" data-breed="" bindtap="onSelectBreed">
+          ✦ 全部品种（不限）
+        </view>
+      </view>
+
+      <scroll-view class="breed-grid-scroll" scroll-y="true" show-scrollbar="{{false}}">
+        <view wx:if="{{filteredBreedItems.length}}" class="breed-grid">
+          <view
+            wx:for="{{filteredBreedItems}}"
+            wx:key="name"
+            class="breed-tile {{selectedBreed === item.name ? 'is-active' : ''}}"
+            data-breed="{{item.name}}"
+            bindtap="onSelectBreed"
+          >
+            <image class="breed-tile__img" src="{{item.icon}}" mode="aspectFit" lazy-load="true" />
+            <text class="breed-tile__name">{{item.name}}</text>
+          </view>
+        </view>
+        <view wx:else class="sheet__empty">没有找到匹配「{{breedKeyword}}」的品种</view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

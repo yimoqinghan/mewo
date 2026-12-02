@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Search, Crown, Cat, Image as ImageIcon, Sliders, LogOut, Tag, Save,
-  Plus, X, Coins, Star, CheckCircle2, XCircle, Trash2, Sparkles, UserCheck
+  Plus, X, Coins, Star, CheckCircle2, XCircle, Trash2, Sparkles, UserCheck,
+  EyeOff, RotateCcw, Heart, Bookmark, MessageSquare
 } from 'lucide-react';
 import { adminFetch } from '../lib/api';
 import { FEATURE_LABELS, MODULE_LABELS, formatDateTime, formatFenToYuan, formatTokens } from '../lib/format';
@@ -25,6 +26,7 @@ interface UserListItem {
   providers: string[];
   catCount: number;
   workCount: number;
+  communityPostCount?: number;
   aiCostFen: number;
   aiTokens: number;
   quota: {
@@ -46,11 +48,33 @@ interface UserWorkItem {
   coverUrl: string | null;
   outputMime: string;
   visibility: 'public' | 'private' | 'unlisted';
+  inPlaza?: boolean;
+  plazaPostId?: string | null;
+  plazaStatus?: string | null;
   featured: boolean;
   moderationStatus: 'approved' | 'pending' | 'rejected';
   moderationNote?: string;
   saved: boolean;
   createdAt: string;
+}
+
+interface UserCommunityPostItem {
+  id: string;
+  catId: string;
+  catName: string;
+  catBreed: string;
+  workId: string | null;
+  title: string;
+  content: string;
+  tags: string[];
+  coverUrl: string | null;
+  images: Array<{ assetId: string; url: string }>;
+  likeCount: number;
+  favoriteCount: number;
+  commentCount: number;
+  status: 'published' | 'hidden' | 'deleted';
+  createdAt: string;
+  updatedAt: string;
 }
 
 interface UserDetailResponse {
@@ -79,6 +103,7 @@ interface UserDetailResponse {
     archivedAt: string | null;
   }>;
   works: UserWorkItem[];
+  communityPosts?: UserCommunityPostItem[];
   aiUsageBreakdown: Array<{
     productModule: string;
     productFeature: string;
@@ -115,10 +140,14 @@ interface UserDetailResponse {
 
 export function UsersPage({
   initialUserId = '',
-  onOpenUserWorks
+  onSelectUser,
+  onOpenUserWorks,
+  onOpenUserCommunityPosts
 }: {
   initialUserId?: string;
+  onSelectUser?: (userId: string) => void;
   onOpenUserWorks?: (userId: string) => void;
+  onOpenUserCommunityPosts?: (userId: string) => void;
 }) {
   const queryClient = useQueryClient();
   const [q, setQ] = useState('');
@@ -209,7 +238,7 @@ export function UsersPage({
                 <button
                   key={u.id}
                   type="button"
-                  onClick={() => setSelectedUserId(u.id)}
+                  onClick={() => { setSelectedUserId(u.id); onSelectUser?.(u.id); }}
                   className={`flex w-full items-start gap-2.5 px-3 py-3 text-left transition-colors ${
                     active
                       ? 'bg-indigo-50/80 dark:bg-indigo-500/15'
@@ -248,7 +277,7 @@ export function UsersPage({
                     </div>
                     <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-500 dark:text-zinc-400">
                       <span className="tabular-nums">
-                        {u.catCount} 猫 · {u.workCount} 喵作
+                        {u.catCount} 猫 · {u.workCount} 喵作 · {u.communityPostCount ?? 0} 广场
                       </span>
                       <span className="tabular-nums font-medium text-slate-700 dark:text-zinc-300">
                         {formatFenToYuan(u.aiCostFen)}
@@ -269,6 +298,7 @@ export function UsersPage({
               userId={selectedUserId}
               onUpdated={() => queryClient.invalidateQueries({ queryKey: ['admin-users'] })}
               onOpenUserWorks={onOpenUserWorks}
+              onOpenUserCommunityPosts={onOpenUserCommunityPosts}
             />
           ) : (
             <Card className="flex h-[560px] items-center justify-center text-xs text-slate-400">
@@ -284,14 +314,16 @@ export function UsersPage({
 function UserWorkspacePanel({
   userId,
   onUpdated,
-  onOpenUserWorks
+  onOpenUserWorks,
+  onOpenUserCommunityPosts
 }: {
   userId: string;
   onUpdated: () => void;
   onOpenUserWorks?: (userId: string) => void;
+  onOpenUserCommunityPosts?: (userId: string) => void;
 }) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<'profile' | 'works' | 'cats' | 'ai' | 'quota'>('profile');
+  const [tab, setTab] = useState<'profile' | 'works' | 'community' | 'cats' | 'ai' | 'quota'>('profile');
   const [toast, setToast] = useState('');
   const [editingWork, setEditingWork] = useState<UserWorkItem | null>(null);
   const [inspectingCatId, setInspectingCatId] = useState<string | null>(null);
@@ -410,6 +442,51 @@ function UserWorkspacePanel({
     }
   });
 
+  const toggleWorkPlazaMutation = useMutation({
+    mutationFn: ({ id, published }: { id: string; published: boolean }) =>
+      adminFetch(`/content/works/${id}/plaza`, { method: 'POST', body: JSON.stringify({ published }) }),
+    onSuccess: (_data, vars) => {
+      setToast(vars.published ? '已将该喵作发布到喵广场' : '已将该喵作从广场撤回为私密');
+      queryClient.invalidateQueries({ queryKey: ['admin-user-detail', userId] });
+      queryClient.invalidateQueries({ queryKey: ['admin-community-posts'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-works'] });
+      onUpdated();
+    },
+    onError: (err: any) => setToast(`广场状态切换失败：${err.message}`)
+  });
+
+  const patchCommunityPostMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Record<string, any> }) =>
+      adminFetch(`/content/community-posts/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    onSuccess: () => {
+      setToast('广场笔记状态已更新');
+      queryClient.invalidateQueries({ queryKey: ['admin-user-detail', userId] });
+      queryClient.invalidateQueries({ queryKey: ['admin-community-posts'] });
+      onUpdated();
+    }
+  });
+
+  const deleteCommunityPostMutation = useMutation({
+    mutationFn: (id: string) => adminFetch(`/content/community-posts/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setToast('广场笔记已下架删除');
+      queryClient.invalidateQueries({ queryKey: ['admin-user-detail', userId] });
+      queryClient.invalidateQueries({ queryKey: ['admin-community-posts'] });
+      onUpdated();
+    }
+  });
+
+  const restoreCommunityPostMutation = useMutation({
+    mutationFn: (id: string) =>
+      adminFetch(`/content/community-posts/${id}/restore`, { method: 'POST', body: JSON.stringify({}) }),
+    onSuccess: () => {
+      setToast('广场笔记已恢复上架');
+      queryClient.invalidateQueries({ queryKey: ['admin-user-detail', userId] });
+      queryClient.invalidateQueries({ queryKey: ['admin-community-posts'] });
+      onUpdated();
+    }
+  });
+
   function addTag() {
     const t = tagInput.trim();
     if (!t || tags.includes(t)) return;
@@ -483,9 +560,11 @@ function UserWorkspacePanel({
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-400">发布喵作</div>
+            <div className="text-[11px] text-slate-400">发布喵作 / 广场笔记</div>
             <div className="tabular-nums mt-0.5 text-base font-semibold text-slate-900 dark:text-zinc-100">
-              {data.works.length} <span className="text-xs font-normal text-slate-400">条</span>
+              {data.works.length} <span className="text-xs font-normal text-slate-400">作</span>
+              <span className="mx-1 text-xs font-normal text-slate-400">·</span>
+              {(data.communityPosts || []).length} <span className="text-xs font-normal text-slate-400">笔记</span>
             </div>
           </div>
           <div>
@@ -513,11 +592,12 @@ function UserWorkspacePanel({
         </div>
       )}
 
-      {/* 5 个用户专属功能 Tab */}
+      {/* 6 个用户专属功能 Tab */}
       <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 text-xs dark:bg-zinc-900">
         {[
           { id: 'profile', label: '基础资料与权益' },
           { id: 'works', label: `Ta 的喵作 (${data.works.length})` },
+          { id: 'community', label: `Ta 的广场笔记 (${(data.communityPosts || []).length})` },
           { id: 'cats', label: `Ta 的喵档案 (${data.cats.length})` },
           { id: 'ai', label: 'Ta 的 AI 消耗' },
           { id: 'quota', label: '额度调整与流水' }
@@ -696,7 +776,7 @@ function UserWorkspacePanel({
                       <div className="flex h-full items-center justify-center text-xs text-slate-400">暂无预览图</div>
                     )}
                     <div className="absolute top-2 left-2 flex gap-1">
-                      <Badge variant={w.visibility === 'public' ? 'success' : 'neutral'}>{w.visibility}</Badge>
+                      <Badge variant={w.inPlaza ? 'brand' : 'neutral'}>{w.inPlaza ? '✦ 已在广场' : '仅私有'}</Badge>
                       {w.featured && <Badge variant="warning"><Star className="h-3 w-3 fill-current" />精选</Badge>}
                     </div>
                   </div>
@@ -729,12 +809,133 @@ function UserWorkspacePanel({
                         >
                           <XCircle className="h-3.5 w-3.5" />
                         </button>
+                        {!w.outputMime?.startsWith('video/') && (
+                          <button
+                            onClick={() => toggleWorkPlazaMutation.mutate({ id: w.id, published: !w.inPlaza })}
+                            disabled={toggleWorkPlazaMutation.isPending}
+                            className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                              w.inPlaza
+                                ? 'bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600 dark:bg-zinc-800 dark:text-zinc-300'
+                                : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300'
+                            }`}
+                            title={w.inPlaza ? '从广场撤回为私密' : '发布到广场'}
+                          >
+                            {w.inPlaza ? '撤出广场' : '发广场'}
+                          </button>
+                        )}
                       </div>
                       <Button size="sm" variant="ghost" onClick={() => setEditingWork(w)}>维护</Button>
                     </div>
                   </div>
                 </Card>
               ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 2.5: Ta 的广场笔记 */}
+      {tab === 'community' && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-slate-500">该铲屎官在喵广场发布的全部笔记（可直接隐藏、恢复上架或下架删除）</span>
+            {onOpenUserCommunityPosts && (
+              <button
+                onClick={() => onOpenUserCommunityPosts(userId)}
+                className="text-xs text-indigo-600 hover:underline dark:text-indigo-400"
+              >
+                在全站广场笔记中管理 →
+              </button>
+            )}
+          </div>
+          {(data.communityPosts || []).length === 0 ? (
+            <Card className="py-16 text-center text-xs text-slate-400">该用户暂未发布广场笔记</Card>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {(data.communityPosts || []).map((p) => {
+                const statusBadge =
+                  p.status === 'published'
+                    ? { label: '已发布', variant: 'success' as const }
+                    : p.status === 'hidden'
+                      ? { label: '已隐藏', variant: 'warning' as const }
+                      : { label: '已删除', variant: 'danger' as const };
+                return (
+                  <Card key={p.id} className="flex flex-col overflow-hidden">
+                    <div className="relative aspect-[4/3] bg-slate-100 dark:bg-zinc-900">
+                      {p.coverUrl ? (
+                        <img src={p.coverUrl} alt={p.title} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-xs text-slate-400">暂无图片</div>
+                      )}
+                      <div className="absolute top-2 left-2 flex gap-1">
+                        <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                        {p.images.length > 1 && <Badge variant="neutral">{p.images.length}图</Badge>}
+                      </div>
+                    </div>
+                    <div className="flex flex-1 flex-col p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-xs font-semibold text-slate-900 dark:text-zinc-100">{p.title}</span>
+                        <Badge variant="neutral">{p.catName}</Badge>
+                      </div>
+                      <p className="mt-1 line-clamp-2 flex-1 text-[11px] text-slate-500 dark:text-zinc-400">
+                        {p.content || '无配文'}
+                      </p>
+                      {p.tags.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {p.tags.slice(0, 3).map((tag) => (
+                            <span key={tag} className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+                        <span>{formatDateTime(p.createdAt)}</span>
+                        <span className="tabular-nums flex items-center gap-2">
+                          <span className="inline-flex items-center gap-0.5"><Heart className="h-3 w-3" />{p.likeCount}</span>
+                          <span className="inline-flex items-center gap-0.5"><Bookmark className="h-3 w-3" />{p.favoriteCount}</span>
+                          <span className="inline-flex items-center gap-0.5"><MessageSquare className="h-3 w-3" />{p.commentCount}</span>
+                        </span>
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 dark:border-zinc-800">
+                        <div className="flex gap-1">
+                          {p.status === 'published' ? (
+                            <button
+                              onClick={() => patchCommunityPostMutation.mutate({ id: p.id, payload: { status: 'hidden' } })}
+                              className="rounded p-1 text-slate-400 hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-500/15"
+                              title="隐藏（广场不可见）"
+                            >
+                              <EyeOff className="h-3.5 w-3.5" />
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => restoreCommunityPostMutation.mutate(p.id)}
+                              className="rounded p-1 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-500/15"
+                              title="恢复上架"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                          {p.status !== 'deleted' && (
+                            <button
+                              onClick={() => deleteCommunityPostMutation.mutate(p.id)}
+                              className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15"
+                              title="下架删除"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        {onOpenUserCommunityPosts && (
+                          <Button size="sm" variant="ghost" onClick={() => onOpenUserCommunityPosts(userId)}>
+                            详情/评论
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
             </div>
           )}
         </div>

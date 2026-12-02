@@ -1,4 +1,5 @@
 const adapter = require('../../utils/adapter');
+const sound = require('../../utils/sound');
 const { requireLogin } = require('../../utils/auth-guard');
 const { asset } = require('../../utils/assets');
 
@@ -13,7 +14,7 @@ Component({
   data: {
     assets: {
       home: asset('design-webp/ui/bottom-nav-home-generated.png'),
-      plaza: asset('design-webp/ui/bottom-nav-plaza-generated.png'),
+      plaza: asset('design-webp/ui/bottom-nav-plaza-v2.png'),
       video: asset('design-webp/ui/bottom-nav-video-paw-v2.png'),
       works: asset('design-webp/ui/bottom-nav-works-generated.png'),
       mine: asset('design-webp/ui/bottom-nav-mine-generated.png')
@@ -32,6 +33,7 @@ Component({
       if (this.properties.active === key || this._switching) return;
       const url = TAB_ROUTES[key];
       if (!url) return;
+      sound.soft();
       this._switching = true;
       // 使用 redirectTo 替代 reLaunch，避免销毁整个页面栈导致白屏闪烁
       adapter.redirectTo(url)

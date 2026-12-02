@@ -6,7 +6,7 @@
     <view class="adopt-hero__copy">
       <text class="adopt-hero__eyebrow">MEOW LOVE · 喵缘转送</text>
       <text class="adopt-hero__title">给每一只小喵，找一个温暖的新家</text>
-      <text class="adopt-hero__sub">仅在主动发布后公开于爱心专栏，支持社区留言交流与随时下架</text>
+      <text class="adopt-hero__sub">诚意卡筛选 · 线下交接双向确认 · 颁发纪念证书并全服送祝福</text>
     </view>
     <view class="adopt-switch">
       <view class="adopt-switch__tab {{activeTab === 'feed' ? 'is-active' : ''}}" data-tab="feed" bindtap="switchTab">爱心专栏</view>
@@ -16,36 +16,74 @@
 
   <!-- A. 爱心专栏列表 -->
   <block wx:if="{{activeTab === 'feed'}}">
-    <scroll-view scroll-x class="city-scroll" show-scrollbar="{{false}}">
-      <view class="city-pills">
-        <view
-          wx:for="{{cityFilters}}"
-          wx:key="*this"
-          class="city-pill {{selectedCity === item ? 'is-active' : ''}}"
-          data-city="{{item}}"
-          bindtap="pickCityFilter"
-        >{{item}}</view>
-      </view>
-    </scroll-view>
+    <!-- 全服暖心喜报轮播条 -->
+    <view wx:if="{{celebrations.length}}" class="celeb-ticker">
+      <view class="celeb-ticker__badge">🎉 全服喜报</view>
+      <swiper class="celeb-ticker__swiper" vertical="true" circular="true" autoplay="true" interval="3600" duration="450">
+        <swiper-item wx:for="{{celebrations}}" wx:key="id">
+          <view class="celeb-ticker__item" data-id="{{item.id}}" bindtap="openPostDetail">
+            <text class="celeb-ticker__text">{{item.city}}的「{{item.catName}}」已被 {{item.adopterNickname}} 接回家啦</text>
+            <text class="celeb-ticker__bless">🐾 {{item.blessingCount}} 祝福 ›</text>
+          </view>
+        </swiper-item>
+      </swiper>
+    </view>
 
-    <view wx:if="{{filteredPosts.length}}" class="adopt-feed">
+    <view class="city-filter-bar">
+      <view class="city-filter-bar__stat">
+        <text class="city-filter-bar__dot">●</text>
+        <text>{{selectedCity === '全部' ? '全国爱心领养' : selectedCity + '同城领养'}} · 共 {{posts.length}} 只小喵</text>
+      </view>
+      <view class="city-filter-bar__right">
+        <picker mode="region" level="city" value="{{regionValue}}" bindchange="onRegionFilterChange">
+          <view class="city-all-picker {{selectedCity !== '全部' ? 'is-active' : ''}}">
+            <text>📍 {{selectedCity === '全部' ? '全部城市' : selectedCity}}</text>
+            <text wx:if="{{selectedCity === '全部'}}" class="city-all-picker__arrow">▾</text>
+          </view>
+        </picker>
+        <view wx:if="{{selectedCity !== '全部'}}" class="city-reset-btn" bindtap="resetCityFilter">×</view>
+      </view>
+    </view>
+
+    <!-- 猫咪来源快筛：全部 / 自养喵 / 流浪猫 -->
+    <view class="source-filter-row">
+      <view class="source-pill {{selectedSource === 'all' ? 'is-active' : ''}}" data-source="all" bindtap="selectSourceFilter">全部来源</view>
+      <view class="source-pill {{selectedSource === 'home' ? 'is-active is-home' : ''}}" data-source="home" bindtap="selectSourceFilter">🏠 自养喵</view>
+      <view class="source-pill {{selectedSource === 'stray' ? 'is-active is-stray' : ''}}" data-source="stray" bindtap="selectSourceFilter">🌿 流浪喵</view>
+    </view>
+
+    <view wx:if="{{posts.length}}" class="adopt-feed">
       <view
-        wx:for="{{filteredPosts}}"
+        wx:for="{{posts}}"
         wx:key="id"
-        class="adopt-card"
+        class="adopt-card {{item.status === 'adopted' ? 'is-adopted' : ''}}"
         data-id="{{item.id}}"
         bindtap="openPostDetail"
       >
-        <view class="adopt-card__media">
-          <image class="adopt-card__img" src="{{item.photo}}" mode="aspectFill" />
-          <text class="adopt-card__status {{item.status === 'adopted' ? 'is-done' : ''}}">
-            {{item.status === 'adopted' ? '已找到新家' : '寻有缘人'}}
-          </text>
-          <text class="adopt-card__city">{{item.city}}</text>
+        <view class="adopt-card__media {{item.imgLoaded ? 'is-loaded' : 'is-loading'}}">
+          <view wx:if="{{!item.imgLoaded}}" class="adopt-paw-loader" aria-hidden="true">
+            <view class="adopt-paw-loader__toe adopt-paw-loader__toe--1"></view>
+            <view class="adopt-paw-loader__toe adopt-paw-loader__toe--2"></view>
+            <view class="adopt-paw-loader__toe adopt-paw-loader__toe--3"></view>
+            <view class="adopt-paw-loader__toe adopt-paw-loader__toe--4"></view>
+            <view class="adopt-paw-loader__pad"></view>
+          </view>
+          <image
+            class="adopt-card__img {{item.imgLoaded ? 'is-loaded' : 'is-loading'}}"
+            src="{{item.photo}}"
+            mode="widthFix"
+            data-id="{{item.id}}"
+            bindload="onCardImgLoad"
+            binderror="onCardImgLoad"
+          />
+          <view class="adopt-card__status {{item.statusCls}}">{{item.statusLabel}}</view>
+          <view class="adopt-card__city">📍 {{item.city}}</view>
+          <view wx:if="{{item.photos && item.photos.length > 1}}" class="adopt-card__photo-cnt">📷 {{item.photos.length}} 张</view>
         </view>
         <view class="adopt-card__body">
           <view class="adopt-card__head">
             <text class="adopt-card__name">{{item.catName}}</text>
+            <text class="adopt-source-badge {{item.sourceType === 'stray' ? 'is-stray' : 'is-home'}}">{{item.sourceLabel}}</text>
             <text class="adopt-card__meta">{{item.breed}} · {{item.gender}} · {{item.ageText}}</text>
           </view>
           <view class="adopt-card__tags">
@@ -54,120 +92,281 @@
           <text class="adopt-card__reason">{{item.reason}}</text>
           <view class="adopt-card__foot">
             <text class="adopt-card__author">{{item.authorName}} · {{item.dateText}}</text>
-            <text class="adopt-card__cmt">💬 {{item.comments.length}} 条交流 ›</text>
+            <text wx:if="{{item.status === 'adopted'}}" class="adopt-card__bless">💗 {{item.blessingCount}} 份祝福 · 看证书 ›</text>
+            <text wx:else class="adopt-card__cmt">💬 {{item.commentCount}} 条交流 ›</text>
           </view>
         </view>
       </view>
     </view>
 
-    <view wx:else class="adopt-empty">
+    <view wx:elif="{{!loading}}" class="adopt-empty">
       <text>当前城市暂无送养信息，去「发布送养」发布第一条吧 ♡</text>
     </view>
   </block>
 
-  <!-- B. 发布送养互动页 -->
-  <view wx:else class="adopt-publish">
-    <view wx:if="{{myCats.length}}" class="import-strip">
-      <text class="import-strip__label">一键带入自家猫咪档案</text>
-      <scroll-view scroll-x class="import-scroll" show-scrollbar="{{false}}">
-        <view class="import-pills">
-          <view wx:for="{{myCats}}" wx:key="id" class="import-pill" data-id="{{item.id}}" bindtap="importFromMyCat">
-            <image class="import-pill__img" src="{{item.displayVisual}}" mode="aspectFill" />
-            <text>{{item.name}}</text>
+  <!-- B. 发布送养互动页（三段式「喵缘手账」卡片流 + 自定义短标签） -->
+  <view wx:else class="adopt-publish-flow">
+    <!-- Card 01：小喵明信片 -->
+    <view class="pub-section-card">
+      <view class="pub-sec-head">
+        <text class="pub-sec-num">01</text>
+        <view class="pub-sec-copy">
+          <text class="pub-sec-title">小喵明信片</text>
+          <text class="pub-sec-sub">上传清晰的近照与基础档案</text>
+        </view>
+      </view>
+
+      <view wx:if="{{myCats.length}}" class="import-strip">
+        <text class="import-strip__label">✦ 一键带入我家喵</text>
+        <scroll-view scroll-x class="import-scroll" enable-flex="true" show-scrollbar="{{false}}">
+          <view class="import-pills">
+            <view wx:for="{{myCats}}" wx:key="id" class="import-pill" data-id="{{item.id}}" bindtap="importFromMyCat">
+              <image class="import-pill__img" src="{{item.displayVisual}}" mode="aspectFill" />
+              <text>{{item.name}}</text>
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <!-- 多张真实生活照上传网格（最多 6 张） -->
+      <view class="pub-gallery-head">
+        <text class="pub-block__label">猫咪生活照（{{draft.photos.length}}/6）</text>
+        <text class="pub-gallery-hint">首张将作为封面展示，可多选上传</text>
+      </view>
+      <view class="pub-photo-grid">
+        <view
+          wx:for="{{draft.photos}}"
+          wx:key="*this"
+          class="pub-photo-tile"
+          data-url="{{item}}"
+          bindtap="previewDraftPhoto"
+        >
+          <image class="pub-photo-tile__img" src="{{item}}" mode="aspectFill" />
+          <view wx:if="{{index === 0}}" class="pub-photo-tile__cover">封面</view>
+          <view class="pub-photo-tile__del" data-index="{{index}}" catchtap="removeDraftPhoto">×</view>
+        </view>
+        <view wx:if="{{draft.photos.length < 6}}" class="pub-photo-add" bindtap="pickDraftPhotos">
+          <text class="pub-photo-box__plus">＋</text>
+          <text class="pub-photo-box__tip">添加生活照</text>
+        </view>
+      </view>
+
+      <view class="pub-basic-fields">
+        <input class="pub-input" placeholder="小猫咪名字 *" value="{{draft.catName}}" data-field="catName" bindinput="onDraftInput" />
+        <view class="pub-basic-pair">
+          <input class="pub-input" placeholder="品种（如橘白/英短）" value="{{draft.breed}}" data-field="breed" bindinput="onDraftInput" />
+          <input class="pub-input" placeholder="年龄（如 8 个月）" value="{{draft.ageText}}" data-field="ageText" bindinput="onDraftInput" />
+        </view>
+      </view>
+
+      <!-- 猫咪来源选择：自养喵 vs 救助流浪猫 -->
+      <view class="pub-source-switch">
+        <view class="pub-source-opt {{draft.sourceType !== 'stray' ? 'is-active is-home' : ''}}" data-source="home" bindtap="pickDraftSource">
+          <text class="pub-source-opt__icon">🏠</text>
+          <view>
+            <text class="pub-source-opt__title">自养喵转送</text>
+            <text class="pub-source-opt__sub">家里养的猫咪找新家</text>
           </view>
         </view>
-      </scroll-view>
-    </view>
-
-    <view class="pub-photo-row">
-      <view class="pub-photo-box" bindtap="pickDraftPhoto">
-        <image wx:if="{{draft.photo}}" class="pub-photo-box__img" src="{{draft.photo}}" mode="aspectFill" />
-        <view wx:else class="pub-photo-box__empty">
-          <text class="pub-photo-box__plus">＋</text>
-          <text class="pub-photo-box__tip">上传清晰近照</text>
+        <view class="pub-source-opt {{draft.sourceType === 'stray' ? 'is-active is-stray' : ''}}" data-source="stray" bindtap="pickDraftSource">
+          <text class="pub-source-opt__icon">🌿</text>
+          <view>
+            <text class="pub-source-opt__title">救助流浪喵</text>
+            <text class="pub-source-opt__sub">户外/救助站小流浪寻家</text>
+          </view>
         </view>
       </view>
-      <view class="pub-photo-fields">
-        <input class="pub-input" placeholder="小猫咪名字 *" value="{{draft.catName}}" data-field="catName" bindinput="onDraftInput" />
-        <input class="pub-input" placeholder="品种（如橘白/英短）" value="{{draft.breed}}" data-field="breed" bindinput="onDraftInput" />
-        <input class="pub-input" placeholder="年龄（如 8 个月）" value="{{draft.ageText}}" data-field="ageText" bindinput="onDraftInput" />
+
+      <view class="pub-dual-row">
+        <view class="pub-gender-switch">
+          <view class="pub-gender-opt {{draft.gender === '小公主' ? 'is-active is-female' : ''}}" data-gender="小公主" bindtap="pickDraftGender">♀ 小公主</view>
+          <view class="pub-gender-opt {{draft.gender === '小王子' ? 'is-active is-male' : ''}}" data-gender="小王子" bindtap="pickDraftGender">♂ 小王子</view>
+        </view>
+        <picker mode="region" level="city" value="{{draftRegionValue}}" bindchange="onDraftRegionChange">
+          <view class="pub-city-btn">
+            <text class="pub-city-btn__pin">📍</text>
+            <text class="pub-city-btn__val">{{draft.city || '选择城市'}}</text>
+            <text class="pub-city-btn__arrow">▾</text>
+          </view>
+        </picker>
       </view>
     </view>
 
-    <view class="pub-block">
-      <text class="pub-block__label">性别与所在城市</text>
-      <view class="pub-chip-row">
-        <view class="pub-chip {{draft.gender === '小公主' ? 'is-active' : ''}}" data-gender="小公主" bindtap="pickDraftGender">♀ 小公主</view>
-        <view class="pub-chip {{draft.gender === '小王子' ? 'is-active' : ''}}" data-gender="小王子" bindtap="pickDraftGender">♂ 小王子</view>
-        <view
-          wx:for="{{['上海', '北京', '广州', '深圳', '杭州', '其他']}}"
-          wx:key="*this"
-          class="pub-chip {{draft.city === item ? 'is-active' : ''}}"
-          data-city="{{item}}"
-          bindtap="pickDraftCity"
-        >{{item}}</view>
+    <!-- Card 02：性格与领养约定 -->
+    <view class="pub-section-card">
+      <view class="pub-sec-head">
+        <text class="pub-sec-num pub-sec-num--pink">02</text>
+        <view class="pub-sec-copy">
+          <text class="pub-sec-title">性格与领养约定</text>
+          <text class="pub-sec-sub">可点选预设，也能自定义 6 字以内短标签</text>
+        </view>
+      </view>
+
+      <view class="pub-tag-group">
+        <view class="pub-tag-group__head">
+          <text class="pub-block__label">猫咪健康与性格</text>
+          <text class="pub-tag-group__cnt">已选 {{draft.healthTags.length}} 项</text>
+        </view>
+        <view class="pub-chip-row">
+          <view
+            wx:for="{{healthTagOptions}}"
+            wx:key="*this"
+            class="pub-chip {{healthTagMap[item] ? 'is-active' : ''}}"
+            data-tag="{{item}}"
+            bindtap="toggleHealthTag"
+          >{{item}}</view>
+          <view wx:if="{{!showHealthTagInput}}" class="pub-chip pub-chip--add" bindtap="openCustomHealthTag">＋ 自定义</view>
+        </view>
+        <view wx:if="{{showHealthTagInput}}" class="custom-tag-bar">
+          <input
+            class="custom-tag-bar__input"
+            focus
+            maxlength="6"
+            placeholder="最多 6 个字，如：爱踩奶"
+            value="{{customHealthTag}}"
+            bindinput="onCustomHealthInput"
+            bindconfirm="confirmCustomHealthTag"
+          />
+          <text class="custom-tag-bar__count">{{customHealthTag.length}}/6</text>
+          <view class="custom-tag-bar__ok" bindtap="confirmCustomHealthTag">添加</view>
+          <view class="custom-tag-bar__cancel" bindtap="closeCustomHealthTag">×</view>
+        </view>
+      </view>
+
+      <view class="pub-tag-divider"></view>
+
+      <view class="pub-tag-group">
+        <view class="pub-tag-group__head">
+          <text class="pub-block__label">希望新家长满足</text>
+          <text class="pub-tag-group__cnt">已选 {{draft.requirements.length}} 项</text>
+        </view>
+        <view class="pub-chip-row">
+          <view
+            wx:for="{{requirementOptions}}"
+            wx:key="*this"
+            class="pub-chip pub-chip--pink {{requirementMap[item] ? 'is-active' : ''}}"
+            data-tag="{{item}}"
+            bindtap="toggleRequirement"
+          >{{item}}</view>
+          <view wx:if="{{!showReqTagInput}}" class="pub-chip pub-chip--add-pink" bindtap="openCustomReqTag">＋ 自定义</view>
+        </view>
+        <view wx:if="{{showReqTagInput}}" class="custom-tag-bar custom-tag-bar--pink">
+          <input
+            class="custom-tag-bar__input"
+            focus
+            maxlength="6"
+            placeholder="最多 6 个字，如：有稳定收入"
+            value="{{customReqTag}}"
+            bindinput="onCustomReqInput"
+            bindconfirm="confirmCustomReqTag"
+          />
+          <text class="custom-tag-bar__count">{{customReqTag.length}}/6</text>
+          <view class="custom-tag-bar__ok custom-tag-bar__ok--pink" bindtap="confirmCustomReqTag">添加</view>
+          <view class="custom-tag-bar__cancel" bindtap="closeCustomReqTag">×</view>
+        </view>
       </view>
     </view>
 
-    <view class="pub-block">
-      <text class="pub-block__label">猫咪健康与性格标签</text>
-      <view class="pub-chip-row">
-        <view
-          wx:for="{{healthTagOptions}}"
-          wx:key="*this"
-          class="pub-chip {{healthTagMap[item] ? 'is-active' : ''}}"
-          data-tag="{{item}}"
-          bindtap="toggleHealthTag"
-        >{{item}}</view>
+    <!-- Card 03：给新家的一封信 -->
+    <view class="pub-section-card pub-section-card--letter">
+      <view class="pub-sec-head">
+        <text class="pub-sec-num pub-sec-num--amber">03</text>
+        <view class="pub-sec-copy">
+          <text class="pub-sec-title">给新家的一封信</text>
+          <text class="pub-sec-sub">真诚讲述它的习惯与故事，更容易遇到有缘人</text>
+        </view>
+      </view>
+
+      <view class="pub-letter-box">
+        <textarea
+          class="pub-textarea"
+          maxlength="200"
+          placeholder="简单介绍为什么需要转送、猫咪平时喜欢吃什么、性格特点等，帮助有缘人更快了解它～"
+          value="{{draft.reason}}"
+          data-field="reason"
+          bindinput="onDraftInput"
+        />
+        <text class="pub-letter-count">{{draft.reason.length}}/200</text>
+      </view>
+
+      <view class="pub-contact-row">
+        <text class="pub-contact-row__lbl">💬 交流方式</text>
+        <input class="pub-contact-row__input" placeholder="如：提交诚意卡后加微信约见面（选填）" value="{{draft.contactHint}}" data-field="contactHint" bindinput="onDraftInput" />
       </view>
     </view>
 
-    <view class="pub-block">
-      <text class="pub-block__label">希望新家长满足</text>
-      <view class="pub-chip-row">
-        <view
-          wx:for="{{requirementOptions}}"
-          wx:key="*this"
-          class="pub-chip pub-chip--pink {{requirementMap[item] ? 'is-active' : ''}}"
-          data-tag="{{item}}"
-          bindtap="toggleRequirement"
-        >{{item}}</view>
-      </view>
-    </view>
-
-    <view class="pub-block">
-      <text class="pub-block__label">送养原因与猫咪小故事 *</text>
-      <textarea
-        class="pub-textarea"
-        maxlength="200"
-        placeholder="简单介绍为什么需要转送、猫咪平时喜欢吃什么、性格特点等，帮助有缘人更快了解它～"
-        value="{{draft.reason}}"
-        data-field="reason"
-        bindinput="onDraftInput"
-      />
-    </view>
-
-    <view class="pub-block">
-      <text class="pub-block__label">交流方式说明（选填）</text>
-      <input class="pub-input" placeholder="例如：评论区留言后私信约同城见面" value="{{draft.contactHint}}" data-field="contactHint" bindinput="onDraftInput" />
-    </view>
-
-    <button class="pub-submit-btn" bindtap="publishAdoption">发布到爱心领养专栏 ♡</button>
+    <button class="pub-submit-btn" disabled="{{submitting}}" bindtap="publishAdoption">
+      {{submitting ? '正在上传照片并发布...' : '发布到爱心领养专栏 ♡'}}
+    </button>
   </view>
 
-  <!-- 详情与评论交流半屏抽屉 -->
+  <!-- 详情与领养闭环半屏抽屉 -->
   <view wx:if="{{activePost}}" class="detail-mask" catchtap="closePostDetail">
     <view class="detail-sheet" catchtap="stopTap">
       <view class="detail-sheet__head">
-        <view>
-          <text class="detail-sheet__title">{{activePost.catName}} · {{activePost.city}}</text>
+        <view class="detail-sheet__head-left">
+          <view class="detail-sheet__title-row">
+            <text class="detail-sheet__title">{{activePost.catName}} · {{activePost.city}}</text>
+            <view class="detail-status-pill {{activePost.statusCls}}">{{activePost.statusLabel}}</view>
+            <text class="adopt-source-badge {{activePost.sourceType === 'stray' ? 'is-stray' : 'is-home'}}">{{activePost.sourceLabel}}</text>
+          </view>
           <text class="detail-sheet__sub">{{activePost.breed}} · {{activePost.gender}} · {{activePost.ageText}}</text>
         </view>
         <view class="detail-sheet__close" catchtap="closePostDetail">×</view>
       </view>
 
       <scroll-view scroll-y class="detail-sheet__scroll">
-        <image class="detail-sheet__photo" src="{{activePost.photo}}" mode="aspectFill" />
+        <!-- 1. 已领养：言喵爱心领养纪念证书 + 送祝福 -->
+        <view wx:if="{{activePost.status === 'adopted'}}" class="cert-card">
+          <view class="cert-card__top">
+            <text class="cert-card__eyebrow">MEOW LOVE CERTIFICATE</text>
+            <text class="cert-card__no">{{activePost.certificateNo || 'MEOW-LOVE'}}</text>
+          </view>
+          <text class="cert-card__title">🎉 言喵爱心领养纪念证书</text>
+          <text class="cert-card__desc">
+            感谢「{{activePost.authorName}}」的温柔托付，小喵「{{activePost.catName}}」已于 {{activePost.adoptedDateText || '今天'}} 正式入住「{{activePost.adopterName}}」的温暖新家！
+          </text>
+          <view class="cert-card__foot">
+            <view class="cert-bless-btn {{activePost.hasBlessed ? 'is-blessed' : ''}}" catchtap="onBlessAdoption">
+              <text>{{activePost.hasBlessed ? '💗 已送上祝福' : '🐾 为小喵送祝福'}}（{{activePost.blessingCount}}）</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 2. 多图轮播 / 单图自适应 -->
+        <view wx:if="{{activePost.photos && activePost.photos.length > 1}}" class="detail-gallery">
+          <swiper class="detail-gallery__swiper" indicator-dots="true" indicator-active-color="#f66e9c" circular="true">
+            <swiper-item wx:for="{{activePost.photos}}" wx:key="*this">
+              <image
+                class="detail-gallery__img"
+                src="{{item}}"
+                mode="aspectFill"
+                data-url="{{item}}"
+                bindtap="previewPostPhotos"
+              />
+            </swiper-item>
+          </swiper>
+          <view class="detail-gallery__badge">共 {{activePost.photos.length}} 张生活照 · 点图预览</view>
+        </view>
+        <view wx:else class="detail-photo-wrap {{detailImgLoaded ? 'is-loaded' : 'is-loading'}}">
+          <view wx:if="{{!detailImgLoaded}}" class="adopt-paw-loader" aria-hidden="true">
+            <view class="adopt-paw-loader__toe adopt-paw-loader__toe--1"></view>
+            <view class="adopt-paw-loader__toe adopt-paw-loader__toe--2"></view>
+            <view class="adopt-paw-loader__toe adopt-paw-loader__toe--3"></view>
+            <view class="adopt-paw-loader__toe adopt-paw-loader__toe--4"></view>
+            <view class="adopt-paw-loader__pad"></view>
+          </view>
+          <image
+            class="detail-sheet__photo-auto {{detailImgLoaded ? 'is-loaded' : 'is-loading'}}"
+            src="{{activePost.photo}}"
+            mode="widthFix"
+            data-url="{{activePost.photo}}"
+            bindload="onDetailImgLoad"
+            binderror="onDetailImgLoad"
+            bindtap="previewPostPhotos"
+          />
+        </view>
+
         <view class="adopt-card__tags">
           <text wx:for="{{activePost.healthTags}}" wx:key="*this" class="adopt-tag">{{item}}</text>
         </view>
@@ -182,17 +381,81 @@
 
         <view class="detail-contact">
           <text>交流提示：{{activePost.contactHint}}</text>
-          <text wx:if="{{activePost.isMine}}" class="detail-mark-btn" catchtap="markAdopted">
-            {{activePost.status === 'adopted' ? '重新开放' : '标记已领养'}}
-          </text>
+          <text wx:if="{{activePost.isMine && activePost.status !== 'adopted'}}" class="detail-close-btn" catchtap="onCloseAdoption">下架</text>
         </view>
 
+        <!-- 3. 领养闭环操作区（按角色与状态动态呈现） -->
+        <!-- 3A. 意向领养人视角（已被选定进入交接中） -->
+        <view wx:if="{{activePost.status === 'matching' && activePost.isSelectedAdopter}}" class="loop-banner loop-banner--blue">
+          <text class="loop-banner__title">🤝 恭喜！送养人已选定你为意向领养人</text>
+          <text class="loop-banner__desc">请根据交流提示尽快完成线下见面与交接，安全接到「{{activePost.catName}}」后点击下方确认。</text>
+          <view wx:if="{{activePost.adopterConfirmed}}" class="loop-status-tag">✓ 你已确认接到小喵，等待送养人确认完成</view>
+          <view wx:else class="loop-primary-btn loop-primary-btn--blue" catchtap="onConfirmHandover">🐾 确认已接到小喵</view>
+        </view>
+
+        <!-- 3B. 普通访客视角（开放领养中） -->
+        <view wx:elif="{{activePost.status === 'open' && !activePost.isMine}}" class="loop-visitor-box">
+          <view wx:if="{{myApplication}}" class="loop-banner loop-banner--pink">
+            <text class="loop-banner__title">💗 已提交领养诚意卡，等待送养人联系</text>
+            <text class="loop-banner__desc">你的联系方式仅送养人本人可见，送养人选定后会第一时间通知你。</text>
+          </view>
+          <view wx:else class="loop-primary-btn" catchtap="openApplyModal">💗 申请领养（填写诚意卡）</view>
+        </view>
+
+        <!-- 3C. 送养人视角（管理收到的领养诚意卡 + 确认交接） -->
+        <view wx:if="{{activePost.isMine && activePost.status !== 'adopted'}}" class="owner-panel">
+          <view class="owner-panel__head">
+            <text class="owner-panel__title">💌 收到的领养诚意卡（{{activeApplications.length}}）</text>
+            <text class="owner-panel__tip">联系方式仅你可见</text>
+          </view>
+
+          <!-- 交接中状态操作条 -->
+          <view wx:if="{{activePost.status === 'matching'}}" class="loop-banner loop-banner--blue">
+            <text class="loop-banner__title">🤝 正在与「{{activePost.adopterName}}」线下交接中</text>
+            <text class="loop-banner__desc">确认已安全交付小喵后点击下方按钮，双方确认即颁发纪念证书并全服播报喜报！</text>
+            <view class="owner-handover-actions">
+              <view wx:if="{{activePost.ownerConfirmed}}" class="loop-status-tag">✓ 你已确认交付，等待新家长确认</view>
+              <view wx:else class="loop-primary-btn loop-primary-btn--blue" catchtap="onConfirmHandover">✓ 确认已交付新家</view>
+              <view class="loop-ghost-btn" catchtap="onUnlockAdoption">取消锁定</view>
+            </view>
+          </view>
+
+          <view wx:if="{{activeApplications.length}}" class="app-list">
+            <view wx:for="{{activeApplications}}" wx:key="id" class="app-card {{item.status === 'selected' ? 'is-selected' : ''}}">
+              <view class="app-card__head">
+                <text class="app-card__name">{{item.applicantName}} · {{item.city || activePost.city}}</text>
+                <text class="app-card__badge {{item.status === 'selected' ? 'is-selected' : ''}}">
+                  {{item.status === 'selected' ? '已选定交接' : '待沟通'}}
+                </text>
+              </view>
+              <view class="app-card__meta">
+                <text wx:if="{{item.housingInfo}}">🏠 {{item.housingInfo}}</text>
+                <text wx:if="{{item.experience}}">🐾 {{item.experience}}</text>
+              </view>
+              <text class="app-card__msg">{{item.message}}</text>
+              <view class="app-card__contact" data-text="{{item.contactInfo}}" catchtap="copyContactInfo">
+                <text>🔒 联系方式：{{item.contactInfo}}</text>
+                <text class="app-card__copy">复制</text>
+              </view>
+              <view
+                wx:if="{{activePost.status === 'open' && item.status === 'pending'}}"
+                class="app-card__select-btn"
+                data-appid="{{item.id}}"
+                data-name="{{item.applicantName}}"
+                catchtap="onSelectAdopter"
+              >选定 Ta 进入线下交接 ›</view>
+            </view>
+          </view>
+          <text wx:else class="comment-empty">暂无领养诚意卡，有缘人提交后会第一时间通知你哦～</text>
+        </view>
+
+        <!-- 4. 公开暖心留言 -->
         <view class="comment-section">
-          <text class="comment-section__title">暖心留言与交流（{{activePost.comments.length}}）</text>
-          <view wx:if="{{activePost.comments.length}}" class="comment-list">
-            <view wx:for="{{activePost.comments}}" wx:key="id" class="comment-item">
+          <text class="comment-section__title">暖心留言与交流（{{activeComments.length}}）</text>
+          <view wx:if="{{activeComments.length}}" class="comment-list">
+            <view wx:for="{{activeComments}}" wx:key="id" class="comment-item">
               <view class="comment-item__head">
-                <text class="comment-item__author">{{item.author}}</text>
+                <text class="comment-item__author">{{item.authorName}}</text>
                 <text class="comment-item__time">{{item.timeText}}</text>
               </view>
               <text class="comment-item__text">{{item.content}}</text>
@@ -205,7 +468,7 @@
       <view class="comment-bar">
         <input
           class="comment-bar__input"
-          placeholder="写下你的领养意向或关心留言…"
+          placeholder="{{activePost.status === 'adopted' ? '写一句给小喵新家的暖心祝福…' : '写下你的领养意向或关心留言…'}}"
           value="{{commentText}}"
           bindinput="onCommentInput"
           confirm-type="send"
@@ -213,6 +476,46 @@
         />
         <view class="comment-bar__send" catchtap="submitComment">发送</view>
       </view>
+    </view>
+  </view>
+
+  <!-- 领养诚意卡弹窗 -->
+  <view wx:if="{{showApplyModal}}" class="apply-mask" catchtap="closeApplyModal">
+    <view class="apply-modal" catchtap="stopTap">
+      <view class="apply-modal__head">
+        <view>
+          <text class="apply-modal__title">💗 填写领养诚意卡</text>
+          <text class="apply-modal__sub">你的联系方式仅送养人可见，领养结束后自动隐藏</text>
+        </view>
+        <view class="detail-sheet__close" catchtap="closeApplyModal">×</view>
+      </view>
+
+      <view class="apply-form">
+        <view class="apply-field">
+          <text class="apply-field__label">所在城市</text>
+          <input class="apply-field__input" placeholder="如：上海" value="{{applyDraft.city}}" data-field="city" bindinput="onApplyInput" />
+        </view>
+        <view class="apply-field">
+          <text class="apply-field__label">居住与封窗情况</text>
+          <input class="apply-field__input" placeholder="如：自有住房 · 全屋已封窗" value="{{applyDraft.housingInfo}}" data-field="housingInfo" bindinput="onApplyInput" />
+        </view>
+        <view class="apply-field">
+          <text class="apply-field__label">养猫经验</text>
+          <input class="apply-field__input" placeholder="如：有 2 年科学喂养经验" value="{{applyDraft.experience}}" data-field="experience" bindinput="onApplyInput" />
+        </view>
+        <view class="apply-field">
+          <text class="apply-field__label">微信号或手机号 *（仅送养人可见）</text>
+          <input class="apply-field__input" placeholder="方便送养人联系你约同城见面" value="{{applyDraft.contactInfo}}" data-field="contactInfo" bindinput="onApplyInput" />
+        </view>
+        <view class="apply-field">
+          <text class="apply-field__label">给送养人的诚意留言 *</text>
+          <textarea class="apply-field__textarea" maxlength="200" placeholder="介绍一下自己的生活作息、为什么喜欢它，让送养人更放心吧～" value="{{applyDraft.message}}" data-field="message" bindinput="onApplyInput" />
+        </view>
+      </view>
+
+      <button class="pub-submit-btn" disabled="{{applySubmitting}}" catchtap="submitApplication">
+        {{applySubmitting ? '正在提交...' : '提交领养诚意卡 ♡'}}
+      </button>
     </view>
   </view>
 </view>

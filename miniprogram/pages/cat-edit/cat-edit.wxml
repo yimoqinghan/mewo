@@ -257,7 +257,7 @@
             <image class="story-card__thumb" src="{{coverPhoto || assets.welcomeCat}}" mode="aspectFill" />
           </view>
           <view>
-            <text class="story-card__label">猫咪品种</text>
+            <text class="story-card__label">猫咪品种 <text class="field__required">必填</text></text>
             <text class="{{form.breed ? 'story-card__val' : 'story-card__placeholder'}}">{{form.breed || '点击挑选猫咪品种图鉴'}}</text>
           </view>
         </view>
@@ -265,7 +265,7 @@
       </view>
 
       <view class="story-section">
-        <text class="story-section__label">TA 是小王子还是小公主？</text>
+        <text class="story-section__label">TA 是小王子还是小公主？<text class="field__required">必填</text></text>
         <view class="gender-grid">
           <view class="gender-card {{form.gender === 'male' ? 'gender-card--active' : ''}}" data-gender="male" bindtap="selectGender">
             <text class="gender-card__symbol gender-card__symbol--m">♂</text>
@@ -468,11 +468,11 @@
           <input class="field__input" placeholder="例如：布丁、芝麻、奶糖" maxlength="20" value="{{form.name}}" data-field="name" bindinput="onInput" />
         </view>
         <view class="field" bindtap="openBreedSheet">
-          <text class="field__label">品种</text>
+          <text class="field__label">品种<text class="field__required">必填</text></text>
           <view class="date-picker {{form.breed ? 'date-picker--filled' : ''}}">{{form.breed || '点击挑选猫咪品种'}}<text>›</text></view>
         </view>
         <view class="field">
-          <text class="field__label">性别</text>
+          <text class="field__label">性别<text class="field__required">必填</text></text>
           <view class="gender-grid gender-grid--compact">
             <view class="gender-card {{form.gender === 'male' ? 'gender-card--active' : ''}}" data-gender="male" bindtap="selectGender">
               <text class="gender-card__symbol gender-card__symbol--m">♂</text>
@@ -510,8 +510,24 @@
           <textarea class="field__textarea" placeholder="例如：好奇、傲娇、喜欢观察人" value="{{form.personality}}" data-field="personality" bindinput="onInput" />
         </view>
         <view class="field">
+          <text class="field__label">拟人化身份</text>
+          <input class="field__input" placeholder="例如：加菲猫小管家、高冷小霸总" maxlength="40" value="{{form.humanRole}}" data-field="humanRole" bindinput="onInput" />
+        </view>
+        <view class="field">
+          <text class="field__label">说话风格</text>
+          <input class="field__input" placeholder="例如：黏人精、踩奶大师，偶尔嘴硬" maxlength="80" value="{{form.speechStyle}}" data-field="speechStyle" bindinput="onInput" />
+        </view>
+        <view class="field">
           <text class="field__label">口头禅</text>
-          <input class="field__input" placeholder="例如：朕知道了，退下吧" value="{{form.catchphrase}}" data-field="catchphrase" bindinput="onInput" />
+          <input class="field__input" placeholder="例如：朕知道了，退下吧" maxlength="60" value="{{form.catchphrase}}" data-field="catchphrase" bindinput="onInput" />
+        </view>
+        <view class="field">
+          <text class="field__label">喜欢（多项用顿号分隔）</text>
+          <input class="field__input" placeholder="例如：冻干、晒太阳、纸箱、逗猫棒" maxlength="120" value="{{form.likes}}" data-field="likes" bindinput="onInput" />
+        </view>
+        <view class="field">
+          <text class="field__label">不喜欢（多项用顿号分隔）</text>
+          <input class="field__input" placeholder="例如：洗澡、吹风机、剪指甲" maxlength="120" value="{{form.dislikes}}" data-field="dislikes" bindinput="onInput" />
         </view>
       </view>
 

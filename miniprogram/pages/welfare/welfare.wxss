@@ -3,7 +3,7 @@
   min-height: 100vh;
   overflow: hidden;
   box-sizing: border-box;
-  padding: calc(env(safe-area-inset-top) + 20rpx) 28rpx calc(56rpx + env(safe-area-inset-bottom));
+  padding: 0 28rpx calc(56rpx + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #fff2df 0%, #fff8f0 28%, #fbf9fc 68%, #f9f8fb 100%);
   color: #352721;
 }

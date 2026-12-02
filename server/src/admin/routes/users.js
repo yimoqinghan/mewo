@@ -101,6 +101,7 @@ export default async function adminUserRoutes(app) {
          q.paid_credits, q.quota_date,
          coalesce((select count(*)::int from cat c where c.user_id = u.id and c.archived_at is null), 0) as cat_count,
          coalesce((select count(*)::int from work w where w.user_id = u.id and w.deleted_at is null), 0) as work_count,
+         coalesce((select count(*)::int from community_post cp where cp.user_id = u.id and cp.status <> 'deleted'), 0) as community_post_count,
          coalesce((select array_agg(distinct ui.provider) from user_identity ui where ui.user_id = u.id), '{}') as providers,
          (select max(ui.last_login_at) from user_identity ui where ui.user_id = u.id) as last_login_at,
          coalesce((select sum(a.estimated_cost_fen)::float from ai_usage_log a where a.user_id = u.id), 0) as ai_cost_fen,
@@ -133,6 +134,7 @@ export default async function adminUserRoutes(app) {
           providers: r.providers || [],
           catCount: r.cat_count || 0,
           workCount: r.work_count || 0,
+          communityPostCount: r.community_post_count || 0,
           aiCostFen: Number(r.ai_cost_fen || 0),
           aiTokens: Number(r.ai_tokens || 0),
           quota: {
@@ -165,7 +167,7 @@ export default async function adminUserRoutes(app) {
     const u = userRes.rows[0];
     if (!u) throw errors.notFound('用户不存在');
 
-    const [identitiesRes, catsRes, worksRes, aiByProductRes, ledgerRes, addressesRes] = await Promise.all([
+    const [identitiesRes, catsRes, worksRes, communityPostsRes, aiByProductRes, ledgerRes, addressesRes] = await Promise.all([
       query(
         `select id, provider, provider_uid, union_id, last_login_at, created_at
          from user_identity where user_id = $1 order by created_at asc`,
@@ -189,11 +191,32 @@ export default async function adminUserRoutes(app) {
       query(
         `select w.id, w.template_key, w.title, w.body, w.cover_asset_id, w.visibility,
                 w.featured, w.moderation_status, w.moderation_note, w.saved_at, w.created_at,
-                j.result->>'mime' as output_mime
+                j.result->>'mime' as output_mime,
+                plaza.id as plaza_post_id,
+                plaza.status as plaza_status
          from work w
          left join generation_job j on j.id = w.job_id
+         left join lateral (
+           select cp.id, cp.status
+           from community_post cp
+           where cp.work_id = w.id
+           order by (cp.status = 'published') desc, cp.updated_at desc
+           limit 1
+         ) plaza on true
          where w.user_id = $1 and w.deleted_at is null
          order by w.featured desc, w.created_at desc
+         limit 60`,
+        [userId]
+      ),
+      query(
+        `select p.id, p.cat_id, p.work_id, p.title, p.content, p.tags,
+                p.image_asset_ids, p.like_count, p.favorite_count, p.comment_count,
+                p.status, p.created_at, p.updated_at,
+                c.name as cat_name, c.breed as cat_breed
+         from community_post p
+         left join cat c on c.id = p.cat_id
+         where p.user_id = $1
+         order by p.created_at desc
          limit 60`,
         [userId]
       ),
@@ -230,7 +253,8 @@ export default async function adminUserRoutes(app) {
 
     const assetIds = [
       ...catsRes.rows.map((c) => c.avatar_asset_id),
-      ...worksRes.rows.map((w) => w.cover_asset_id)
+      ...worksRes.rows.map((w) => w.cover_asset_id),
+      ...communityPostsRes.rows.flatMap((p) => (Array.isArray(p.image_asset_ids) ? p.image_asset_ids : []))
     ].filter(Boolean);
     const [urlMap, userAvatarUrl] = await Promise.all([
       resolveAssetUrls(assetIds, { preview: true }),
@@ -304,12 +328,39 @@ export default async function adminUserRoutes(app) {
         coverUrl: w.cover_asset_id ? urlMap.get(w.cover_asset_id) || null : null,
         outputMime: w.output_mime || 'image/png',
         visibility: w.visibility,
+        inPlaza: w.plaza_status === 'published',
+        plazaPostId: w.plaza_post_id || null,
+        plazaStatus: w.plaza_status || null,
         featured: Boolean(w.featured),
         moderationStatus: w.moderation_status || 'approved',
         moderationNote: w.moderation_note || '',
         saved: Boolean(w.saved_at),
         createdAt: w.created_at
       })),
+      communityPosts: communityPostsRes.rows.map((p) => {
+        const imageIds = Array.isArray(p.image_asset_ids) ? p.image_asset_ids : [];
+        const images = imageIds
+          .map((id) => ({ assetId: id, url: urlMap.get(id) || null }))
+          .filter((img) => Boolean(img.url));
+        return {
+          id: p.id,
+          catId: p.cat_id,
+          catName: p.cat_name || '未知猫咪',
+          catBreed: p.cat_breed || '',
+          workId: p.work_id || null,
+          title: p.title || '无标题笔记',
+          content: p.content || '',
+          tags: Array.isArray(p.tags) ? p.tags : [],
+          coverUrl: images[0]?.url || null,
+          images,
+          likeCount: Number(p.like_count || 0),
+          favoriteCount: Number(p.favorite_count || 0),
+          commentCount: Number(p.comment_count || 0),
+          status: p.status || 'published',
+          createdAt: p.created_at,
+          updatedAt: p.updated_at
+        };
+      }),
       aiUsageBreakdown: aiByProductRes.rows.map((r) => ({
         productModule: r.product_module,
         productFeature: r.product_feature,
@@ -762,6 +813,9 @@ export default async function adminUserRoutes(app) {
         coverUrl: w.cover_asset_id ? urlMap.get(w.cover_asset_id) || null : null,
         outputMime: w.output_mime || 'image/png',
         visibility: w.visibility,
+        inPlaza: w.plaza_status === 'published',
+        plazaPostId: w.plaza_post_id || null,
+        plazaStatus: w.plaza_status || null,
         featured: Boolean(w.featured),
         moderationStatus: w.moderation_status || 'approved',
         createdAt: w.created_at

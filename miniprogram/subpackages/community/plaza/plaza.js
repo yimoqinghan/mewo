@@ -1,29 +1,81 @@
 const adapter = require('../../../utils/adapter');
 const api = require('../../../services/api');
+const listCache = require('../../../utils/list-cache');
+const sound = require('../../../utils/sound');
 const { asset } = require('../../../utils/assets');
 
-const TABS = [
+const MAIN_TABS = [
   { key: 'recommend', label: '推荐' },
+  { key: 'goodie', label: '好物' },
   { key: 'following', label: '关注' },
-  { key: 'latest', label: '最新' },
-  { key: 'liked', label: '赞过' },
-  { key: 'favorited', label: '收藏' },
-  { key: 'mine', label: '我的笔记' }
+  { key: 'latest', label: '最新' }
 ];
+
+const PERSONAL_TABS = [
+  { key: 'liked', label: '赞过', icon: '♥' },
+  { key: 'favorited', label: '收藏', icon: '★' },
+  { key: 'mine', label: '我的笔记', icon: '✎' }
+];
+
+const GOODIE_CATEGORIES = ['', '主粮', '零食冻干', '猫砂', '玩具', '日用', '保健'];
+
+function resolveVerdictTone(verdict = '') {
+  if (verdict.includes('避坑')) return 'warn';
+  if (verdict.includes('回购')) return 'buy';
+  return 'love';
+}
+
+const STAGGER_RATIOS_WORK = [1.0, 1.28, 0.88, 1.18];
+const STAGGER_RATIOS_NOTE = [1.26, 0.96, 1.34, 1.08];
+
+function hashString(str = '') {
+  let h = 0;
+  for (let i = 0; i < str.length; i += 1) {
+    h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h);
+}
+
+function resolveCardRatio(item, index) {
+  const raw = Number(item.coverAspectRatio);
+  const isPureWork = Boolean(item.isPureWork || (item.workId && String(item.content || '').trim().length <= 16));
+  // 若发布时写入了真实非默认比例，尊重原图比例（限制在优雅区间内）
+  if (raw && Math.abs(raw - 1.25) > 0.04) {
+    return Math.max(0.78, Math.min(1.42, Number(raw.toFixed(2))));
+  }
+  const palette = isPureWork ? STAGGER_RATIOS_WORK : STAGGER_RATIOS_NOTE;
+  const seed = hashString(String(item.id || index)) + index;
+  return palette[seed % palette.length];
+}
 
 function splitMasonry(items = []) {
   const left = [];
   const right = [];
   let leftWeight = 0;
   let rightWeight = 0;
-  items.forEach((item) => {
-    const ratio = Number(item.coverAspectRatio) || 1.2;
+  items.forEach((item, index) => {
+    const isPureWork = Boolean(item.isPureWork || (item.workId && String(item.content || '').trim().length <= 16));
+    const ratio = resolveCardRatio(item, index);
+    // ratio = height / width，CSS aspect-ratio 为 width / height
+    const mediaAspectCss = `${(1 / ratio).toFixed(3)}`;
+    const primaryTag = Array.isArray(item.tags) && item.tags.length ? item.tags[0] : '';
+    const isGif = Boolean(item.coverIsGif || /\.gif(\?|$)/i.test(String(item.coverUrl || '')));
+    const decorated = {
+      ...item,
+      isPureWork,
+      isGif,
+      imgLoaded: isGif || Boolean(item.imgLoaded),
+      primaryTag,
+      mediaAspectCss: isGif ? '1' : mediaAspectCss,
+      verdictTone: item.goodieMeta ? resolveVerdictTone(item.goodieMeta.verdict) : 'love'
+    };
+    const bodyWeight = isPureWork ? 0.24 : (item.postType === 'goodie' ? 0.68 : (primaryTag ? 0.56 : 0.46));
     if (leftWeight <= rightWeight) {
-      left.push(item);
-      leftWeight += ratio + 0.45;
+      left.push(decorated);
+      leftWeight += ratio + bodyWeight;
     } else {
-      right.push(item);
-      rightWeight += ratio + 0.45;
+      right.push(decorated);
+      rightWeight += ratio + bodyWeight;
     }
   });
   return { left, right };
@@ -31,8 +83,14 @@ function splitMasonry(items = []) {
 
 Page({
   data: {
-    tabs: TABS,
+    mainTabs: MAIN_TABS,
+    personalTabs: PERSONAL_TABS,
     activeTab: 'recommend',
+    isPersonalTab: false,
+    personalTabLabel: '我的',
+    showMineMenu: false,
+    goodieCategories: GOODIE_CATEGORIES,
+    activeGoodieCategory: '',
     searchQuery: '',
     items: [],
     leftCol: [],
@@ -41,8 +99,10 @@ Page({
     loadingMore: false,
     hasMore: true,
     requiresLogin: false,
+    playingGifMap: {},
     incomingBondsCount: 0,
     defaultAvatar: asset('design-webp/cat-home.webp'),
+    planetIcon: asset('directory/meow-planet-icon.png'),
     statusBarHeight: 44
   },
 
@@ -53,18 +113,65 @@ Page({
     this.loadFeed(true);
   },
 
+  onUnload() {
+    this.disconnectGifObserver();
+  },
+
+  onHide() {
+    this.disconnectGifObserver();
+  },
+
   onShow() {
-    this.refreshBondBadge();
     if (this._shouldRefreshOnShow) {
       this._shouldRefreshOnShow = false;
-      this.loadFeed(true);
+      listCache.invalidatePrefix('plaza:');
+      this.loadFeed(true, { force: true });
+    } else if (this.data.items.some((x) => x.isGif)) {
+      this.setupGifObserver();
     }
   },
 
   onPullDownRefresh() {
-    this.loadFeed(true).finally(() => {
+    listCache.invalidatePrefix('plaza:');
+    this.loadFeed(true, { force: true }).finally(() => {
       if (adapter.stopPullDownRefresh) adapter.stopPullDownRefresh();
     });
+  },
+
+  disconnectGifObserver() {
+    if (this._gifObserver) {
+      try { this._gifObserver.disconnect(); } catch {}
+      this._gifObserver = null;
+    }
+  },
+
+  setupGifObserver() {
+    this.disconnectGifObserver();
+    const gifItems = (this.data.items || []).filter((x) => x.isGif);
+    if (!gifItems.length || typeof this.createIntersectionObserver !== 'function') return;
+    const visibleSet = new Set();
+    const observer = this.createIntersectionObserver({ observeAll: true });
+    this._gifObserver = observer;
+    observer.relativeToViewport({ top: 120, bottom: 120 }).observe('.js-gif-card', (res) => {
+      const id = res?.dataset?.id;
+      if (!id) return;
+      if (res.intersectionRatio > 0) visibleSet.add(id);
+      else visibleSet.delete(id);
+      // 同一视口最多同时激活 2 个 GIF，滑出视口切回 15KB 静态首帧，保护 iOS 内存
+      const nextMap = {};
+      let count = 0;
+      for (const gid of visibleSet) {
+        if (count >= 2) break;
+        nextMap[gid] = true;
+        count += 1;
+      }
+      this.setData({ playingGifMap: nextMap });
+    });
+  },
+
+  getCacheKey() {
+    const goodieCat = this.data.activeTab === 'goodie' ? this.data.activeGoodieCategory : '';
+    return `plaza:${this.data.activeTab}:${goodieCat}:${String(this.data.searchQuery || '').trim()}`;
   },
 
   onReachBottom() {
@@ -85,7 +192,24 @@ Page({
     }
   },
 
-  async loadFeed(reset = true) {
+  async loadFeed(reset = true, { force = false } = {}) {
+    const cacheKey = this.getCacheKey();
+    if (reset && !force) {
+      const cached = listCache.get(cacheKey, 60 * 1000);
+      if (cached) {
+        this.setData({
+          items: cached.items,
+          leftCol: cached.leftCol,
+          rightCol: cached.rightCol,
+          hasMore: cached.hasMore,
+          requiresLogin: false,
+          loading: false,
+          loadingMore: false
+        }, () => this.setupGifObserver());
+        return;
+      }
+    }
+
     if (reset) {
       this.setData({ loading: true, requiresLogin: false });
     } else {
@@ -96,8 +220,9 @@ Page({
     try {
       const res = await api.listCommunityPosts({
         tab: this.data.activeTab,
+        goodieCategory: this.data.activeTab === 'goodie' ? this.data.activeGoodieCategory : '',
         q: this.data.searchQuery,
-        limit: 20,
+        limit: 12,
         offset
       });
       if (res?.requiresLogin) {
@@ -117,13 +242,15 @@ Page({
       }));
       const merged = reset ? nextRaw : [...this.data.items, ...nextRaw];
       const { left, right } = splitMasonry(merged);
+      const hasMore = Boolean(res?.hasMore);
+      listCache.set(cacheKey, { items: merged, leftCol: left, rightCol: right, hasMore });
       this.setData({
         items: merged,
         leftCol: left,
         rightCol: right,
-        hasMore: Boolean(res?.hasMore),
+        hasMore,
         requiresLogin: false
-      });
+      }, () => this.setupGifObserver());
     } catch (error) {
       adapter.showToast(error?.message || '广场加载失败，请稍后重试');
     } finally {
@@ -133,8 +260,48 @@ Page({
 
   onSelectTab(event) {
     const key = event.currentTarget.dataset.key;
-    if (!key || key === this.data.activeTab) return;
-    this.setData({ activeTab: key }, () => this.loadFeed(true));
+    if (!key) return;
+    if (key === this.data.activeTab && !this.data.showMineMenu) return;
+    sound.soft();
+    this.setData({
+      activeTab: key,
+      isPersonalTab: false,
+      personalTabLabel: '我的',
+      showMineMenu: false,
+      activeGoodieCategory: ''
+    }, () => this.loadFeed(true));
+  },
+
+  toggleMineMenu() {
+    sound.soft();
+    this.setData({ showMineMenu: !this.data.showMineMenu });
+  },
+
+  closeMineMenu() {
+    this.setData({ showMineMenu: false });
+  },
+
+  onSelectPersonalTab(event) {
+    const key = event.currentTarget.dataset.key;
+    const found = PERSONAL_TABS.find((t) => t.key === key);
+    if (!found) return;
+    sound.soft();
+    this.setData({
+      activeTab: key,
+      isPersonalTab: true,
+      personalTabLabel: found.label,
+      showMineMenu: false,
+      activeGoodieCategory: ''
+    }, () => this.loadFeed(true));
+  },
+
+  noop() {},
+
+  onSelectGoodieCategory(event) {
+    const cat = String(event.currentTarget.dataset.cat || '');
+    if (cat === this.data.activeGoodieCategory) return;
+    sound.soft();
+    this.setData({ activeGoodieCategory: cat }, () => this.loadFeed(true));
   },
 
   onSearchInput(event) {
@@ -167,6 +334,7 @@ Page({
   openDetail(event) {
     const id = event.currentTarget.dataset.id;
     if (!id) return;
+    sound.tap();
     this._shouldRefreshOnShow = true;
     adapter.navigateTo(`/subpackages/community/post-detail/post-detail?id=${encodeURIComponent(id)}`);
   },
@@ -174,6 +342,7 @@ Page({
   async onToggleLike(event) {
     const id = event.currentTarget.dataset.id;
     if (!id) return;
+    sound.pop();
     if (!api.isLoggedIn || !api.isLoggedIn()) {
       adapter.showToast('请先登录后点赞');
       api.openLogin && api.openLogin();
@@ -200,7 +369,8 @@ Page({
       return;
     }
     this._shouldRefreshOnShow = true;
-    adapter.navigateTo('/subpackages/community/post-publish/post-publish');
+    const modeQuery = this.data.activeTab === 'goodie' ? '?mode=goodie' : '';
+    adapter.navigateTo(`/subpackages/community/post-publish/post-publish${modeQuery}`);
   },
 
   openBonds() {
@@ -212,8 +382,16 @@ Page({
     adapter.navigateTo('/subpackages/community/bonds/bonds');
   },
 
+  openDirectory() {
+    adapter.navigateTo('/subpackages/community/cat-directory/cat-directory');
+  },
+
   openNotices() {
     adapter.navigateTo('/subpackages/community/notices/notices');
+  },
+
+  openAdoption() {
+    adapter.navigateTo('/subpackages/companion/adoption/adoption');
   },
 
   openLogin() {
