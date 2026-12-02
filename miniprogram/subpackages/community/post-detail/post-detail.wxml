@@ -30,7 +30,7 @@
           show-center-play-btn="{{false}}"
           show-fullscreen-btn="{{false}}"
           enable-progress-gesture="{{false}}"
-          object-fit="contain"
+          object-fit="cover"
           data-url="{{post.images[0].url}}"
           bindtap="previewImages"
         />

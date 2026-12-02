@@ -63,7 +63,7 @@
             show-center-play-btn="{{false}}"
             show-fullscreen-btn="{{false}}"
             enable-progress-gesture="{{false}}"
-            object-fit="contain"
+            object-fit="cover"
           />
           <image
             wx:elif="{{item.isGif}}"
@@ -129,7 +129,7 @@
             show-center-play-btn="{{false}}"
             show-fullscreen-btn="{{false}}"
             enable-progress-gesture="{{false}}"
-            object-fit="contain"
+            object-fit="cover"
           />
           <image
             wx:elif="{{item.isGif}}"

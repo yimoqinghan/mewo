@@ -275,9 +275,9 @@
   font-weight: 800;
 }
 
-/* GIF 动图卡片使用固定比例容器 + aspectFit，且禁用上层毛玻璃避免 iOS WKWebView 冻结动图帧 */
+/* GIF 动图卡片使用精确 1:1 比例容器，配合 video object-fit="cover" 严丝合缝铺满无黑边 */
 .work-card__media.is-gif {
-  height: 332rpx;
+  aspect-ratio: 1;
   background: #f6f8fd;
   display: flex;
   align-items: center;
