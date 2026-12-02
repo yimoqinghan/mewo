@@ -1253,3 +1253,26 @@
     left: 135%;
   }
 }
+
+
+/* 漏签补签卡片高亮样式 */
+.checkin-slot.is-missed {
+  background: linear-gradient(180deg, #fff5f8 0%, #ffedf3 100%);
+  border: 2rpx dashed rgba(246, 110, 156, 0.55);
+}
+
+.checkin-slot.is-missed .checkin-slot__badge {
+  background: linear-gradient(135deg, #ff7aa8 0%, #f66e9c 100%);
+  color: #ffffff;
+}
+
+.checkin-slot__makeup {
+  font-size: 20rpx;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.checkin-slot.is-missed .checkin-slot__status {
+  color: #e25387;
+  font-weight: 800;
+}

@@ -110,6 +110,16 @@ const claimWelfareCheckIn = async () => {
   return data;
 };
 
+const claimWelfareMakeup = async (date) => {
+  const data = await http.request({
+    path: '/v1/welfare/makeup-check-in',
+    method: 'POST',
+    data: { date }
+  });
+  if (data?.state) cacheWelfareState(data.state);
+  return data;
+};
+
 const claimWelfareTask = async (taskId) => {
   const data = await http.request({
     path: '/v1/welfare/tasks/claim',
@@ -713,6 +723,7 @@ const remoteApi = {
   syncWelfare,
   cacheWelfareState,
   claimWelfareCheckIn,
+  claimWelfareMakeup,
   claimWelfareTask,
   claimWelfareReferral,
   spendWelfareCoins,

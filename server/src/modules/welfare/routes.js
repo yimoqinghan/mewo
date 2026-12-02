@@ -4,6 +4,8 @@ import { AppError, ok } from '../../lib/errors.js';
 
 const CHECK_IN_REWARD = 20;
 const REFERRAL_REWARD = 30;
+const WEEKLY_FREE_MAKEUP_LIMIT = 2;
+const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
 function getShanghaiDateKey(offsetDays = 0) {
   const now = new Date(Date.now() + 8 * 3600 * 1000 + offsetDays * 86400 * 1000);
@@ -11,6 +13,35 @@ function getShanghaiDateKey(offsetDays = 0) {
   const m = String(now.getUTCMonth() + 1).padStart(2, '0');
   const d = String(now.getUTCDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+function shiftDateKey(dateStr, offsetDays) {
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + offsetDays));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+function getCurrentWeekDates(todayStr) {
+  const [y, m, d] = String(todayStr).split('-').map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+  const dow = dt.getUTCDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+  const mondayOffset = dow === 0 ? -6 : 1 - dow;
+  return Array.from({ length: 7 }, (_, i) => shiftDateKey(todayStr, mondayOffset + i));
+}
+
+function computeStreakFromDates(checkedSet, todayStr) {
+  const start = checkedSet.has(todayStr) ? todayStr : shiftDateKey(todayStr, -1);
+  if (!checkedSet.has(start)) return 0;
+  let streak = 0;
+  let cursor = start;
+  while (checkedSet.has(cursor) && streak < 365) {
+    streak += 1;
+    cursor = shiftDateKey(cursor, -1);
+  }
+  return streak;
 }
 
 function generateShareCode() {
@@ -69,8 +100,10 @@ async function ensureWelfareAccount(db, userId) {
 async function buildWelfareState(db, userId) {
   const account = await ensureWelfareAccount(db, userId);
   const today = getShanghaiDateKey(0);
+  const weekDates = getCurrentWeekDates(today);
+  const weekStart = weekDates[0];
 
-  const [userRes, txRes, todayEarnedRes, claimedBizRes, activeTaskRows] = await Promise.all([
+  const [userRes, txRes, todayEarnedRes, claimedBizRes, activeTaskRows, recentCheckInRes] = await Promise.all([
     db.query('select meow_coins, frozen_meow_coins from app_user where id = $1', [userId]),
     db.query(
       `select id, amount, label, source, created_at
@@ -95,8 +128,57 @@ async function buildWelfareState(db, userId) {
          and (biz_key like $2 or biz_key like 'task:%:once')`,
       [userId, `task:%:${today}`]
     ),
-    listActiveTasks(db)
+    listActiveTasks(db),
+    db.query(
+      `select biz_key, source
+       from user_welfare_transaction
+       where user_id = $1
+         and biz_key like 'checkin:%'
+         and created_at >= now() - interval '45 days'`,
+      [userId]
+    )
   ]);
+
+  const checkedDates = new Set();
+  let makeupUsedThisWeek = 0;
+  recentCheckInRes.rows.forEach((row) => {
+    const dateKey = String(row.biz_key || '').replace(/^checkin:/, '');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+      checkedDates.add(dateKey);
+      if (row.source === 'makeup-check-in' && dateKey >= weekStart && dateKey <= weekDates[6]) {
+        makeupUsedThisWeek += 1;
+      }
+    }
+  });
+  if (account.last_check_in_date && /^\d{4}-\d{2}-\d{2}$/.test(account.last_check_in_date)) {
+    checkedDates.add(account.last_check_in_date);
+  }
+
+  const makeupRemaining = Math.max(0, WEEKLY_FREE_MAKEUP_LIMIT - makeupUsedThisWeek);
+  const streak = computeStreakFromDates(checkedDates, today);
+  const checkedIn = checkedDates.has(today);
+
+  const weekDays = weekDates.map((dateStr, idx) => {
+    const isChecked = checkedDates.has(dateStr);
+    const isToday = dateStr === today;
+    const isPast = dateStr < today;
+    const status = isChecked ? 'checked' : (isToday ? 'today' : (isPast ? 'missed' : 'future'));
+    return {
+      dayNum: idx + 1,
+      shortLabel: `D${idx + 1}`,
+      weekdayLabel: WEEKDAY_LABELS[idx],
+      date: dateStr,
+      status,
+      active: isChecked,
+      current: isToday && isChecked,
+      isNext: isToday && !isChecked,
+      isMissed: status === 'missed',
+      canMakeup: status === 'missed' && makeupRemaining > 0,
+      isMilestone: idx === 6,
+      reward: CHECK_IN_REWARD
+    };
+  });
+  const weekCheckedCount = weekDays.filter((d) => d.active).length;
 
   const claimedBizSet = new Set(claimedBizRes.rows.map((r) => r.biz_key));
   const tasks = activeTaskRows.map((row) => {
@@ -107,14 +189,17 @@ async function buildWelfareState(db, userId) {
 
   const coins = Number(userRes.rows[0]?.meow_coins || 0);
   const frozenCoins = Number(userRes.rows[0]?.frozen_meow_coins || 0);
-  const checkedIn = account.last_check_in_date === today;
 
   return {
     coins,
     frozenCoins,
     totalEarned: Number(account.total_earned || 0),
     todayEarned: Number(todayEarnedRes.rows[0]?.total || 0),
-    streak: Number(account.streak || 0),
+    streak,
+    weekCheckedCount,
+    weekDays,
+    makeupRemaining,
+    weeklyMakeupLimit: WEEKLY_FREE_MAKEUP_LIMIT,
     checkedIn,
     lastCheckIn: account.last_check_in_date || '',
     shareCode: account.share_code,
@@ -195,11 +280,90 @@ export default async function welfareRoutes(app) {
         );
 
         const state = await buildWelfareState(client, userId);
+        // 同步将实时计算的真实连续天数回写至 user_welfare_account
+        await client.query(
+          `update user_welfare_account set streak = $1, updated_at = now() where user_id = $2`,
+          [state.streak, userId]
+        );
         return { claimed: true, reward: CHECK_IN_REWARD, state };
       });
 
       return ok(result);
     });
+
+    /** 漏签补签（仅支持补签本周内已过去的漏签日期，每周免费 2 次） */
+    protectedApp.post(
+      '/makeup-check-in',
+      {
+        schema: {
+          body: {
+            type: 'object',
+            required: ['date'],
+            properties: {
+              date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }
+            }
+          }
+        }
+      },
+      async (request) => {
+        const userId = request.user.id;
+        const targetDate = String(request.body.date || '').trim();
+        const today = getShanghaiDateKey(0);
+        const weekDates = getCurrentWeekDates(today);
+
+        if (!weekDates.includes(targetDate) || targetDate >= today) {
+          throw new AppError('INVALID_MAKEUP_DATE', '仅支持补签本周内已漏签的日期', 400);
+        }
+
+        const result = await withTransaction(async (client) => {
+          await client.query('select id from app_user where id = $1 for update', [userId]);
+          await ensureWelfareAccount(client, userId);
+
+          const usedRes = await client.query(
+            `select count(*)::int as cnt
+             from user_welfare_transaction
+             where user_id = $1
+               and source = 'makeup-check-in'
+               and biz_key >= $2
+               and biz_key <= $3`,
+            [userId, `checkin:${weekDates[0]}`, `checkin:${weekDates[6]}`]
+          );
+          if (Number(usedRes.rows[0]?.cnt || 0) >= WEEKLY_FREE_MAKEUP_LIMIT) {
+            throw new AppError('MAKEUP_LIMIT_REACHED', `本周免费补签次数已用完（每周限 ${WEEKLY_FREE_MAKEUP_LIMIT} 次）`, 400);
+          }
+
+          const inserted = await client.query(
+            `insert into user_welfare_transaction (user_id, amount, label, source, biz_key)
+             values ($1, $2, $3, 'makeup-check-in', $4)
+             on conflict (user_id, biz_key) where biz_key is not null do nothing
+             returning id`,
+            [userId, CHECK_IN_REWARD, `漏签补签(${targetDate.slice(5)})`, `checkin:${targetDate}`]
+          );
+
+          if (!inserted.rows.length) {
+            const state = await buildWelfareState(client, userId);
+            return { claimed: false, reward: 0, state };
+          }
+
+          await client.query(
+            'update app_user set meow_coins = meow_coins + $1 where id = $2',
+            [CHECK_IN_REWARD, userId]
+          );
+          const nextState = await buildWelfareState(client, userId);
+          await client.query(
+            `update user_welfare_account
+             set total_earned = total_earned + $1,
+                 streak = $2,
+                 updated_at = now()
+             where user_id = $3`,
+            [CHECK_IN_REWARD, nextState.streak, userId]
+          );
+          return { claimed: true, reward: CHECK_IN_REWARD, date: targetDate, state: nextState };
+        });
+
+        return ok(result);
+      }
+    );
 
     protectedApp.post(
       '/tasks/claim',

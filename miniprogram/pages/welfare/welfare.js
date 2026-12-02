@@ -1,6 +1,7 @@
 const adapter = require('../../utils/adapter');
 const storage = require('../../utils/storage');
 const api = require('../../services/api');
+const sound = require('../../utils/sound');
 const { asset } = require('../../utils/assets');
 
 const DEFAULT_CHECK_IN_REWARD = 20;
@@ -44,6 +45,8 @@ Page({
     coinIcon: asset('welfare/cat-coin.webp'),
     totalEarned: 0,
     streak: 0,
+    weekCheckedCount: 0,
+    makeupRemaining: 2,
     streakProgress: 0,
     todayEarned: 0,
     checkedIn: false,
@@ -159,22 +162,43 @@ Page({
           .reduce((total, item) => total + (Number(item.amount) || 0), 0);
 
     const streak = Number(state.streak) || 0;
-    const cappedStreak = Math.min(Math.max(streak, 0), 7);
-    const nextIndex = checkedIn ? -1 : Math.min(cappedStreak, 6);
     const checkInReward = Number(state.checkInReward) || DEFAULT_CHECK_IN_REWARD;
     const referralReward = Number(state.referralReward) || DEFAULT_REFERRAL_REWARD;
+    const makeupRemaining = typeof state.makeupRemaining === 'number' ? state.makeupRemaining : 2;
 
-    const checkInDays = Array.from({ length: 7 }, (_, index) => ({
-      dayNum: index + 1,
-      shortLabel: `D${index + 1}`,
-      label: `第${index + 1}天`,
-      reward: checkInReward,
-      active: streak > index,
-      current: checkedIn && streak === index + 1,
-      isNext: !checkedIn && index === nextIndex,
-      isMilestone: index === 6
-    }));
-    const streakProgress = Math.round((cappedStreak / 7) * 100);
+    let checkInDays;
+    let weekCheckedCount;
+    if (Array.isArray(state.weekDays) && state.weekDays.length === 7) {
+      checkInDays = state.weekDays.map((d) => ({
+        ...d,
+        statusText: d.active
+          ? '已领'
+          : (d.isNext ? '今天' : (d.isMissed ? '补签' : (d.isMilestone ? '满签' : '待签')))
+      }));
+      weekCheckedCount = typeof state.weekCheckedCount === 'number'
+        ? state.weekCheckedCount
+        : checkInDays.filter((d) => d.active).length;
+    } else {
+      const cappedStreak = Math.min(Math.max(streak, 0), 7);
+      const nextIndex = checkedIn ? -1 : Math.min(cappedStreak, 6);
+      const weekdayLabels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+      checkInDays = Array.from({ length: 7 }, (_, index) => ({
+        dayNum: index + 1,
+        shortLabel: `D${index + 1}`,
+        weekdayLabel: weekdayLabels[index],
+        date: '',
+        reward: checkInReward,
+        active: streak > index,
+        current: checkedIn && streak === index + 1,
+        isNext: !checkedIn && index === nextIndex,
+        isMissed: false,
+        canMakeup: false,
+        isMilestone: index === 6,
+        statusText: streak > index ? '已领' : ((!checkedIn && index === nextIndex) ? '今天' : (index === 6 ? '满签' : '待签'))
+      }));
+      weekCheckedCount = cappedStreak;
+    }
+    const streakProgress = Math.round((Math.min(weekCheckedCount, 7) / 7) * 100);
 
     const taskView = Array.isArray(state.tasks)
       ? this.buildTaskViewData(state.tasks)
@@ -193,6 +217,8 @@ Page({
       coins: Number(state.coins) || 0,
       totalEarned: Number(state.totalEarned) || 0,
       streak,
+      weekCheckedCount,
+      makeupRemaining,
       streakProgress,
       todayEarned,
       checkedIn,
@@ -334,10 +360,55 @@ Page({
     }
   },
 
-  onTapCheckInDay(event) {
-    const isNext = event.currentTarget.dataset.next;
-    if (isNext && !this.data.checkedIn) {
+  async onTapCheckInDay(event) {
+    const idx = Number(event.currentTarget.dataset.index);
+    const day = (this.data.checkInDays || [])[idx];
+    if (!day) return;
+    if (day.isNext && !this.data.checkedIn) {
+      sound.pop();
       this.claimCheckIn();
+      return;
+    }
+    if (day.isMissed && day.date) {
+      if (!api.isLoggedIn || !api.isLoggedIn()) {
+        adapter.showToast('请先登录同步云端喵币');
+        this.openLogin();
+        return;
+      }
+      if (this.data.makeupRemaining <= 0) {
+        adapter.showToast('本周免费补签次数已用完（每周限 2 次）');
+        return;
+      }
+      sound.tap();
+      const modal = await adapter.showModal({
+        title: '漏签补签',
+        content: `使用 1 次免费补签机会，补签 ${day.weekdayLabel || day.shortLabel}（${day.date.slice(5)}）并领取 +${day.reward} 喵币？本周剩余 ${this.data.makeupRemaining} 次。`,
+        confirmText: '立即补签'
+      }).catch(() => null);
+      if (!modal?.confirm) return;
+      this.claimMakeupCheckIn(day.date);
+    }
+  },
+
+  async claimMakeupCheckIn(date) {
+    if (this.data.checkingIn || !date) return;
+    this.setData({ checkingIn: true });
+    try {
+      const result = await api.claimWelfareMakeup(date);
+      if (result?.state) {
+        this.applyWelfareState(result.state, { isRemote: true, loggedIn: true, tasksLoaded: true });
+      }
+      if (!result?.claimed) {
+        adapter.showToast('这一天已经签过啦');
+        return;
+      }
+      sound.pop();
+      this.triggerCoinPop(result.reward);
+      adapter.showToast(`补签成功 +${result.reward} 喵币`, 'success');
+    } catch (error) {
+      adapter.showToast(error.message || '补签失败，请稍后重试');
+    } finally {
+      this.setData({ checkingIn: false });
     }
   },
 
