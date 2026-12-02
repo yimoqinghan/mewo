@@ -83,10 +83,8 @@ Page({
     rightWorks: [],
     selectedCategory: 'all',
     visibilityFilter: 'all', // all | plaza | private
-    plazaCount: 0,
-    privateCount: 0,
     togglingId: '',
-    categories: CATEGORY_META.map((item) => ({ ...item, count: 0 })),
+    categories: CATEGORY_META.map((item) => ({ ...item })),
     loadingMore: false,
     hasMore: false,
     isIOS: (() => {
@@ -107,8 +105,6 @@ Page({
     visibilityFilter = this.data.visibilityFilter
   ) {
     const normalized = works.map(decorateWork);
-    const plazaCount = normalized.filter((w) => w.inPlaza).length;
-    const privateCount = normalized.length - plazaCount;
     const byVisibility = visibilityFilter === 'plaza'
       ? normalized.filter((w) => w.inPlaza)
       : visibilityFilter === 'private'
@@ -117,10 +113,7 @@ Page({
     const filteredWorks = selectedCategory === 'all'
       ? byVisibility
       : byVisibility.filter((work) => work.categoryId === selectedCategory);
-    const categories = CATEGORY_META.map((item) => ({
-      ...item,
-      count: item.id === 'all' ? byVisibility.length : byVisibility.filter((work) => work.categoryId === item.id).length
-    }));
+    const categories = CATEGORY_META.map((item) => ({ ...item }));
     const { leftWorks, rightWorks } = splitMasonryColumns(filteredWorks);
     this.setData({
       works: normalized,
@@ -129,9 +122,7 @@ Page({
       rightWorks,
       categories,
       selectedCategory,
-      visibilityFilter,
-      plazaCount,
-      privateCount
+      visibilityFilter
     }, () => this.setupGifObserver());
   },
 

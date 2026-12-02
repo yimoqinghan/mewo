@@ -2,7 +2,7 @@
   <view class="works-head">
     <view>
       <text class="works-head__title">喵作集</text>
-      <text class="works-head__sub">{{works.length ? '共 ' + works.length + ' 份作品 · ' + plazaCount + ' 份已在广场' : '把和它一起的可爱，慢慢收进来'}}</text>
+      <text class="works-head__sub">把和它一起的可爱，慢慢收进来</text>
     </view>
     <button class="add-button" bindtap="goCreate">＋ 去创作</button>
   </view>
@@ -11,15 +11,12 @@
   <view class="vis-seg" wx:if="{{works.length}}">
     <view class="vis-seg__item {{visibilityFilter === 'all' ? 'is-active' : ''}}" data-vis="all" bindtap="selectVisibility">
       <text class="vis-seg__label">全部作品</text>
-      <text class="vis-seg__num">{{works.length}}</text>
     </view>
     <view class="vis-seg__item {{visibilityFilter === 'plaza' ? 'is-active' : ''}}" data-vis="plaza" bindtap="selectVisibility">
       <text class="vis-seg__label">✦ 已发广场</text>
-      <text class="vis-seg__num">{{plazaCount}}</text>
     </view>
     <view class="vis-seg__item {{visibilityFilter === 'private' ? 'is-active' : ''}}" data-vis="private" bindtap="selectVisibility">
       <text class="vis-seg__label">私密珍藏</text>
-      <text class="vis-seg__num">{{privateCount}}</text>
     </view>
   </view>
 
@@ -33,7 +30,6 @@
         bindtap="selectCategory"
       >
         <text class="cat-tab__label">{{item.label}}</text>
-        <text wx:if="{{item.count > 0}}" class="cat-tab__count">{{item.count}}</text>
         <view wx:if="{{selectedCategory === item.id}}" class="cat-tab__bar"></view>
       </view>
     </view>
