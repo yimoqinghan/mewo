@@ -11,6 +11,7 @@ import { removeWhiteBackground } from '../services/transparent-bg.js';
 import { checkImageSec } from '../services/wechat.js';
 import { generateSpecial } from '../services/ai/special.js';
 import { detectMediaType } from '../services/media-format.js';
+import { sanitizeGifForIos } from '../services/gif-sanitize.js';
 import { packageVideoToHls } from '../services/video-hls.js';
 import { recordAiUsage } from '../services/ai-metering.js';
 
@@ -166,6 +167,13 @@ async function processJob(job) {
         ? 'image/gif'
         : 'image/png'
     });
+    if (mime === 'image/gif') {
+      const cleaned = sanitizeGifForIos(buffer);
+      if (cleaned.length !== buffer.length) {
+        log(`任务 ${job.id} 已剥离非标准 C2PA_GIF 扩展块（${buffer.length} -> ${cleaned.length} bytes），兼容 iOS 动图播放`);
+        buffer = cleaned;
+      }
+    }
     if (job.params?.transparentBackground && mime.startsWith('image/') && mime !== 'image/gif') {
       try {
         buffer = await removeWhiteBackground(buffer);
