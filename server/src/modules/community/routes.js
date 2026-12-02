@@ -2,7 +2,7 @@ import { query, withTransaction } from '../../db/pool.js';
 import { AppError, ok, errors } from '../../lib/errors.js';
 import { verifyAccessToken } from '../../lib/tokens.js';
 import { getUserById } from '../../services/identity.js';
-import { resolveAssetUrls, resolveUserAvatarUrl } from '../../services/assets.js';
+import { resolveAssetUrls, resolveUserAvatarUrl, resolvePreviewVideoUrls } from '../../services/assets.js';
 import { createNotification } from '../../services/notifications.js';
 
 async function resolveOptionalUser(request) {
@@ -55,20 +55,17 @@ async function hydratePosts(rows, viewerUserId = null, { preview = false } = {})
       : Promise.resolve(new Set())
   ]);
 
-  const gifCoverIds = [];
-  if (preview) {
-    rows.forEach((row) => {
-      const firstId = Array.isArray(row.image_asset_ids) ? row.image_asset_ids[0] : null;
-      if (!firstId) return;
-      const meta = mimeMap.get(firstId);
-      if (meta && (meta.mime === 'image/gif' || /\.gif$/i.test(meta.key || ''))) {
-        gifCoverIds.push(firstId);
-      }
-    });
-  }
-  const gifPosterMap = gifCoverIds.length
-    ? await resolveAssetUrls(gifCoverIds, { preview: 'gif-poster' })
-    : new Map();
+  const gifAssetIds = [];
+  uniqueAssetIds.forEach((id) => {
+    const meta = mimeMap.get(id);
+    if (meta && (meta.mime === 'image/gif' || /\.gif$/i.test(meta.key || ''))) {
+      gifAssetIds.push(id);
+    }
+  });
+  const [gifPosterMap, previewVideoMap] = await Promise.all([
+    gifAssetIds.length ? resolveAssetUrls(gifAssetIds, { preview: 'gif-poster' }) : Promise.resolve(new Map()),
+    gifAssetIds.length ? resolvePreviewVideoUrls(gifAssetIds) : Promise.resolve(new Map())
+  ]);
 
   return rows.map((row, idx) => {
     const imageIds = Array.isArray(row.image_asset_ids) ? row.image_asset_ids : [];
@@ -78,12 +75,15 @@ async function hydratePosts(rows, viewerUserId = null, { preview = false } = {})
         const url = assetMap.get(id) || null;
         const mime = meta?.mime || '';
         const isGif = mime === 'image/gif' || /\.gif$/i.test(meta?.key || '') || /\.gif(\?|$)/i.test(url || '');
-        return { assetId: id, url, mime, isGif };
+        const posterUrl = isGif ? (gifPosterMap.get(id) || '') : '';
+        const previewVideoUrl = isGif ? (previewVideoMap.get(id) || '') : '';
+        return { assetId: id, url, mime, isGif, posterUrl, previewVideoUrl };
       })
       .filter((img) => Boolean(img.url));
     const coverUrl = images[0]?.url || '';
     const coverIsGif = Boolean(images[0]?.isGif);
-    const coverPosterUrl = coverIsGif && images[0]?.assetId ? (gifPosterMap.get(images[0].assetId) || '') : '';
+    const coverPosterUrl = images[0]?.posterUrl || '';
+    const coverPreviewVideoUrl = images[0]?.previewVideoUrl || '';
     const catAvatarUrl = row.cat_avatar_asset_id ? (assetMap.get(row.cat_avatar_asset_id) || '') : '';
 
     return {
@@ -98,6 +98,7 @@ async function hydratePosts(rows, viewerUserId = null, { preview = false } = {})
       coverUrl,
       coverIsGif,
       coverPosterUrl,
+      coverPreviewVideoUrl,
       images,
       coverAspectRatio: Number(row.cover_aspect_ratio || 1.25),
       likeCount: Number(row.like_count || 0),

@@ -27,6 +27,7 @@ Page({
     sendingComment: false,
     defaultAvatar: asset('design-webp/cat-home.webp'),
     statusBarHeight: 44,
+    isIOS: false,
     showShareSheet: false,
     // 亲密关系绑定弹窗状态
     showBondModal: false,
@@ -42,9 +43,11 @@ Page({
   onLoad(options) {
     adapter.showShareMenu().catch(() => {});
     const sys = adapter.getSystemInfoSync ? adapter.getSystemInfoSync() : {};
+    const isIOS = String(sys.platform || '').toLowerCase() === 'ios' || /ios|iphone|ipad/i.test(String(sys.system || ''));
     this.setData({
       postId: options.id || '',
-      statusBarHeight: sys.statusBarHeight || 44
+      statusBarHeight: sys.statusBarHeight || 44,
+      isIOS
     });
     adapter.setNavigationBarColor({ frontColor: '#20243C', backgroundColor: '#FFFFFF' }).catch(() => {});
     this.loadDetail();

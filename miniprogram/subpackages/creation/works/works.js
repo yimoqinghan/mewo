@@ -62,6 +62,7 @@ function decorateWork(work) {
     inPlaza,
     image,
     posterUrl: work.cover?.posterUrl || '',
+    previewVideoUrl: work.cover?.previewVideoUrl || '',
     isVideo: work.outputMime === 'video/mp4',
     isGif,
     imageReady: isGif || Boolean(work.imageReady),
@@ -88,6 +89,14 @@ Page({
     categories: CATEGORY_META.map((item) => ({ ...item, count: 0 })),
     loadingMore: false,
     hasMore: false,
+    isIOS: (() => {
+      try {
+        const sys = adapter.getSystemInfoSync ? adapter.getSystemInfoSync() : {};
+        return String(sys.platform || '').toLowerCase() === 'ios' || /ios|iphone|ipad/i.test(String(sys.system || ''));
+      } catch {
+        return false;
+      }
+    })(),
     playingGifMap: {},
     assets: { menuCat: asset('design-webp/cat-menu-perched.webp') }
   },

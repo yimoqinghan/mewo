@@ -1,6 +1,6 @@
 import { query, withTransaction } from '../../db/pool.js';
 import { ok, errors } from '../../lib/errors.js';
-import { resolveAssetUrls, resolveVideoAssetRefs } from '../../services/assets.js';
+import { resolveAssetUrls, resolveVideoAssetRefs, resolvePreviewVideoUrls } from '../../services/assets.js';
 
 const SERIALIZE_SQL = `
   select w.*,
@@ -27,7 +27,7 @@ const SERIALIZE_SQL = `
   where w.user_id = $1 and w.deleted_at is null
 `;
 
-function serialize(row, urlMap, videoMap = new Map(), gifPosterMap = new Map()) {
+function serialize(row, urlMap, videoMap = new Map(), gifPosterMap = new Map(), previewVideoMap = new Map()) {
   const video = row.output_mime === 'video/mp4' ? videoMap.get(row.cover_asset_id) : null;
   const inPlaza = row.plaza_status === 'published';
   return {
@@ -42,7 +42,8 @@ function serialize(row, urlMap, videoMap = new Map(), gifPosterMap = new Map()) 
       ? {
           assetId: row.cover_asset_id,
           url: urlMap.get(row.cover_asset_id) || null,
-          posterUrl: gifPosterMap.get(row.cover_asset_id) || null
+          posterUrl: gifPosterMap.get(row.cover_asset_id) || null,
+          previewVideoUrl: previewVideoMap.get(row.cover_asset_id) || null
         }
       : null,
     media: video,
@@ -104,14 +105,15 @@ export default async function workRoutes(app) {
     const gifAssetIds = result.rows
       .filter((row) => row.output_mime === 'image/gif' || row.template_key === 'special-gif')
       .map((row) => row.cover_asset_id);
-    const [urlMap, videoMap, gifPosterMap] = await Promise.all([
+    const [urlMap, videoMap, gifPosterMap, previewVideoMap] = await Promise.all([
       resolveAssetUrls(result.rows.map((row) => row.cover_asset_id), { preview: true }),
       resolveVideoAssetRefs(result.rows.filter((row) => row.output_mime === 'video/mp4').map((row) => row.cover_asset_id)),
-      gifAssetIds.length ? resolveAssetUrls(gifAssetIds, { preview: 'gif-poster' }) : Promise.resolve(new Map())
+      gifAssetIds.length ? resolveAssetUrls(gifAssetIds, { preview: 'gif-poster' }) : Promise.resolve(new Map()),
+      gifAssetIds.length ? resolvePreviewVideoUrls(gifAssetIds) : Promise.resolve(new Map())
     ]);
 
     return ok({
-      items: result.rows.map((row) => serialize(row, urlMap, videoMap, gifPosterMap)),
+      items: result.rows.map((row) => serialize(row, urlMap, videoMap, gifPosterMap, previewVideoMap)),
       // 简单游标：拿最后一条的 createdAt 作为下一页 before
       nextCursor: result.rows.length === limit ? result.rows[result.rows.length - 1].created_at : null
     });
@@ -121,9 +123,14 @@ export default async function workRoutes(app) {
     const result = await query(`${SERIALIZE_SQL} and w.id = $2`, [request.user.id, request.params.id]);
     const row = result.rows[0];
     if (!row) throw errors.notFound('作品不存在');
-    const urlMap = await resolveAssetUrls([row.cover_asset_id]);
-    const videoMap = await resolveVideoAssetRefs(row.output_mime === 'video/mp4' ? [row.cover_asset_id] : []);
-    return ok({ work: serialize(row, urlMap, videoMap) });
+    const isGif = row.output_mime === 'image/gif' || row.template_key === 'special-gif';
+    const [urlMap, videoMap, gifPosterMap, previewVideoMap] = await Promise.all([
+      resolveAssetUrls([row.cover_asset_id]),
+      resolveVideoAssetRefs(row.output_mime === 'video/mp4' ? [row.cover_asset_id] : []),
+      isGif ? resolveAssetUrls([row.cover_asset_id], { preview: 'gif-poster' }) : Promise.resolve(new Map()),
+      isGif ? resolvePreviewVideoUrls([row.cover_asset_id]) : Promise.resolve(new Map())
+    ]);
+    return ok({ work: serialize(row, urlMap, videoMap, gifPosterMap, previewVideoMap) });
   });
 
   /** 用户主动保存：进入作品库，不再受「最近生成」清理影响 */

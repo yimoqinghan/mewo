@@ -64,6 +64,7 @@ function splitMasonry(items = []) {
       ...item,
       isPureWork,
       isGif,
+      previewVideoUrl: item.coverPreviewVideoUrl || (item.images && item.images[0] && item.images[0].previewVideoUrl) || '',
       imgLoaded: isGif || Boolean(item.imgLoaded),
       primaryTag,
       mediaAspectCss: isGif ? '1' : mediaAspectCss,
@@ -103,12 +104,14 @@ Page({
     incomingBondsCount: 0,
     defaultAvatar: asset('design-webp/cat-home.webp'),
     planetIcon: asset('directory/meow-planet-icon.png'),
-    statusBarHeight: 44
+    statusBarHeight: 44,
+    isIOS: false
   },
 
   onLoad() {
     const sys = adapter.getSystemInfoSync ? adapter.getSystemInfoSync() : {};
-    this.setData({ statusBarHeight: sys.statusBarHeight || 44 });
+    const isIOS = String(sys.platform || '').toLowerCase() === 'ios' || /ios|iphone|ipad/i.test(String(sys.system || ''));
+    this.setData({ statusBarHeight: sys.statusBarHeight || 44, isIOS });
     adapter.setNavigationBarColor({ frontColor: '#1F2544', backgroundColor: '#F7F8FA' }).catch(() => {});
     this.loadFeed(true);
   },

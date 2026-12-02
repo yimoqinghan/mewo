@@ -133,8 +133,22 @@
               <view class="plaza-paw-loader__toe plaza-paw-loader__toe--4"></view>
               <view class="plaza-paw-loader__pad"></view>
             </view>
+            <video
+              wx:if="{{isIOS && item.isGif && item.previewVideoUrl}}"
+              class="post-card__gif"
+              src="{{item.previewVideoUrl}}"
+              poster="{{item.coverPosterUrl || item.coverUrl || defaultAvatar}}"
+              autoplay="{{true}}"
+              loop="{{true}}"
+              muted="{{true}}"
+              controls="{{false}}"
+              show-center-play-btn="{{false}}"
+              show-fullscreen-btn="{{false}}"
+              enable-progress-gesture="{{false}}"
+              object-fit="contain"
+            />
             <image
-              wx:if="{{item.isGif}}"
+              wx:elif="{{item.isGif}}"
               class="post-card__gif"
               src="{{item.coverUrl || defaultAvatar}}"
               mode="aspectFit"
@@ -207,8 +221,22 @@
               <view class="plaza-paw-loader__toe plaza-paw-loader__toe--4"></view>
               <view class="plaza-paw-loader__pad"></view>
             </view>
+            <video
+              wx:if="{{isIOS && item.isGif && item.previewVideoUrl}}"
+              class="post-card__gif"
+              src="{{item.previewVideoUrl}}"
+              poster="{{item.coverPosterUrl || item.coverUrl || defaultAvatar}}"
+              autoplay="{{true}}"
+              loop="{{true}}"
+              muted="{{true}}"
+              controls="{{false}}"
+              show-center-play-btn="{{false}}"
+              show-fullscreen-btn="{{false}}"
+              enable-progress-gesture="{{false}}"
+              object-fit="contain"
+            />
             <image
-              wx:if="{{item.isGif}}"
+              wx:elif="{{item.isGif}}"
               class="post-card__gif"
               src="{{item.coverUrl || defaultAvatar}}"
               mode="aspectFit"

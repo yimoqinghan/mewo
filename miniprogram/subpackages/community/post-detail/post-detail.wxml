@@ -18,7 +18,24 @@
     <!-- 大图展示：单图（特别是 GIF 动图）直接渲染，避免 iOS 下 swiper 缓存冻结动图首帧 -->
     <view class="detail-gallery {{post.coverIsGif ? 'is-gif' : ''}}">
       <block wx:if="{{post.images.length === 1}}">
+        <video
+          wx:if="{{isIOS && (post.images[0].isGif || post.coverIsGif) && (post.images[0].previewVideoUrl || post.coverPreviewVideoUrl)}}"
+          class="detail-single__img"
+          src="{{post.images[0].previewVideoUrl || post.coverPreviewVideoUrl}}"
+          poster="{{post.images[0].posterUrl || post.coverPosterUrl || post.images[0].url}}"
+          autoplay="{{true}}"
+          loop="{{true}}"
+          muted="{{true}}"
+          controls="{{false}}"
+          show-center-play-btn="{{false}}"
+          show-fullscreen-btn="{{false}}"
+          enable-progress-gesture="{{false}}"
+          object-fit="contain"
+          data-url="{{post.images[0].url}}"
+          bindtap="previewImages"
+        />
         <image
+          wx:else
           class="detail-single__img"
           src="{{post.images[0].url}}"
           mode="{{post.images[0].isGif || post.coverIsGif ? 'aspectFit' : 'aspectFill'}}"

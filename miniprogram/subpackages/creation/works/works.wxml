@@ -51,6 +51,20 @@
             </view>
             <text class="work-card__video-tip">轻点播放喵视频</text>
           </view>
+          <video
+            wx:elif="{{isIOS && item.isGif && item.previewVideoUrl}}"
+            class="work-card__gif"
+            src="{{item.previewVideoUrl}}"
+            poster="{{item.posterUrl || item.image}}"
+            autoplay="{{true}}"
+            loop="{{true}}"
+            muted="{{true}}"
+            controls="{{false}}"
+            show-center-play-btn="{{false}}"
+            show-fullscreen-btn="{{false}}"
+            enable-progress-gesture="{{false}}"
+            object-fit="contain"
+          />
           <image
             wx:elif="{{item.isGif}}"
             class="work-card__gif"
@@ -103,6 +117,20 @@
             </view>
             <text class="work-card__video-tip">轻点播放喵视频</text>
           </view>
+          <video
+            wx:elif="{{isIOS && item.isGif && item.previewVideoUrl}}"
+            class="work-card__gif"
+            src="{{item.previewVideoUrl}}"
+            poster="{{item.posterUrl || item.image}}"
+            autoplay="{{true}}"
+            loop="{{true}}"
+            muted="{{true}}"
+            controls="{{false}}"
+            show-center-play-btn="{{false}}"
+            show-fullscreen-btn="{{false}}"
+            enable-progress-gesture="{{false}}"
+            object-fit="contain"
+          />
           <image
             wx:elif="{{item.isGif}}"
             class="work-card__gif"

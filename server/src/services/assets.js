@@ -94,6 +94,28 @@ export function assetRef(assetId, url) {
   return { assetId, url: url || null };
 }
 
+/** 批量解析 GIF 动图对应的轻量 H.264 预览 MP4 地址（专供 iOS 硬件解码流畅播放） */
+export async function resolvePreviewVideoUrls(assetIds = []) {
+  const ids = [...new Set(assetIds.filter(Boolean))];
+  if (!ids.length) return new Map();
+  const result = await query(
+    `select id, preview_mp4_key from asset where id = any($1::uuid[]) and status = 'ready' and preview_mp4_key is not null`,
+    [ids]
+  );
+  const map = new Map();
+  await Promise.all(
+    result.rows.map(async (row) => {
+      if (!row.preview_mp4_key) return;
+      try {
+        map.set(row.id, await signGetUrl(row.preview_mp4_key, config.cos.signTtl));
+      } catch {
+        map.set(row.id, null);
+      }
+    })
+  );
+  return map;
+}
+
 /**
  * 解析用户头像地址：
  * - 若数据库存的是 COS 对象键（u/...），动态生成短时签名 URL（本地开发优先 .storage/）

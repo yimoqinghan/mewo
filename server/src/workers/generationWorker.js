@@ -12,6 +12,7 @@ import { checkImageSec } from '../services/wechat.js';
 import { generateSpecial } from '../services/ai/special.js';
 import { detectMediaType } from '../services/media-format.js';
 import { sanitizeGifForIos } from '../services/gif-sanitize.js';
+import { convertGifToPreviewMp4 } from '../services/gif-preview-mp4.js';
 import { packageVideoToHls } from '../services/video-hls.js';
 import { recordAiUsage } from '../services/ai-metering.js';
 
@@ -188,6 +189,20 @@ async function processJob(job) {
     }
     const objectKey=buildObjectKey({userId:job.user_id,purpose:'output',ext:extFromMime(mime)});
     await putObject({objectKey,buffer,contentType:mime});
+    let previewMp4Key = null;
+    if (mime === 'image/gif') {
+      try {
+        const mp4Buf = await convertGifToPreviewMp4(buffer);
+        if (mp4Buf) {
+          previewMp4Key = objectKey.replace(/\.gif$/i, '.preview.mp4');
+          await putObject({ objectKey: previewMp4Key, buffer: mp4Buf, contentType: 'video/mp4' });
+          log(`任务 ${job.id} 已生成 iOS 轻量预览 MP4（${mp4Buf.length} bytes）`);
+        }
+      } catch (err) {
+        previewMp4Key = null;
+        log(`任务 ${job.id} GIF 预览 MP4 生成失败，回退原 GIF：${err.message}`);
+      }
+    }
     let hlsVariant = null;
     const uploadedHlsKeys = [];
     if (job.template_key === 'special-video' && mime === 'video/mp4') {
@@ -218,7 +233,7 @@ async function processJob(job) {
         const owned=await client.query("select id from generation_job where id=$1 and locked_by=$2 and status='running' for update",[job.id,WORKER_ID]);
         if (!owned.rows.length) return;
         const visibility = job.template_key === 'special-video' ? 'private' : 'public';
-        const asset=await client.query("insert into asset(owner_user_id,object_key,mime,byte_size,purpose,visibility,status) values($1,$2,$3,$4,'output',$5,'ready') returning id",[job.user_id,objectKey,mime,buffer.length,visibility]);
+        const asset=await client.query("insert into asset(owner_user_id,object_key,mime,byte_size,purpose,visibility,status,preview_mp4_key) values($1,$2,$3,$4,'output',$5,'ready',$6) returning id",[job.user_id,objectKey,mime,buffer.length,visibility,previewMp4Key]);
         if (hlsVariant) {
           await client.query(
             `insert into video_variant(asset_id,format,manifest_object_key,segment_object_keys,playlist,status)

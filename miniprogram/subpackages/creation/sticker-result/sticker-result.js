@@ -2,8 +2,17 @@ const api = require('../../../services/api');
 const adapter = require('../../../utils/adapter');
 const { asset } = require('../../../utils/assets');
 
+function detectIsIOS() {
+  try {
+    const sys = adapter.getSystemInfoSync ? adapter.getSystemInfoSync() : {};
+    return String(sys.platform || '').toLowerCase() === 'ios' || /ios|iphone|ipad/i.test(String(sys.system || ''));
+  } catch {
+    return false;
+  }
+}
+
 Page({
-  data: { loading: true, work: null, error: '', saving: false, sharing: false, showShareSheet: false, assets: { cloudSoft: asset('design-webp/cloud-soft.webp') } },
+  data: { loading: true, isIOS: detectIsIOS(), work: null, error: '', saving: false, sharing: false, showShareSheet: false, assets: { cloudSoft: asset('design-webp/cloud-soft.webp') } },
   async onLoad(options) {
     adapter.showShareMenu().catch(() => {});
     this.workId = options.id || '';
