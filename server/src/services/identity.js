@@ -169,6 +169,7 @@ export function publicUser(user) {
     displayName: user.display_name || null,
     avatarUrl: user.avatar_url || null,
     phoneBound: Boolean(user.phone),
+    onboardingCompleted: Boolean(user.onboarding_completed_at),
     accountTier: isVip ? 'vip' : 'free',
     isVip,
     vipExpiresAt: user.vip_expires_at || null,

@@ -195,11 +195,11 @@ Page({
 
   replayOnboarding() {
     sound.soft();
-    adapter.storageRemove(ONBOARD_KEY);
-    adapter.showToast('已重置，返回首页即可重看定位蒙层引导');
+    adapter.storageSet('yanmiao_onboard_force_replay', true);
+    adapter.showToast('返回首页即可重看聚光灯引导');
     setTimeout(() => {
       adapter.reLaunch('/pages/index/index').catch(() => {});
-    }, 500);
+    }, 450);
   },
 
   onPlayItemTap(event) {

@@ -210,7 +210,8 @@ export default async function authRoutes(app) {
           properties: {
             displayName: { type: 'string', minLength: 1, maxLength: 64 },
             avatarUrl: { type: 'string', maxLength: 512 },
-            avatarAssetId: { type: 'string', format: 'uuid' }
+            avatarAssetId: { type: 'string', format: 'uuid' },
+            onboardingCompleted: { type: 'boolean' }
           }
         }
       }
@@ -238,6 +239,9 @@ export default async function authRoutes(app) {
           sets.push(`avatar_url = $${idx++}`);
           values.push(cleaned || null);
         }
+      }
+      if (request.body?.onboardingCompleted === true) {
+        sets.push('onboarding_completed_at = coalesce(onboarding_completed_at, now())');
       }
       if (!sets.length) throw errors.badRequest('没有需要更新的资料字段');
       sets.push('updated_at = now()');

@@ -9,6 +9,7 @@ const { decorateCat } = require('../../utils/cat-profile');
 
 const LIKE_STORAGE_KEY = 'ym_home_cat_likes';
 const ONBOARD_KEY = 'yanmiao_onboard_v1_done';
+const ONBOARD_REPLAY_KEY = 'yanmiao_onboard_force_replay';
 
 function buildOnboardSteps(hasCats) {
   const list = [];
@@ -252,13 +253,17 @@ Page({
       this.stopTimers();
       return;
     }
-    if (!adapter.storageGet(ONBOARD_KEY, false) && !this.data.showOnboarding) {
+    const forceReplay = Boolean(adapter.storageGet(ONBOARD_REPLAY_KEY, false));
+    if (forceReplay) {
+      adapter.storageRemove(ONBOARD_REPLAY_KEY);
       clearTimeout(this._onboardTimer);
       this._onboardTimer = setTimeout(() => {
         if (!isLoggedIn()) return;
         const steps = buildOnboardSteps((this.data.cats || []).length > 0);
         this.setData({ onboardSteps: steps }, () => this.startSpotlightStep(0));
       }, 320);
+    } else if (!adapter.storageGet(ONBOARD_KEY, false) && !this.data.showOnboarding) {
+      this.checkAndStartOnboarding();
     }
     this._refreshedAvatarIds = new Set();
     this.syncHomeData();
@@ -726,9 +731,53 @@ Page({
     }).exec();
   },
 
-  nextOnboardStep() {
-    // 只要用户点击推进过引导，立即写入设备级已完成标记，即使中途退出也不会再次弹出
+  async checkAndStartOnboarding() {
+    if (this._checkingOnboarding) return;
+    const cachedUser = storage.getUser ? storage.getUser() : null;
+    if (cachedUser?.onboardingCompleted) {
+      adapter.storageSet(ONBOARD_KEY, true);
+      return;
+    }
+    this._checkingOnboarding = true;
+    try {
+      const me = api.getMe ? await api.getMe().catch(() => null) : null;
+      const done = Boolean(me?.user?.onboardingCompleted);
+      if (done) {
+        adapter.storageSet(ONBOARD_KEY, true);
+        if (cachedUser && storage.saveUser) {
+          storage.saveUser({ ...cachedUser, onboardingCompleted: true });
+        }
+        return;
+      }
+      if (!isLoggedIn() || this.data.showOnboarding || adapter.storageGet(ONBOARD_KEY, false)) return;
+      clearTimeout(this._onboardTimer);
+      this._onboardTimer = setTimeout(() => {
+        if (!isLoggedIn() || adapter.storageGet(ONBOARD_KEY, false)) return;
+        const steps = buildOnboardSteps((this.data.cats || []).length > 0);
+        this.setData({ onboardSteps: steps }, () => this.startSpotlightStep(0));
+      }, 260);
+    } finally {
+      this._checkingOnboarding = false;
+    }
+  },
+
+  persistOnboardingCompleted() {
     adapter.storageSet(ONBOARD_KEY, true);
+    const cachedUser = storage.getUser ? storage.getUser() : null;
+    if (cachedUser && !cachedUser.onboardingCompleted && storage.saveUser) {
+      storage.saveUser({ ...cachedUser, onboardingCompleted: true });
+    }
+    if (!this._syncedOnboardToCloud && api.isLoggedIn && api.isLoggedIn() && api.updateMe) {
+      this._syncedOnboardToCloud = true;
+      api.updateMe({ onboardingCompleted: true }).catch(() => {
+        this._syncedOnboardToCloud = false;
+      });
+    }
+  },
+
+  nextOnboardStep() {
+    // 只要用户点击推进过引导，立即写入本地 + 云端永久标记，清缓存或换手机也不会再弹出
+    this.persistOnboardingCompleted();
     const steps = this.data.onboardSteps || [];
     const next = this.data.onboardStep + 1;
     if (next < steps.length) {
@@ -744,26 +793,26 @@ Page({
     const cur = steps[this.data.onboardStep];
     if (!cur?.actionUrl) return;
     sound.tap();
-    adapter.storageSet(ONBOARD_KEY, true);
+    this.persistOnboardingCompleted();
     this.setData({ showOnboarding: false, spotlightRect: null });
     this.safeNavigate(cur.actionUrl);
   },
 
   skipOnboarding() {
     sound.soft();
-    adapter.storageSet(ONBOARD_KEY, true);
+    this.persistOnboardingCompleted();
     this.setData({ showOnboarding: false, spotlightRect: null });
   },
 
   finishOnboarding() {
     sound.pop();
-    adapter.storageSet(ONBOARD_KEY, true);
+    this.persistOnboardingCompleted();
     this.setData({ showOnboarding: false, spotlightRect: null });
   },
 
   openFullGuideFromOnboard() {
     sound.tap();
-    adapter.storageSet(ONBOARD_KEY, true);
+    this.persistOnboardingCompleted();
     this.setData({ showOnboarding: false, spotlightRect: null });
     this.safeNavigate('/subpackages/companion/guide/guide');
   },
