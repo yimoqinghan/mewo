@@ -54,7 +54,7 @@
           <image
             wx:elif="{{item.isGif}}"
             class="work-card__gif"
-            src="{{playingGifMap[item.id] ? item.image : (item.posterUrl || item.image)}}"
+            src="{{item.image}}"
             mode="aspectFit"
             show-menu-by-longpress="true"
           />
@@ -106,7 +106,7 @@
           <image
             wx:elif="{{item.isGif}}"
             class="work-card__gif"
-            src="{{playingGifMap[item.id] ? item.image : (item.posterUrl || item.image)}}"
+            src="{{item.image}}"
             mode="aspectFit"
             show-menu-by-longpress="true"
           />

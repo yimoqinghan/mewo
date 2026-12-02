@@ -34,8 +34,8 @@ export function imagePreviewQuery(mime, objectKey = '', mode = 'card') {
     return { 'imageMogr2/thumbnail/480x/format/jpg/quality/82': '' };
   }
   if (isGif) {
-    // 列表页对 GIF 做轻量 360px 重编码并显式保留动画帧（cgif/1），降低移动端多图解码内存占用
-    return { 'imageMogr2/thumbnail/360x/cgif/1': '' };
+    // 列表页直接返回已清洗过的标准 GIF89a 原流（不走 COS cgif 重编码，避免破坏 iOS 列表播放）
+    return null;
   }
   const width = mode === 'large' ? 900 : 480;
   // 保留 PNG 透明通道（贴纸等透明底素材不转 JPG）

@@ -281,7 +281,7 @@
   width: 108rpx;
   height: 108rpx;
   display: block;
-  filter: drop-shadow(0 10rpx 18rpx rgba(48, 56, 92, 0.24));
+  /* 避免在安卓 XWeb 上与旋转 animation 同时使用 filter: drop-shadow 导致纹理丢失 */
   animation: homePlanetSpin 12s linear infinite;
 }
 
