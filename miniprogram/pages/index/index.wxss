@@ -216,6 +216,105 @@
   box-shadow: 0 4rpx 10rpx rgba(246, 110, 156, 0.42);
 }
 
+/* 左下角「偶遇喵星人」直达入口（主体静态，顶部雷达天线信号波纹动效） */
+.home-encounter-orb {
+  position: absolute;
+  bottom: 28rpx;
+  left: 24rpx;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.home-encounter-orb--hover {
+  transform: scale(0.94);
+}
+
+/* 顶部三道同心弧形雷达信号波纹（无裁切、与图标保留呼吸间距） */
+.home-encounter-signal {
+  position: relative;
+  width: 72rpx;
+  height: 34rpx;
+  margin-bottom: 4rpx;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.signal-arc {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border-style: solid;
+  border-color: #f66e9c transparent transparent transparent;
+  box-sizing: border-box;
+  opacity: 0.16;
+  animation: radarSignalWave 1.8s ease-in-out infinite;
+}
+
+.signal-arc--1 {
+  bottom: -12rpx;
+  width: 24rpx;
+  height: 24rpx;
+  border-width: 4rpx;
+  animation-delay: 0s;
+}
+
+.signal-arc--2 {
+  bottom: -21rpx;
+  width: 42rpx;
+  height: 42rpx;
+  border-width: 4rpx;
+  animation-delay: 0.28s;
+}
+
+.signal-arc--3 {
+  bottom: -30rpx;
+  width: 60rpx;
+  height: 60rpx;
+  border-width: 4rpx;
+  animation-delay: 0.56s;
+}
+
+@keyframes radarSignalWave {
+  0%, 100% { opacity: 0.14; }
+  35%, 55% { opacity: 0.92; }
+}
+
+.home-encounter-orb__ring {
+  position: relative;
+  z-index: 2;
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 4rpx solid #ffffff;
+  background: #ffffff;
+  box-shadow: 0 10rpx 24rpx rgba(32, 36, 60, 0.16);
+}
+
+.home-encounter-orb__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.home-encounter-orb__tag {
+  position: relative;
+  z-index: 3;
+  margin-top: -12rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: #20243c;
+  border: 2rpx solid #ffe27a;
+  color: #ffe27a;
+  font-size: 18rpx;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 6rpx 14rpx rgba(32, 36, 60, 0.22);
+}
+
 /* 首页悬浮 3D 小毛绒黑喵星球直达入口（透明背景 + 持续旋转动效） */
 .home-planet-orb {
   position: absolute;

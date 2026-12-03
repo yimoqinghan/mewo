@@ -1,94 +1,471 @@
-<view class="trace-page">
-  <view class="trace-hero">
-    <view>
-      <text class="trace-hero__eyebrow">MEOW TRACE</text>
-      <text class="trace-hero__title">把遇见过的喵，留在地图上</text>
-      <text class="trace-hero__desc">只记录自己的关怀行迹，默认仅自己可见。</text>
-    </view>
-    <view class="trace-hero__stats">
-      <text class="trace-hero__count">{{allRecords.length}}</text>
-      <text class="trace-hero__unit">次遇见</text>
-    </view>
-  </view>
+<view class="map-fullscreen">
+  <!-- 全屏沉浸式寻喵街拍地图（纯喵爪聚合 -> 一键直达照片缩略图） -->
+  <map
+    id="traceMap"
+    class="full-map"
+    latitude="{{mapCenter.latitude}}"
+    longitude="{{mapCenter.longitude}}"
+    scale="{{mapScale}}"
+    markers="{{markers}}"
+    polyline="{{polyline}}"
+    show-location="{{hasLocation}}"
+    enable-zoom
+    enable-scroll
+    enable-overlooking="false"
+    bindregionchange="onRegionChange"
+    bindmarkertap="onMarkerTap"
+    bindcallouttap="onMarkerTap"
+  >
+    <cover-view slot="callout">
+      <block wx:for="{{markers}}" wx:key="id">
+        <!-- 聚合态：纯喵爪图标 + 数量徽章（不重复展示城市名） -->
+        <cover-view wx:if="{{item.clusterLevel !== 'photo'}}" marker-id="{{item.id}}" class="paw-cluster">
+          <cover-view class="paw-cluster__disc">
+            <cover-image class="paw-cluster__icon" src="{{item.pawIcon}}" />
+          </cover-view>
+          <cover-view class="paw-cluster__badge">{{item.clusterCount}}</cover-view>
+        </cover-view>
 
-  <view class="map-card">
-    <map wx:if="{{mapReady}}" class="trace-map" latitude="{{mapCenter.latitude}}" longitude="{{mapCenter.longitude}}" scale="12" markers="{{markers}}" show-location="{{hasLocation}}" enable-zoom enable-scroll enable-overlooking="false" bindmarkertap="onMarkerTap"></map>
-    <view wx:if="{{!mapReady}}" class="map-locked">
-      <image class="map-locked__icon" src="{{markerIconPath}}" mode="aspectFit" />
-      <text class="map-locked__title">先定位，再开始记录</text>
-      <text class="map-locked__desc">我们不会用固定城市代替你的真实位置</text>
-    </view>
-    <view wx:if="{{mapReady && !markers.length}}" class="map-empty" pointer-events="none">
-      <image class="map-empty__icon" src="{{markerIconPath}}" mode="aspectFit" />
-      <text class="map-empty__title">还没有喵迹</text>
-      <text class="map-empty__desc">遇见一只流浪喵，就把它留在这里</text>
-    </view>
-    <button class="map-locate" bindtap="locate">{{isLocating ? '定位中…' : '定位当前位置'}}</button>
-    <text class="map-privacy">位置已按约 100 米模糊展示</text>
-  </view>
+        <!-- 街拍照片态：拍立得缩略图定位 + 多图角标 -->
+        <cover-view
+          wx:else
+          marker-id="{{item.id}}"
+          class="photo-pin {{selectedRecordId === item.recordId ? 'is-active' : ''}} {{item.isMine ? 'is-mine' : ''}}"
+        >
+          <cover-view class="photo-pin__card">
+            <cover-image class="photo-pin__img" src="{{item.thumbUrl}}" />
+            <cover-view wx:if="{{item.photoCount > 1}}" class="photo-pin__multi">{{item.photoCount}}图</cover-view>
+            <cover-view wx:if="{{item.isMine}}" class="photo-pin__mine">我拍的</cover-view>
+          </cover-view>
+          <cover-view class="photo-pin__dot"></cover-view>
+        </cover-view>
+      </block>
+    </cover-view>
+  </map>
 
-  <view class="trace-section trace-section--records">
-    <view class="section-head">
-      <view>
-        <text class="section-head__title">我的喵迹</text>
-        <text class="section-head__desc">沿着地图，回看每一次温柔经过</text>
+  <!-- 顶部极简毛玻璃 HUD：全服/我的 切换 + 快速定位看附近 -->
+  <view class="hud-top">
+    <view class="scope-switch">
+      <view
+        class="scope-switch__item {{viewScope === 'all' ? 'is-active' : ''}}"
+        data-scope="all"
+        bindtap="switchViewScope"
+      >
+        <text>全服喵迹</text>
+        <text class="scope-switch__num">{{allTotalCount}}</text>
       </view>
-      <button class="section-head__action" bindtap="startRecord">记录一只</button>
+      <view
+        class="scope-switch__item {{viewScope === 'mine' ? 'is-active' : ''}}"
+        data-scope="mine"
+        bindtap="switchViewScope"
+      >
+        <text>我的足迹</text>
+        <text class="scope-switch__num">{{myTotalCount}}</text>
+      </view>
     </view>
-    <scroll-view class="filter-row" scroll-x enhanced show-scrollbar="false">
-      <button wx:for="{{filters}}" wx:key="key" class="filter-pill {{activeFilter === item.key ? 'filter-pill--active' : ''}}" data-key="{{item.key}}" bindtap="selectFilter">{{item.label}}</button>
-    </scroll-view>
-    <view wx:if="{{records.length}}" class="record-list">
-      <view wx:for="{{records}}" wx:key="id" class="record-card" data-id="{{item.id}}" bindtap="openRecord">
-        <view class="record-card__media">
-          <image wx:if="{{item.mediaType === 'image'}}" class="record-card__image" src="{{item.mediaPath}}" mode="aspectFill" />
-          <image wx:else class="record-card__image record-card__image--video" src="{{markerIconPath}}" mode="aspectFit" />
-          <text class="record-card__type">{{item.mediaLabel}}</text>
-        </view>
-        <view class="record-card__body">
-          <view class="record-card__topline">
-            <text class="record-card__behavior">{{item.nickname || item.behaviorLabel}}</text>
-            <text class="record-card__date">{{item.displayDate}}</text>
+
+    <view class="locate-pill" bindtap="locate">
+      <view class="locate-pill__dot"></view>
+      <text class="locate-pill__txt">{{isLocating ? '定位中' : '附近'}}</text>
+    </view>
+  </view>
+
+  <!-- 区域加载 Loading / 缩放引导 -->
+  <view class="hud-status">
+    <view wx:if="{{isMapLoading}}" class="status-pill status-pill--loading">
+      <view class="status-spinner"></view>
+      <text>正在扫描当前区域喵迹…</text>
+    </view>
+    <view wx:else class="status-pill">
+      <text>{{zoomHint}}</text>
+    </view>
+  </view>
+
+  <!-- 右侧悬浮极简缩放控件 -->
+  <view class="hud-zoom">
+    <view class="zoom-btn" bindtap="zoomIn">+</view>
+    <view class="zoom-divider"></view>
+    <view class="zoom-btn" bindtap="zoomOut">−</view>
+    <view class="zoom-divider"></view>
+    <view class="zoom-btn zoom-btn--txt" bindtap="fitAllCities">全国</view>
+  </view>
+
+  <!-- 底部一体化悬浮灵动岛：喵迹图鉴 + 立体快门中心球 + 星探榜 -->
+  <view class="hud-island-wrap">
+    <view class="hud-island">
+      <view class="island-tab" bindtap="openAtlasDrawer">
+        <view class="island-icon-wrap">
+          <view class="island-icon island-icon--atlas">
+            <view class="atlas-grid-dot"></view>
+            <view class="atlas-grid-dot"></view>
+            <view class="atlas-grid-dot"></view>
+            <view class="atlas-grid-dot"></view>
           </view>
-          <text class="record-card__location">{{item.locationLabel}}</text>
-          <text wx:if="{{item.note}}" class="record-card__note">{{item.note}}</text>
+          <text class="island-tab__count">{{visibleRecords.length}}</text>
+        </view>
+        <text class="island-tab__lbl">喵迹图鉴</text>
+      </view>
+
+      <!-- 立体悬浮快门中心球 -->
+      <view class="island-shutter-slot" bindtap="startSnap">
+        <view class="island-shutter">
+          <view class="island-shutter__ring">
+            <view class="island-shutter__core"></view>
+          </view>
+        </view>
+        <text class="island-shutter__lbl">随手街拍</text>
+      </view>
+
+      <view class="island-tab" bindtap="openRankModal">
+        <view class="island-icon island-icon--rank">
+          <view class="rank-bar rank-bar--2"></view>
+          <view class="rank-bar rank-bar--1"></view>
+          <view class="rank-bar rank-bar--3"></view>
+        </view>
+        <text class="island-tab__lbl island-tab__lbl--gold">星探榜</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 抽屉 1：喵迹图鉴（与地图双向联动） -->
+  <view wx:if="{{showAtlasDrawer}}" class="sheet-mask" catchtap="closeAtlasDrawer">
+    <view class="atlas-sheet" catchtap="stopTap">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <view>
+          <text class="sheet-head__eyebrow">偶遇喵星人 · 地图联动</text>
+          <text class="sheet-head__title">{{viewScope === 'mine' ? '我拍到的喵星人' : '记录城市街角的每一次喵影相逢'}}</text>
+        </view>
+        <view class="sheet-close" bindtap="closeAtlasDrawer">×</view>
+      </view>
+
+      <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="atlas-scroll">
+        <view wx:if="{{visibleRecords.length}}" class="snap-grid">
+          <view
+            wx:for="{{visibleRecords}}"
+            wx:key="id"
+            class="snap-card"
+            data-id="{{item.id}}"
+            bindtap="openRecordFromAtlas"
+          >
+            <view class="snap-card__photo-wrap">
+              <image class="snap-card__photo" src="{{item.thumbUrl}}" mode="aspectFill" />
+              <view class="snap-card__city">{{item.city}}</view>
+              <view wx:if="{{item.photoCount > 1}}" class="snap-card__multi">{{item.photoCount}} 张</view>
+              <view class="snap-card__mood">{{item.behaviorLabel}}</view>
+            </view>
+            <view class="snap-card__body">
+              <text class="snap-card__name">{{item.nickname || item.spotName}}</text>
+              <text class="snap-card__spot">{{item.spotName}}</text>
+              <text class="snap-card__author">@{{item.authorName}}{{item.commentCount ? ' · ' + item.commentCount + '条留言' : ' · 点此定位'}}</text>
+            </view>
+          </view>
+        </view>
+        <view wx:else class="atlas-empty">
+          <text>当前区域还没有街拍图鉴，按下中间快门留下第一只喵吧</text>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- 抽屉 2：新时代暗黑霓虹领奖台「寻喵星探榜」 -->
+  <view wx:if="{{showRankModal}}" class="sheet-mask sheet-mask--dark" catchtap="closeRankModal">
+    <view class="rank-sheet" catchtap="stopTap">
+      <view class="rank-glow rank-glow--cyan"></view>
+      <view class="rank-glow rank-glow--rose"></view>
+
+      <view class="rank-head">
+        <view>
+          <text class="rank-head__eyebrow">MEOW SCOUT LEADERBOARD</text>
+          <text class="rank-head__title">寻喵星探榜</text>
+        </view>
+        <view class="rank-close" bindtap="closeRankModal">×</view>
+      </view>
+
+      <view class="rank-tabs">
+        <view class="rank-tab {{rankTab === 'all' ? 'is-on' : ''}}" data-tab="all" bindtap="switchRankTab">全服总榜</view>
+        <view class="rank-tab {{rankTab === 'local' ? 'is-on' : ''}}" data-tab="local" bindtap="switchRankTab">同城·{{homeCity}}</view>
+        <view class="rank-tab {{rankTab === 'week' ? 'is-on' : ''}}" data-tab="week" bindtap="switchRankTab">本周飙升</view>
+      </view>
+
+      <view class="rank-podium" wx:if="{{rankPodium.length}}">
+        <view wx:if="{{rankPodium[1]}}" class="podium-col podium-col--2">
+          <view class="podium-avatar-wrap podium-avatar-wrap--2">
+            <image class="podium-avatar" src="{{rankPodium[1].avatar}}" mode="aspectFill" />
+            <text class="podium-badge podium-badge--2">2</text>
+          </view>
+          <text class="podium-name">{{rankPodium[1].name}}</text>
+          <text class="podium-city">{{rankPodium[1].city}} · {{rankPodium[1].cities}}城</text>
+          <view class="podium-pillar podium-pillar--2">
+            <text class="podium-score">{{rankPodium[1].score}}</text>
+            <text class="podium-unit">只喵</text>
+          </view>
+        </view>
+
+        <view wx:if="{{rankPodium[0]}}" class="podium-col podium-col--1">
+          <text class="podium-crown">👑</text>
+          <view class="podium-avatar-wrap podium-avatar-wrap--1">
+            <image class="podium-avatar podium-avatar--1" src="{{rankPodium[0].avatar}}" mode="aspectFill" />
+            <text class="podium-badge podium-badge--1">1</text>
+          </view>
+          <text class="podium-name podium-name--1">{{rankPodium[0].name}}</text>
+          <text class="podium-title-chip">{{rankPodium[0].title}}</text>
+          <view class="podium-pillar podium-pillar--1">
+            <text class="podium-score podium-score--1">{{rankPodium[0].score}}</text>
+            <text class="podium-unit">只喵</text>
+          </view>
+        </view>
+
+        <view wx:if="{{rankPodium[2]}}" class="podium-col podium-col--3">
+          <view class="podium-avatar-wrap podium-avatar-wrap--3">
+            <image class="podium-avatar" src="{{rankPodium[2].avatar}}" mode="aspectFill" />
+            <text class="podium-badge podium-badge--3">3</text>
+          </view>
+          <text class="podium-name">{{rankPodium[2].name}}</text>
+          <text class="podium-city">{{rankPodium[2].city}} · {{rankPodium[2].cities}}城</text>
+          <view class="podium-pillar podium-pillar--3">
+            <text class="podium-score">{{rankPodium[2].score}}</text>
+            <text class="podium-unit">只喵</text>
+          </view>
         </view>
       </view>
-    </view>
-    <view wx:else class="record-empty">
-      <text class="record-empty__title">你的第一条喵迹，等你留下</text>
-      <text class="record-empty__desc">点一下记录一只，拍完就会自动留在你的地图上。</text>
-      <button class="record-empty__button" bindtap="startRecord">开始记录</button>
+
+      <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="rank-list">
+        <view
+          wx:for="{{rankOthers}}"
+          wx:key="id"
+          class="rank-row {{item.isMe ? 'is-me' : ''}}"
+        >
+          <text class="rank-row__idx">{{item.rank < 10 ? '0' + item.rank : item.rank}}</text>
+          <image class="rank-row__avatar" src="{{item.avatar}}" mode="aspectFill" />
+          <view class="rank-row__main">
+            <view class="rank-row__top">
+              <text class="rank-row__name">{{item.name}}</text>
+              <text class="rank-row__tag">{{item.city}} · {{item.title}}</text>
+            </view>
+            <view class="rank-row__bar-bg">
+              <view class="rank-row__bar-fill" style="width: {{item.barPct}}%;"></view>
+            </view>
+          </view>
+          <view class="rank-row__score-wrap">
+            <text class="rank-row__score">{{item.score}}</text>
+            <text class="rank-row__unit">只</text>
+          </view>
+        </view>
+      </scroll-view>
+
+      <view wx:if="{{myRankItem}}" class="rank-my-dock">
+        <view class="rank-my-dock__left">
+          <text class="rank-my-dock__rank">#{{myRankItem.rank}}</text>
+          <view>
+            <text class="rank-my-dock__name">{{myRankItem.name}}（我）</text>
+            <text class="rank-my-dock__meta">已街拍 {{myRankItem.score}} 只 · 点亮 {{myRankItem.cities}} 城</text>
+          </view>
+        </view>
+        <view class="rank-my-dock__cta" bindtap="snapFromRank">去街拍冲榜</view>
+      </view>
     </view>
   </view>
 
-  <view wx:if="{{selectedRecord}}" class="detail-mask" catchtap="closeDetail">
-    <view class="detail-card" catchtap="stopTap">
-      <view class="detail-card__handle"></view>
-      <image wx:if="{{selectedRecord.mediaType === 'image'}}" class="detail-card__image" src="{{selectedRecord.mediaPath}}" mode="aspectFill" bindtap="previewRecordMedia" />
-      <video wx:else class="detail-card__video-player" src="{{selectedRecord.mediaPath}}" controls show-center-play-btn></video>
-      <text class="detail-card__behavior">{{selectedRecord.behaviorLabel}}</text>
-      <text class="detail-card__location">{{selectedRecord.locationLabel}} · {{selectedRecord.displayDate}}</text>
-      <view class="detail-card__nickname-row">
-        <text class="detail-card__nickname">{{selectedRecord.nickname || '还没有给它起外号'}}</text>
-        <button bindtap="openNicknameEditor">{{selectedRecord.nickname ? '修改外号' : '加个外号'}}</button>
+  <!-- 抽屉 3：多图街拍快编（支持连拍多张 + 点选一张作为地图标记封面） -->
+  <view wx:if="{{showSnapComposer}}" class="sheet-mask" catchtap="closeSnapComposer">
+    <view class="composer-sheet" catchtap="stopTap">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <view>
+          <text class="sheet-head__eyebrow">NEW STREET SNAP · {{draftPhotos.length}}/9</text>
+          <text class="sheet-head__title">挑选地图封面并钉上坐标</text>
+        </view>
+        <view class="sheet-close" bindtap="closeSnapComposer">×</view>
       </view>
-      <text wx:if="{{selectedRecord.note}}" class="detail-card__note">{{selectedRecord.note}}</text>
-      <view class="detail-card__actions">
-        <button bindtap="closeDetail">留着回看</button>
-        <button class="detail-card__delete" bindtap="deleteRecord">删除记录</button>
+
+      <text class="composer-subhint">轻点照片设为地图标记封面，可继续补充多张角度</text>
+      <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="draft-strip">
+        <view class="draft-strip__inner">
+          <view
+            wx:for="{{draftPhotos}}"
+            wx:key="*this"
+            class="draft-tile {{draftCoverIndex === index ? 'is-cover' : ''}}"
+            data-index="{{index}}"
+            bindtap="selectDraftCover"
+          >
+            <image class="draft-tile__img" src="{{item}}" mode="aspectFill" />
+            <view wx:if="{{draftCoverIndex === index}}" class="draft-tile__badge">地图封面</view>
+            <view class="draft-tile__del" data-index="{{index}}" catchtap="removeDraftPhoto">×</view>
+          </view>
+          <view wx:if="{{draftPhotos.length < 9}}" class="draft-add" bindtap="addMoreDraftPhotos">
+            <text class="draft-add__plus">+</text>
+            <text class="draft-add__txt">再拍/加图</text>
+          </view>
+        </view>
+      </scroll-view>
+
+      <text class="composer-label">偶遇瞬间状态</text>
+      <view class="mood-grid">
+        <view
+          wx:for="{{snapMoods}}"
+          wx:key="key"
+          class="mood-chip {{draftMood === item.label ? 'is-on' : ''}}"
+          data-label="{{item.label}}"
+          bindtap="selectDraftMood"
+        >
+          <text>{{item.label}}</text>
+        </view>
+      </view>
+
+      <view class="composer-fields">
+        <input class="composer-input" placeholder="街头昵称（选填，如：曲江大橘）" maxlength="20" value="{{draftNickname}}" data-field="draftNickname" bindinput="onDraftInput" />
+        <input class="composer-input" placeholder="打卡地标（选填，如：梧桐街咖啡馆外）" maxlength="24" value="{{draftSpotName}}" data-field="draftSpotName" bindinput="onDraftInput" />
+        <input class="composer-input" placeholder="写一句偶遇趣事（选填）" maxlength="80" value="{{draftNote}}" data-field="draftNote" bindinput="onDraftInput" />
+      </view>
+
+      <button class="composer-submit" bindtap="saveSnapRecord">钉在地图上</button>
+    </view>
+  </view>
+
+  <!-- 抽屉 4：拍立得明信片详情（支持多图左右滑动浏览 + 切换地图封面 + 补拍照片） -->
+  <view wx:if="{{selectedRecord}}" class="sheet-mask" catchtap="closeDetail">
+    <view class="postcard-sheet" catchtap="stopTap">
+      <view class="sheet-handle"></view>
+
+      <view class="postcard-media">
+        <swiper
+          class="postcard-swiper"
+          current="{{detailSwiperIdx}}"
+          bindchange="onDetailSwiperChange"
+        >
+          <swiper-item wx:for="{{selectedRecord.photos}}" wx:key="*this">
+            <image class="postcard-media__img" src="{{item}}" mode="aspectFill" bindtap="previewRecordMedia" />
+          </swiper-item>
+        </swiper>
+
+        <view class="postcard-media__city">{{selectedRecord.locationLabel}}</view>
+        <view wx:if="{{selectedRecord.photos.length > 1}}" class="postcard-media__counter">
+          {{detailSwiperIdx + 1}} / {{selectedRecord.photos.length}}
+        </view>
+        <view class="postcard-media__mood">{{selectedRecord.behaviorLabel}}</view>
+        <view
+          wx:if="{{selectedRecord.isMine && detailSwiperIdx !== selectedRecord.coverIndex}}"
+          class="postcard-media__setcover"
+          bindtap="setCurrentPhotoAsMapCover"
+        >
+          设为地图标记
+        </view>
+        <view
+          wx:elif="{{selectedRecord.isMine && selectedRecord.photos.length > 1 && detailSwiperIdx === selectedRecord.coverIndex}}"
+          class="postcard-media__iscover"
+        >
+          当前地图标记
+        </view>
+      </view>
+
+      <!-- 底部多图缩略条（含本人的补拍入口） -->
+      <scroll-view
+        wx:if="{{selectedRecord.photos.length > 1 || selectedRecord.isMine}}"
+        scroll-x
+        enhanced
+        show-scrollbar="{{false}}"
+        class="detail-thumbs"
+      >
+        <view class="detail-thumbs__inner">
+          <view
+            wx:for="{{selectedRecord.photos}}"
+            wx:key="*this"
+            class="detail-thumb {{detailSwiperIdx === index ? 'is-active' : ''}}"
+            data-index="{{index}}"
+            bindtap="jumpDetailPhoto"
+          >
+            <image class="detail-thumb__img" src="{{item}}" mode="aspectFill" />
+            <view wx:if="{{selectedRecord.coverIndex === index}}" class="detail-thumb__pin">标</view>
+          </view>
+          <view
+            wx:if="{{selectedRecord.isMine && selectedRecord.photos.length < 9}}"
+            class="detail-thumb-add"
+            bindtap="appendPhotosToRecord"
+          >
+            <text>+</text>
+            <text class="detail-thumb-add__txt">补拍</text>
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="postcard-info">
+        <view class="postcard-title-row">
+          <text class="postcard-name">{{selectedRecord.nickname || selectedRecord.spotName}}</text>
+          <view wx:if="{{selectedRecord.isMine}}" class="postcard-edit-btn" bindtap="openNicknameEditor">
+            <text>{{selectedRecord.nickname ? '改昵称' : '+ 起昵称'}}</text>
+          </view>
+        </view>
+        <text class="postcard-meta">@{{selectedRecord.authorName}} 街拍 · {{selectedRecord.displayDate}}</text>
+        <text wx:if="{{selectedRecord.note}}" class="postcard-note">“{{selectedRecord.note}}”</text>
+      </view>
+
+      <!-- 偶遇留言互动区 -->
+      <view class="comment-section">
+        <view class="comment-head">
+          <text class="comment-head__title">偶遇留言</text>
+          <text class="comment-head__count">{{selectedRecord.commentCount || 0}} 条互动</text>
+        </view>
+
+        <view wx:if="{{selectedRecord.comments && selectedRecord.comments.length}}" class="comment-list">
+          <view wx:for="{{selectedRecord.comments}}" wx:key="id" class="comment-item">
+            <image class="comment-item__avatar" src="{{item.authorAvatar}}" mode="aspectFill" />
+            <view class="comment-item__body">
+              <view class="comment-item__top">
+                <text class="comment-item__name">{{item.authorName}}</text>
+                <text class="comment-item__time">{{item.timeLabel}}</text>
+              </view>
+              <text class="comment-item__text">{{item.content}}</text>
+            </view>
+          </view>
+        </view>
+        <view wx:else class="comment-empty">
+          <text>还没有人留言，来写下第一句偶遇感言吧</text>
+        </view>
+
+        <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="quick-comments">
+          <view class="quick-comments__inner">
+            <view
+              wx:for="{{quickComments}}"
+              wx:key="*this"
+              class="quick-comment-pill"
+              data-text="{{item}}"
+              bindtap="pickQuickComment"
+            >
+              <text>{{item}}</text>
+            </view>
+          </view>
+        </scroll-view>
+
+        <view class="comment-bar">
+          <input
+            class="comment-bar__input"
+            placeholder="我也遇见过它！说点什么…"
+            maxlength="80"
+            confirm-type="send"
+            value="{{commentInput}}"
+            bindinput="onCommentInput"
+            bindconfirm="submitComment"
+          />
+          <view class="comment-bar__send" bindtap="submitComment">发送</view>
+        </view>
+      </view>
+
+      <view class="postcard-actions">
+        <button class="postcard-btn postcard-btn--focus" bindtap="focusSelectedOnMap">在地图上聚焦</button>
+        <button wx:if="{{selectedRecord.isMine}}" class="postcard-btn postcard-btn--del" bindtap="deleteRecord">移除</button>
       </view>
     </view>
   </view>
 
+  <!-- 快捷昵称编辑 -->
   <view wx:if="{{showNicknameEditor}}" class="nickname-mask" catchtap="closeNicknameEditor">
     <view class="nickname-card" catchtap="stopTap">
-      <text class="nickname-card__title">给它起个临时外号</text>
-      <text class="nickname-card__desc">只用于记住这次遇见，不会创建正式猫咪档案</text>
-      <input class="nickname-card__input" maxlength="20" focus value="{{nicknameInput}}" placeholder="例如：树下小黑、橘子汽水" bindinput="onNicknameInput" />
+      <text class="nickname-card__title">给这位街拍主角起个昵称</text>
+      <input class="nickname-card__input" maxlength="20" focus value="{{nicknameInput}}" placeholder="例如：曲江大橘、巷口黑煤球" bindinput="onNicknameInput" />
       <view class="nickname-card__actions">
         <button bindtap="closeNicknameEditor">取消</button>
-        <button class="nickname-card__save" bindtap="saveNickname">保存外号</button>
+        <button class="nickname-card__save" bindtap="saveNickname">保存</button>
       </view>
     </view>
   </view>

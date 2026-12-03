@@ -173,7 +173,6 @@ Page({
     try {
       const res = await api.listDirectoryCats({
         tab: this.data.activeTab,
-        q: this.data.searchQuery.trim(),
         breed: this.data.selectedBreed,
         limit: 30,
         offset
@@ -187,7 +186,7 @@ Page({
         return;
       }
       if (res?.needsCity) {
-        this.setData({ hasMore: false, requiresLogin: false, needsCity: true, summary, hotCities });
+        this.setData({ hasMore: false, requiresLogin: false, needsCity: true, summary, hotCities, showCitySheet: true });
         this.syncDeckSlots([], 0);
         return;
       }
@@ -646,12 +645,17 @@ Page({
       const res = await api.saveUserCity(payload);
       const city = res?.city || '';
       if (city) {
+        // 同步更新到本地个人信息与 ym_user，确保「我的言喵」城市信息一致
+        if (storage.saveUserProfile) {
+          const prevProfile = storage.getUserProfile ? storage.getUserProfile() : {};
+          storage.saveUserProfile({ ...prevProfile, city });
+        }
         this.setData({
           'summary.myCity': city,
           showCitySheet: false,
           customCityInput: ''
         });
-        adapter.showToast(`已更新城市为「${city}」`, 'success');
+        adapter.showToast(`已更新城市为「${city}」并同步至个人资料`, 'success');
         this.loadList(true);
       }
     } catch (error) {

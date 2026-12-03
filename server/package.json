@@ -19,6 +19,8 @@
     "test:works-resource": "node scripts/works-resource-regression-test.mjs",
     "sync:assets": "node scripts/sync-static-assets.mjs",
     "seed": "node src/db/seed.js",
+    "seed:plaza-mock": "node scripts/seed-plaza-mock.mjs",
+    "cleanup:plaza-mock": "node scripts/cleanup-plaza-mock.mjs",
     "setup": "npm run migrate && npm run seed"
   },
   "dependencies": {

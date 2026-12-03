@@ -65,7 +65,7 @@
 
           <!-- 底部风格标识 -->
           <view class="ai-hud-bottom">
-            <text>站立拟人 · 轻 3D 杂志风</text>
+            <text>自选形态姿势 · 轻 3D 杂志风</text>
           </view>
         </view>
         <!-- 漂浮科技星芒粒子 -->
@@ -325,7 +325,7 @@
       <block wx:if="{{regen3dMode}}">
         <view class="step-head">
           <text class="step-head__title">为「<text class="step-head__accent">{{form.name || '小猫'}}</text>」定制 3D 形象</text>
-          <text class="step-head__sub">保留现有猫咪档案不变，仅重新定制站立 3D 潮玩形象</text>
+          <text class="step-head__sub">保留现有猫咪档案不变，自由挑选趴着、端坐或站立等形态</text>
         </view>
 
         <view class="regen-ref-card">
@@ -335,6 +335,25 @@
             <text class="regen-ref-card__meta">{{form.breed || form.traits || '将根据这张参考照还原真实毛色与神态'}}</text>
             <view class="regen-ref-card__actions">
               <view class="regen-ref-card__btn" bindtap="chooseRefPhotoFor3d">更换参考照</view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 快捷形态与姿势直选（无需点开弹窗也能一键切换） -->
+        <view class="dress-trigger-bar" style="margin-bottom: 16rpx;">
+          <view class="dress-trigger-bar__top" style="margin-bottom: 14rpx;">
+            <text class="dress-trigger-bar__title">🐾 选择猫咪形态与姿势</text>
+          </view>
+          <view class="dress-wrap-grid">
+            <view
+              wx:for="{{avatarPoses}}"
+              wx:key="id"
+              class="dress-chip {{selectedPoseId === item.id ? 'is-on' : ''}}"
+              data-id="{{item.id}}"
+              bindtap="selectAvatarPose"
+            >
+              <view wx:if="{{selectedPoseId === item.id}}" class="ui-paw-icon ui-paw-icon--sm dress-chip__paw"></view>
+              <text>{{item.label}}</text>
             </view>
           </view>
         </view>
@@ -402,31 +421,56 @@
           <view class="custom-tag-bar__confirm" bindtap="confirmCustomTag">添加</view>
         </view>
 
-        <!-- 收纳后的单行触发条：点击弹出半屏穿搭与道具弹窗 -->
-        <view wx:if="{{coverPhoto}}" class="dress-trigger-bar {{dressCustomized ? 'dress-trigger-bar--active' : ''}}" bindtap="openDressSheet">
-          <view class="dress-trigger-bar__top">
-            <text class="dress-trigger-bar__title">✦ 专属形象穿搭与道具</text>
-            <text class="dress-trigger-bar__btn {{dressCustomized ? 'dress-trigger-bar__btn--active' : ''}}">{{dressCustomized ? '修改搭配 ›' : '去搭配 ›'}}</text>
-          </view>
-          <view class="dress-trigger-bar__tags">
-            <view
-              wx:for="{{dressTags}}"
-              wx:key="label"
-              class="dress-pill dress-pill--{{item.kind}}"
-            >
-              <view wx:if="{{item.kind !== 'muted'}}" class="ui-paw-icon ui-paw-icon--sm dress-pill__paw"></view>
-              <text>{{item.label}}</text>
+        <!-- 统一轻奢「3D 形象造型」卡 + 内嵌选填口头禅 -->
+        <view class="studio-dock">
+          <view wx:if="{{coverPhoto}}" class="studio-dock__main" bindtap="openDressSheet">
+            <view class="studio-dock__head">
+              <view class="studio-dock__title-wrap">
+                <text class="studio-dock__eyebrow">3D STUDIO</text>
+                <text class="studio-dock__title">专属形象造型</text>
+              </view>
+              <view class="studio-dock__btn">
+                <text>{{dressCustomized ? '修改搭配' : '自定义'}}</text>
+                <text class="studio-dock__btn-arrow">›</text>
+              </view>
+            </view>
+            <view class="studio-dock__tags">
+              <view
+                wx:for="{{dressTags}}"
+                wx:key="label"
+                class="dress-pill dress-pill--{{item.kind}}"
+              >
+                <text>{{item.label}}</text>
+              </view>
             </view>
           </view>
-        </view>
 
-        <view class="advanced-toggle" bindtap="toggleAdvanced">
-          <text>{{showAdvanced ? '收起一句口头禅补充' : '＋ 给它添一句专属口头禅或外貌线索（选填）'}}</text>
-        </view>
+          <view class="studio-dock__note-toggle" bindtap="toggleAdvanced">
+            <view class="studio-dock__note-left">
+              <view class="studio-dock__note-icon">💬</view>
+              <view class="studio-dock__note-text">
+                <view class="studio-dock__note-title-row">
+                  <text class="studio-dock__note-title">专属口头禅</text>
+                  <text class="studio-dock__note-tag">选填</text>
+                </view>
+                <text class="studio-dock__note-sub">{{form.catchphrase ? '「' + form.catchphrase + '」' : '给它一句招牌台词，聊天更有灵魂'}}</text>
+              </view>
+            </view>
+            <view class="studio-dock__note-action {{showAdvanced ? 'is-open' : ''}}">
+              <text>{{showAdvanced ? '收起' : (form.catchphrase ? '修改' : '+ 添加')}}</text>
+            </view>
+          </view>
 
-        <view wx:if="{{showAdvanced}}" class="extra-card">
-          <input class="extra-input" placeholder="外貌线索，如：圆脸、黄眼睛、白手套" value="{{form.traits}}" data-field="traits" bindinput="onInput" />
-          <input class="extra-input" placeholder="专属口头禅，如：朕知道了，退下吧" value="{{form.catchphrase}}" data-field="catchphrase" bindinput="onInput" />
+          <view wx:if="{{showAdvanced}}" class="studio-dock__extra">
+            <input
+              class="studio-dock__catchphrase-input"
+              placeholder="例如：朕知道了，退下吧、本喵饿了…"
+              maxlength="30"
+              value="{{form.catchphrase}}"
+              data-field="catchphrase"
+              bindinput="onInput"
+            />
+          </view>
         </view>
 
         <view class="step-actions">
@@ -579,77 +623,130 @@
     </view>
   </view>
 
-  <!-- 半屏穿搭与道具定制弹窗 -->
+  <!-- 分栏式时尚 3D 造型工作室半屏弹窗 -->
   <view wx:if="{{showDressSheet}}" class="dress-sheet-mask" catchtap="closeDressSheet">
-    <view class="dress-sheet" catchtap="stopTap">
+    <view class="dress-sheet studio-sheet" catchtap="stopTap">
       <view class="dress-sheet__handle"></view>
       <view class="dress-sheet__head">
         <view>
-          <text class="dress-sheet__title">✦ 专属形象穿搭与道具</text>
-          <text class="dress-sheet__sub">自由挑选风格、衣服和配饰，生成更丰富的 3D 形象</text>
+          <text class="studio-sheet__eyebrow">3D AVATAR STUDIO</text>
+          <text class="dress-sheet__title">专属形象造型</text>
         </view>
         <view class="dress-sheet__close" bindtap="closeDressSheet">×</view>
       </view>
 
-      <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="dress-sheet__scroll">
-        <text class="dress-label">画面风格</text>
-        <view class="dress-wrap-grid">
+      <!-- 4 栏极简分类胶囊切换（告别 27 个标签平铺堆砌） -->
+      <view class="studio-tabs">
+        <view class="studio-tab {{dressTab === 'pose' ? 'is-active' : ''}}" data-tab="pose" bindtap="switchDressTab">
+          <text>形态</text>
+        </view>
+        <view class="studio-tab {{dressTab === 'style' ? 'is-active' : ''}}" data-tab="style" bindtap="switchDressTab">
+          <text>风格</text>
+        </view>
+        <view class="studio-tab {{dressTab === 'outfit' ? 'is-active' : ''}}" data-tab="outfit" bindtap="switchDressTab">
+          <text>穿搭</text>
+        </view>
+        <view class="studio-tab {{dressTab === 'prop' ? 'is-active' : ''}}" data-tab="prop" bindtap="switchDressTab">
+          <text>道具{{selectedPropIds.length ? ' ' + selectedPropIds.length : ''}}</text>
+        </view>
+      </view>
+
+      <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="dress-sheet__scroll studio-sheet__scroll">
+        <!-- Tab 1: 形态与姿势 -->
+        <view wx:if="{{dressTab === 'pose'}}" class="studio-grid">
+          <view
+            wx:for="{{avatarPoses}}"
+            wx:key="id"
+            class="studio-card {{selectedPoseId === item.id ? 'is-on' : ''}}"
+            data-id="{{item.id}}"
+            bindtap="selectAvatarPose"
+          >
+            <view class="studio-card__top">
+              <text class="studio-card__icon">{{item.icon}}</text>
+              <view wx:if="{{selectedPoseId === item.id}}" class="studio-card__check">✓</view>
+            </view>
+            <text class="studio-card__title">{{item.label}}</text>
+            <text class="studio-card__desc">{{item.desc}}</text>
+          </view>
+        </view>
+
+        <!-- Tab 2: 画面风格 -->
+        <view wx:elif="{{dressTab === 'style'}}" class="studio-grid">
           <view
             wx:for="{{avatarArtStyles}}"
             wx:key="id"
-            class="dress-chip {{selectedArtStyleId === item.id ? 'is-on' : ''}}"
+            class="studio-card {{selectedArtStyleId === item.id ? 'is-on' : ''}}"
             data-id="{{item.id}}"
             bindtap="selectAvatarArtStyle"
           >
-            <view wx:if="{{selectedArtStyleId === item.id}}" class="ui-paw-icon ui-paw-icon--sm dress-chip__paw"></view>
-            <text>{{item.label}}</text>
+            <view class="studio-card__top">
+              <text class="studio-card__icon">{{item.icon}}</text>
+              <view wx:if="{{selectedArtStyleId === item.id}}" class="studio-card__check">✓</view>
+            </view>
+            <text class="studio-card__title">{{item.label}}</text>
+            <text class="studio-card__desc">{{item.desc}}</text>
           </view>
         </view>
 
-        <text class="dress-label">服装穿搭</text>
-        <view class="dress-wrap-grid">
+        <!-- Tab 3: 服装穿搭 -->
+        <view wx:elif="{{dressTab === 'outfit'}}" class="studio-grid">
           <view
             wx:for="{{avatarOutfits}}"
             wx:key="id"
-            class="dress-chip {{selectedOutfitId === item.id ? 'is-on' : ''}}"
+            class="studio-card {{selectedOutfitId === item.id ? 'is-on' : ''}}"
             data-id="{{item.id}}"
             bindtap="selectAvatarOutfit"
           >
-            <view wx:if="{{selectedOutfitId === item.id}}" class="ui-paw-icon ui-paw-icon--sm dress-chip__paw"></view>
-            <text>{{item.label}}</text>
+            <view class="studio-card__top">
+              <text class="studio-card__icon">{{item.icon}}</text>
+              <view wx:if="{{selectedOutfitId === item.id}}" class="studio-card__check">✓</view>
+            </view>
+            <text class="studio-card__title">{{item.label}}</text>
+            <text class="studio-card__desc">{{item.desc}}</text>
           </view>
         </view>
 
-        <text class="dress-label">随身道具（最多 2 项）</text>
-        <view class="dress-wrap-grid">
-          <view
-            wx:for="{{avatarProps}}"
-            wx:key="id"
-            class="dress-chip {{selectedPropMap[item.id] ? 'is-on' : ''}}"
-            data-id="{{item.id}}"
-            bindtap="toggleAvatarProp"
-          >
-            <view wx:if="{{selectedPropMap[item.id]}}" class="ui-paw-icon ui-paw-icon--sm dress-chip__paw"></view>
-            <text>{{item.label}}</text>
+        <!-- Tab 4: 随身道具 + 选填补充 -->
+        <block wx:else>
+          <view class="studio-grid">
+            <view
+              wx:for="{{avatarProps}}"
+              wx:key="id"
+              class="studio-card {{selectedPropMap[item.id] ? 'is-on' : ''}}"
+              data-id="{{item.id}}"
+              bindtap="toggleAvatarProp"
+            >
+              <view class="studio-card__top">
+                <text class="studio-card__icon">{{item.icon}}</text>
+                <view wx:if="{{selectedPropMap[item.id]}}" class="studio-card__check">✓</view>
+              </view>
+              <text class="studio-card__title">{{item.label}}</text>
+              <text class="studio-card__desc">{{item.desc}}</text>
+            </view>
           </view>
-        </view>
 
-        <view class="avatar-prompt-card__head avatar-prompt-card__head--sub">
-          <text class="dress-label">更多补充描述（选填）</text>
-          <text class="avatar-prompt-card__count">{{form.avatarPrompt.length}}/80</text>
-        </view>
-        <textarea
-          class="avatar-prompt-card__input"
-          placeholder="例如：元气举爪打招呼、微笑歪头、戴金色小铃铛…"
-          maxlength="80"
-          auto-height
-          value="{{form.avatarPrompt}}"
-          data-field="avatarPrompt"
-          bindinput="onInput"
-        />
+          <view class="studio-note-box">
+            <view class="studio-note-box__head">
+              <text class="studio-note-box__label">补充细节（选填）</text>
+              <text class="studio-note-box__count">{{form.avatarPrompt.length}}/80</text>
+            </view>
+            <input
+              class="studio-note-box__input"
+              placeholder="如：微笑歪头、戴金色小铃铛…"
+              maxlength="80"
+              value="{{form.avatarPrompt}}"
+              data-field="avatarPrompt"
+              bindinput="onInput"
+            />
+          </view>
+        </block>
       </scroll-view>
 
-      <button class="dress-sheet__done" bindtap="closeDressSheet">完成搭配</button>
+      <!-- 底部当前搭配预览 + 深海军蓝主确认按钮 -->
+      <view class="studio-foot">
+        <text class="studio-foot__summary">{{dressSummary}}</text>
+        <button class="studio-foot__btn" bindtap="closeDressSheet">完成搭配</button>
+      </view>
     </view>
   </view>
 </view>

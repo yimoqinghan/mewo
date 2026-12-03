@@ -138,7 +138,7 @@ function buildPlayGroups() {
       items: [
         { key: 'fortune', title: '喵大仙求签', desc: '每日运势与猫咪吉签', icon: asset('submodule-icons-v2/play-fortune.webp'), url: '/subpackages/companion/fortune/fortune' },
         { key: 'blessing', title: '赛博祈福', desc: '电子木鱼为小喵攒福气', icon: asset('design-webp/ui/cyber-blessing/wood-fish-generated.png'), url: '/subpackages/companion/cyber-blessing/cyber-blessing' },
-        { key: 'trace', title: '喵迹地图', desc: '记录身边偶遇的小流浪喵', icon: asset('design-webp/ui/stray-cat-trace-marker-generated.png'), url: '/subpackages/companion/trace-map/trace-map' },
+        { key: 'trace', title: '偶遇喵星人', desc: '记录城市街角的每一次喵影相逢', icon: asset('trace-snaps/encounter-meow-icon.png'), url: '/subpackages/companion/trace-map/trace-map' },
         { key: 'welfare', title: '每日福利', desc: '签到领喵币解锁更多玩法', icon: asset('welfare/cat-coin.webp'), url: '/subpackages/profile/welfare/welfare' },
         { key: 'messages', title: '统一消息中心', desc: '赞评/好感/互助与领养喜报', icon: asset('design-webp/official-logo.webp'), url: '/subpackages/community/messages/messages' }
       ]

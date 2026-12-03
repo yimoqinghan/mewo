@@ -1,3 +1,4 @@
+import { config } from '../config.js';
 import { query, withTransaction } from '../db/pool.js';
 import { errors } from '../lib/errors.js';
 import { createRefreshToken, refreshExpiryDate, signAccessToken, accessTokenTtlSeconds } from '../lib/tokens.js';
@@ -61,13 +62,14 @@ export async function resolveIdentity({ provider, providerUid, unionId, phone, p
 
     // union_id 仅保存平台元数据；跨端只依据已验证手机号关联。
 
-    // 4. 新建账号
+    // 4. 新建账号（试运行阶段默认按 config.quota.defaultNewUserTier 授予 VIP，后续可通过环境变量一键切回 free）
     let created = false;
     if (!userId) {
+      const initialTier = config.quota?.defaultNewUserTier === 'vip' ? 'vip' : 'free';
       const inserted = await client.query(
-        `insert into app_user (display_name, avatar_url, phone)
-         values ($1, $2, $3) returning id`,
-        [profile?.nickname || null, profile?.avatarUrl || null, phone || null]
+        `insert into app_user (display_name, avatar_url, phone, account_tier, vip_expires_at)
+         values ($1, $2, $3, $4, null) returning id`,
+        [profile?.nickname || null, profile?.avatarUrl || null, phone || null, initialTier]
       );
       userId = inserted.rows[0].id;
       created = true;

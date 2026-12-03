@@ -102,7 +102,8 @@ const pageAssets = {
   quickFortune: asset('submodule-icons-v2/play-fortune.webp'),
   quickTranslator: asset('submodule-icons-v2/content-cat-translator.webp'),
   quickToolbox: asset('module-entries/play.webp'),
-  meowPlanetIcon: asset('directory/meow-planet-blackcat.png')
+  meowPlanetIcon: asset('directory/meow-planet-blackcat.png'),
+  encounterMeowIcon: asset('trace-snaps/encounter-meow-icon.png')
 };
 
 const MORE_MENU_ITEMS = [
@@ -134,7 +135,7 @@ const TOOLBOX_ITEMS = [
   { key: 'bonds', title: '亲密关系', icon: asset('submodule-icons-v2/presence-chat.webp') },
   { key: 'cat-ledger', title: '喵记账', icon: asset('welfare/cat-coin.webp') },
   { key: 'cat-translator', title: '猫咪翻译', icon: asset('submodule-icons-v2/content-cat-translator.webp') },
-  { key: 'trace-map', title: '喵迹地图', icon: asset('design-webp/ui/stray-cat-trace-marker-generated.png') },
+  { key: 'trace-map', title: '偶遇喵星人', icon: asset('trace-snaps/encounter-meow-icon.png') },
   { key: 'fortune', title: '喵大仙', icon: asset('submodule-icons-v2/play-fortune.webp') },
   { key: 'cyber-blessing', title: '赛博祈福', icon: asset('design-webp/ui/cyber-blessing/wood-fish-generated.png') },
   { key: 'adoption', title: '爱心领养', icon: asset('design-webp/cat-home-cool-stand.webp') }
@@ -304,6 +305,10 @@ Page({
       this.setData({ showPlanetTip: false });
     }
     adapter.navigateTo('/subpackages/community/cat-directory/cat-directory').catch(() => {});
+  },
+
+  openEncounterMeow() {
+    adapter.navigateTo('/subpackages/companion/trace-map/trace-map').catch(() => {});
   },
 
   openFortune() {

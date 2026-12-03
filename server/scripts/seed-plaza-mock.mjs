@@ -1,5 +1,5 @@
 /**
- * 生产环境「喵广场」冷启动 Mock 数据生成脚本（20 条真实感图文 + AI 图片模型实时生图 + COS 私有存储）
+ * 生产环境「喵广场」冷启动 Mock 数据生成脚本（20 条多类型图文 + AI 图片模型实时生图 + COS 私有存储）
  * - 所有 Mock 账号均打上 user_identity.provider = 'plaza_mock'、tags = ['广场Mock测试账号'] 与 admin_note 特殊标记
  * - 后台管理平台会展示「测试Mock」徽标，后期可运行 `node scripts/cleanup-plaza-mock.mjs` 一键彻底删除
  * - 幂等设计：按 mockUid / postIndex 去重，重复执行不会产生重复数据
@@ -26,62 +26,68 @@ const MOCK_POSTS = [
     title: '用言喵给年糕拍的宇航员大片！这也太可爱了吧🚀',
     content: '本来只是随手拍了一张年糕趴在沙发上的照片，结果生成出来的太空宇航员质感直接封神，毛发细节都还在！准备打印出来贴在工位上天天看～',
     tags: ['AI喵作', '晒出我的萌宠', '金渐层'],
-    aspectRatio: 1.33,
-    size: '1024x1365',
+    aspectRatio: 1.5,
+    size: '1024x1536',
     prompt: 'A photorealistic studio portrait of a chubby golden British Shorthair cat wearing a detailed miniature white astronaut spacesuit with a tiny red bowtie, floating gently in a pastel dreamy starry studio background, crisp fur texture, warm soft lighting, adorable round eyes, high quality photography'
   },
   {
     userIdx: 1,
-    title: '黑糖今天下班准时在门口蹲我，眼神有点小委屈🖤',
-    content: '加班晚回来半小时，一开门就看见这团黑煤球端端正正坐在玄关地毯上，两只金色大眼睛直勾勾盯着我，赶紧开个罐头哄哄～',
-    tags: ['晒出我的萌宠', '今日份可爱', '玄猫'],
-    aspectRatio: 1.25,
-    size: '1024x1280',
-    prompt: 'Candid warm indoor lifestyle photo of a sleek fluffy black Bombay cat with big bright golden eyes sitting politely on a woven entryway rug at home, looking up curiously at the camera, cozy evening sunlight, shallow depth of field, shot on 50mm lens, natural realistic pet photography'
+    postType: 'goodie',
+    goodieMeta: { name: '黑糖的静音感应猫砂铲', category: '日用', verdict: '强烈安利', priceRange: '¥39–59', suitableFor: '夜里清理猫砂、怕吵醒主子的家庭' },
+    title: '黑糖试了三天的静音感应猫砂铲，半夜铲屎终于不手忙脚乱🖤',
+    content: '加班晚回来半小时，黑糖已经端端正正蹲在玄关等我。顺手把新买的感应猫砂铲也测了三晚：灯光不刺眼，开合声音比旧铲轻很多，最重要的是不会为了找角度把猫砂带得到处都是。小缺点是手柄对大手略短，但对租房党和夜猫子真的很友好。',
+    tags: ['好物实测', '日用', '玄猫'],
+    aspectRatio: 1.0,
+    size: '1024x1024',
+    prompt: 'Use case: product-mockup. Asset type: authentic pet-owner product review photo. A sleek fluffy black cat with bright golden eyes sits beside a simple unbranded ergonomic cat-litter scoop and a tidy covered litter area in a real apartment entryway. Slightly imperfect smartphone composition, natural mixed evening light, believable everyday home texture, no staged advertising polish, no logos, no readable text, no watermark.'
   },
   {
     userIdx: 2,
     title: '棉花糖的法式油画风定妆照，像不像贵族小公主👑',
     content: '被闺蜜安利来玩言喵，给棉花糖试了复古油画风格，蓝色大眼睛配蕾丝小领结简直美到失语！顺便给棉花糖招个帅气布偶或者金渐层 CP～',
     tags: ['AI喵作', '求组CP', '布偶猫'],
-    aspectRatio: 1.33,
-    size: '1024x1365',
+    aspectRatio: 1.5,
+    size: '1024x1536',
     prompt: 'Classical Renaissance oil painting style portrait of a fluffy blue-eyed seal bicolor Ragdoll cat wearing a delicate cream lace collar and tiny pearl tiara, soft warm window light, rich painterly brushstrokes, royal museum aesthetic, ultra charming'
   },
   {
     userIdx: 3,
-    title: '大橘的午后松弛感：阳光、窗台与一只发面馒头☀️',
-    content: '冬天下午三点的太阳照在飘窗上，大橘直接摊成一张橘色大饼，摸肚皮都不带睁眼的，真的好羡慕它的退休生活。',
-    tags: ['喵星人日常', '今日份可爱'],
+    postType: 'goodie',
+    goodieMeta: { name: '松木豆腐猫砂体验装', category: '猫砂', verdict: '谨慎避坑', priceRange: '¥29–49', suitableFor: '想换低尘猫砂、家里通风较好的猫家庭' },
+    title: '大橘帮我测了两周豆腐猫砂：结团不错，但别被“零粉尘”骗了☀️',
+    content: '冬天下午三点，大橘照旧摊在飘窗上当一张发面馒头。我趁它睡觉把新猫砂换上，优点是结团快、脚感不硌，清理起来确实省事；但倒砂那一刻还是会有细粉，香味也比想象中明显。大橘本人没有抗议，所以给合租房和预算有限的家庭留一个“可以买小包装试试”的结论。',
+    tags: ['好物实测', '猫砂', '避坑记录'],
     aspectRatio: 1.0,
     size: '1024x1024',
-    prompt: 'Natural sunlit lifestyle photograph of a plump orange tabby cat sleeping curled up peacefully on a cozy linen window cushion bathed in warm golden afternoon sunbeams, potted monstera leaf shadow on wall, authentic iPhone candid pet photo'
+    prompt: 'Use case: product-mockup. Asset type: candid cat-litter review scene. A plump orange tabby cat sleeps on a linen window cushion beside a clean open litter tray with pale natural wood-pellet cat litter, a small opened sample pouch with no branding, and a simple dust-catching mat. Warm afternoon sunbeams, real lived-in apartment, mildly imperfect iPhone photo, honest review mood, no logos, no readable text, no watermark.'
   },
   {
     userIdx: 4,
     title: '给奥利奥做了个赛博朋克机车大片，霸气侧漏🏍️',
     content: '平时在家傻乎乎拆家，没想到穿上小皮衣戴上护目镜这么帅！奶牛猫果然自带反差萌体质哈哈哈。',
     tags: ['AI喵作', '奶牛猫', '今日份可爱'],
-    aspectRatio: 1.33,
-    size: '1024x1365',
+    aspectRatio: 1.5,
+    size: '1024x1536',
     prompt: 'Stylish cinematic portrait of a tuxedo black-and-white cat wearing miniature cool aviator goggles on its forehead and a tiny vintage leather jacket, neon pastel Tokyo street bokeh at dusk, crisp realistic fur, playful hero pose'
   },
   {
     userIdx: 5,
-    title: '汤圆的周末宅家状态：能躺着绝不坐着🍡',
-    content: '刚买的新猫窝它不睡，偏偏要挤在快递纸箱里把脸挤成大饼，谁懂英短蓝猫这个腮帮子的含金量！',
-    tags: ['晒出我的萌宠', '英短蓝猫'],
-    aspectRatio: 1.2,
-    size: '1024x1200',
-    prompt: 'Realistic cozy home photo of a round-cheeked blue British Shorthair cat lounging lazily inside a small cardboard box on a wooden floor, paws tucked in, hilarious relaxed expression, bright natural indoor daylight, candid smartphone photography'
+    postType: 'goodie',
+    goodieMeta: { name: '鸡胸肉冻干小方块', category: '零食冻干', verdict: '无限回购', priceRange: '¥25–45', suitableFor: '训练奖励、挑嘴但爱吃肉的猫咪' },
+    title: '汤圆的周末试吃报告：这包鸡胸肉冻干，连纸箱都愿意从里面出来🍡',
+    content: '刚买的新猫窝它不睡，偏偏挤在快递纸箱里把脸压成大饼。后来拿鸡胸肉冻干做召回训练，第一天只肯闻，第二天已经听到袋子声就主动从箱子里探头。颗粒偏大，我会掰成小块再喂；配料表干净、没有浓重腥味，汤圆连续吃了十天也没有软便，暂时列入无限回购。',
+    tags: ['好物实测', '零食冻干', '英短蓝猫'],
+    aspectRatio: 1.0,
+    size: '1024x1024',
+    prompt: 'Use case: product-mockup. Asset type: casual pet treat review photo. A round-cheeked blue British Shorthair cat peeks out of a cardboard box toward a small ceramic plate holding plain chicken breast freeze-dried treats, with a simple unbranded resealable pouch blurred in the background. Bright natural daylight, candid smartphone framing, crumbs and small everyday imperfections, warm believable home texture, no logos, no readable text, no watermark.'
   },
   {
     userIdx: 6,
     title: '日系胶片感奶芙｜窗边发呆的小甜豆🎞️',
     content: '今天杭州出太阳了，给奶芙拍了一组日系奶油胶片感照片，银渐层的绿色眼睛在阳光下像两颗小翡翠！',
     tags: ['晒出我的萌宠', '今日份可爱', '银渐层'],
-    aspectRatio: 1.33,
-    size: '1024x1365',
+    aspectRatio: 1.5,
+    size: '1024x1536',
     prompt: 'Soft Japanese film photography portrait of a fluffy silver shaded chinchilla cat with sparkling emerald green eyes sitting near sheer white curtains, gentle morning light, dreamy pastel cream tones, Fuji Portra aesthetic, authentic photo'
   },
   {
@@ -89,8 +95,8 @@ const MOCK_POSTS = [
     title: '栗子的春日野餐记🌸 带小三花解锁花海大片',
     content: '用言喵生成了樱花季野餐主题，栗子挎着迷你小草篮坐在花瓣里，连我妈看了都问我是不是带猫去公园拍的哈哈哈。',
     tags: ['AI喵作', '晒出我的萌宠', '三花猫'],
-    aspectRatio: 1.25,
-    size: '1024x1280',
+    aspectRatio: 1.5,
+    size: '1024x1536',
     prompt: 'Whimsical sunlit spring outdoor portrait of a cute calico cat sitting on a gingham picnic blanket surrounded by blooming pink cherry blossoms and a tiny woven basket of strawberries, dreamy bokeh, ultra detailed realistic fur'
   },
   {
@@ -107,8 +113,8 @@ const MOCK_POSTS = [
     title: '魔法学院院长黑糖上线✨ 谁要来上魔药课',
     content: '玄猫天生就和魔法师皮肤 100% 适配！戴上尖顶巫师帽、身边飘着暖金色小星光，直接当手机壁纸了。',
     tags: ['AI喵作', '玄猫'],
-    aspectRatio: 1.33,
-    size: '1024x1365',
+    aspectRatio: 1.5,
+    size: '1024x1536',
     prompt: 'Magical fantasy portrait of an adorable fluffy black cat wearing a miniature midnight-blue velvet wizard hat with tiny golden stars and a cozy scarf, sitting next to glowing amber potion bottles in a warm wooden library, cinematic Pixar-meets-photo style'
   },
   {
@@ -116,53 +122,57 @@ const MOCK_POSTS = [
     title: '给棉花糖梳毛梳出一只“二胎”☁️',
     content: '换毛季的布偶麻麻谁懂啊，每天梳下来一团白花花的毛，随手搓了个小毛球戴在它头顶，它居然一脸享受。',
     tags: ['喵星人日常', '布偶猫'],
-    aspectRatio: 1.25,
-    size: '1024x1280',
+    aspectRatio: 1.0,
+    size: '1024x1024',
     prompt: 'Funny adorable home photo of a fluffy white and cream Ragdoll cat sitting calmly on a bed with a neat little round ball of brushed white cat fur balanced playfully on top of its head, soft bright daylight, realistic candid shot'
   },
   {
     userIdx: 3,
-    title: '大橘变身拉面馆老板🍜 今晚想吃点什么喵？',
-    content: '这组日系深夜食堂风太贴合大橘的气质了！戴着白色厨师头巾守在热气腾腾的拉面摊前，一看就特别会做饭（或者偷吃）。',
-    tags: ['AI喵作', '干饭搭子'],
-    aspectRatio: 1.25,
-    size: '1024x1280',
-    prompt: 'Charming detailed illustration-photo hybrid of a chubby orange tabby cat wearing a white Japanese chef headband and tiny navy apron standing behind a cozy wooden ramen stall with steaming bowls and warm glowing paper lanterns at night'
+    title: '如果大橘开一家深夜食堂，菜单第一行一定写着“加大份”🍜',
+    content: '这组图不是把猫硬塞进一张过分精致的海报里，而是保留了大橘那种“刚睡醒但已经准备开饭”的表情：白头巾有一点歪，爪子压着菜单，后面的拉面摊还冒着热气。它本人看完没有发表意见，只在我打开零食柜时迅速恢复了营业状态。',
+    tags: ['AI喵作', '日系插画', '干饭搭子'],
+    aspectRatio: 1.5,
+    size: '1024x1536',
+    prompt: 'Use case: illustration-story. Asset type: playful editorial illustration. A chubby orange tabby cat with a sleepy just-woke-up expression runs a tiny late-night ramen stall, wearing a slightly crooked white chef headband and navy apron, one paw resting on a handwritten-looking menu with no legible text. Warm paper lanterns, steam, wood grain, loose ink outlines and gouache texture, intentionally imperfect charming composition, no logo, no watermark.'
   },
   {
     userIdx: 4,
     title: '抓拍到奥利奥伸懒腰变成液体的瞬间😂',
     content: '从猫爬架最顶层一路滑到沙发扶手，身体拉长了一米多，奶牛猫的骨头是不是都是橡皮泥捏的？',
     tags: ['喵星人日常', '今日份可爱'],
-    aspectRatio: 1.2,
-    size: '1024x1200',
+    aspectRatio: 1.0,
+    size: '1024x1024',
     prompt: 'Playful candid home photo of a black-and-white tuxedo cat doing a big long stretch across a soft cream fabric sofa, front paws extended far forward, cute pink nose, bright living room sunlight, natural authentic pet photography'
   },
   {
     userIdx: 5,
-    title: '汤圆的冬日围巾穿搭🧣 暖呼呼过冬天',
-    content: '给汤圆织了一条奶油红小围巾，戴上去瞬间像个年画娃娃！来广场给汤圆找个软萌小母猫绑定「干饭邻居」或者「喵缘 CP」呀～',
-    tags: ['晒出我的萌宠', '求组CP'],
-    aspectRatio: 1.33,
-    size: '1024x1365',
-    prompt: 'Adorable cozy winter portrait of a plump blue-grey British Shorthair cat wearing a chunky hand-knitted red wool scarf, sitting in front of soft warm fairy lights, crisp fur detail, heart-melting round amber eyes'
+    postType: 'goodie',
+    goodieMeta: { name: '奶油红手织猫咪围巾', category: '日用', verdict: '强烈安利', priceRange: '¥49–79', suitableFor: '怕冷、愿意接受穿戴的短毛猫' },
+    title: '汤圆的冬日围巾测评：好看是真的，戴稳要靠一点耐心🧣',
+    content: '给汤圆织了一条奶油红小围巾，第一次戴上它像年画娃娃，第二次就学会用爪子把结拨开。后来我把围巾改成更宽的魔术贴结构，终于能稳定十分钟拍完照。面料不扎、没有掉毛，适合短时间保暖和出镜；如果主子很抗拒穿戴，建议先从闻味道和奖励零食开始，别为了好看强行套。',
+    tags: ['好物实测', '日用', '英短蓝猫'],
+    aspectRatio: 1.5,
+    size: '1024x1536',
+    prompt: 'Use case: product-mockup. Asset type: honest winter pet accessory review photo. A plump blue-grey British Shorthair cat wears a soft cream-red hand-knitted scarf with a simple practical closure, sitting near a window with warm fairy lights in the background. The scarf is slightly off-center as if just adjusted by hand, authentic fur and fabric texture, cozy but not glossy, casual home photography, no logo, no readable text, no watermark.'
   },
   {
     userIdx: 6,
-    title: '云端咖啡师奶芙☕️ 今日特调：猫爪拿铁',
-    content: '用言喵画了一张奶油咖啡馆主题，奶芙系着米色小围裙站在浓缩咖啡机旁边，桌上的拉花还是小猫爪形状的，细节太绝了！',
-    tags: ['AI喵作', '银渐层'],
-    aspectRatio: 1.33,
-    size: '1024x1365',
-    prompt: 'Cozy aesthetic portrait of a fluffy silver chinchilla cat wearing a cute beige barista apron behind a sunlit pastel cafe counter with a cup of latte art shaped like a cat paw, warm morning light, ultra charming realistic style'
+    postType: 'goodie',
+    goodieMeta: { name: '低敏鸡肉主粮小袋装', category: '主粮', verdict: '谨慎避坑', priceRange: '¥35–55', suitableFor: '换粮期、想先试吃的小体型猫' },
+    title: '奶芙帮我试吃低敏鸡肉粮：先买小袋，别一上来就囤大包☕️',
+    content: '奶芙平时像个很有原则的美食评论家，换粮第一天只在碗边坐着看。我用七天把新粮一点点混进旧粮，第三天它开始主动吃，便便状态也还稳定；不过颗粒比宣传图看起来更小，家里两只吃饭很快的猫可能会噎得慌。建议先买小袋观察适口性，别因为包装好看就直接囤半年。',
+    tags: ['好物实测', '主粮', '换粮记录'],
+    aspectRatio: 1.0,
+    size: '1024x1024',
+    prompt: 'Use case: product-mockup. Asset type: natural pet food trial photo. A fluffy silver chinchilla cat sits beside a plain ceramic bowl containing small dry cat food pieces, with a small unbranded sample pouch and a kitchen scale softly out of focus. Sunlit home kitchen, neutral warm colors, slightly uneven casual phone framing, real-life texture rather than commercial advertising, no logos, no readable text, no watermark.'
   },
   {
     userIdx: 7,
     title: '栗子第一次看窗外下雪❄️ 小脑袋跟着雪花转',
     content: '南方小猫第一次见到飘雪，两只小爪子扒在玻璃窗上看了整整二十分钟，背影圆滚滚的像一颗焦糖布丁。',
     tags: ['晒出我的萌宠', '今日份可爱'],
-    aspectRatio: 1.25,
-    size: '1024x1280',
+    aspectRatio: 1.5,
+    size: '1024x1536',
     prompt: 'Heartwarming candid photo of a cute calico cat standing on its hind legs with front paws pressed gently against a window pane watching soft white snowflakes falling outside, warm indoor room contrast, realistic natural photography'
   },
   {
@@ -179,27 +189,31 @@ const MOCK_POSTS = [
     title: '晚上关灯后被窝里长出了一只小布偶🌙',
     content: '每天晚上刚钻进被窝，棉花糖就悄悄踩着猫步钻到我枕头边，把毛茸茸的大尾巴搭在我手腕上睡觉，幸福感拉满。',
     tags: ['喵星人日常', '布偶猫'],
-    aspectRatio: 1.2,
-    size: '1024x1200',
+    aspectRatio: 1.0,
+    size: '1024x1024',
     prompt: 'Intimate warm bedtime candid photo of a fluffy blue-eyed Ragdoll cat snuggled happily under a soft cream cotton duvet with only its cute head and fluffy paws peeking out, gentle bedside lamp glow, cozy realistic photography'
   },
   {
     userIdx: 4,
-    title: '奥利奥海边度假风🌴 戴墨镜的冲浪酷猫',
-    content: '打工人还没休年假，先让我家猫在 AI 里去三亚海边晒太阳喝椰子水吧哈哈哈，这副墨镜戴得比我还潮！',
-    tags: ['AI喵作', '奶牛猫'],
-    aspectRatio: 1.33,
-    size: '1024x1365',
-    prompt: 'Fun sunny summer vacation portrait of a tuxedo black-and-white cat wearing tiny retro round sunglasses and a tropical Hawaiian hibiscus shirt sitting on a bright sandy beach with a mini coconut drink, turquoise ocean bokeh, crisp realistic style'
+    postType: 'goodie',
+    goodieMeta: { name: '会自己滚回来的薄荷球玩具', category: '玩具', verdict: '无限回购', priceRange: '¥19–35', suitableFor: '喜欢追逐、对薄荷味有反应的猫咪' },
+    title: '奥利奥的玩具测评：会自己滚回来的薄荷球，真的能让它消停八分钟🌴',
+    content: '打工人还没休年假，先让奥利奥替我测试新玩具。它一开始把会滚动的薄荷球当成入侵物种，绕着观察了五分钟，后来直接叼着满屋跑。优点是声音不算大、撞到墙会随机换方向；缺点是毛毡外壳容易沾灰，家里地板缝多的话要勤清理。对精力旺盛的猫，八分钟已经算很高的评价。',
+    tags: ['好物实测', '玩具', '奶牛猫'],
+    aspectRatio: 1.0,
+    size: '1024x1024',
+    prompt: 'Use case: product-mockup. Asset type: playful but believable toy review photo. A tuxedo black-and-white cat investigates a small mint-colored rolling cat toy on a textured apartment floor, with a little catnip pouch blurred in the background. The cat is caught mid-pounce, motion slightly imperfect, late afternoon window light, candid smartphone photography, no beach, no sunglasses, no logos, no readable text, no watermark.'
   },
   {
     userIdx: 6,
-    title: '今日份吸猫补给：睡成一团毛线球的奶芙💤',
-    content: '工作累了就抬头看看旁边打呼噜的小家伙，所有焦虑瞬间清零。欢迎大家来找奶芙绑定「铁瓷闺蜜」呀～',
-    tags: ['晒出我的萌宠', '求组CP', '今日份可爱'],
+    postType: 'goodie',
+    goodieMeta: { name: '软包猫窝回购记录', category: '保健', verdict: '强烈安利', priceRange: '¥89–129', suitableFor: '关节敏感、喜欢蜷睡的成年猫' },
+    title: '奶芙睡了一个月的软包猫窝：不治挑床，但至少愿意睡进去💤',
+    content: '工作累了就抬头看旁边打呼噜的小家伙，顺便记录一下这只软包猫窝的真实使用感。奶芙以前只睡我的衣服堆，换成有支撑边的窝以后，前三天仍然嫌弃，第四天开始把它当午睡专属席位。底垫可以拆洗，边缘不容易塌；如果主子喜欢摊平睡，尺寸一定要买大一档。',
+    tags: ['好物实测', '保健', '银渐层'],
     aspectRatio: 1.0,
     size: '1024x1024',
-    prompt: 'Peaceful overhead candid photo of a fluffy white-silver chinchilla cat curled into a perfect round sleeping ball on a soft knitted blush-pink blanket, paws covering its nose, gentle afternoon daylight, authentic realistic pet photo'
+    prompt: 'Use case: product-mockup. Asset type: cozy home product review photo. A fluffy white-silver chinchilla cat curls into a sleeping ball inside a soft-sided washable cat bed, paws covering its nose, on a lived-in sofa with a folded blanket nearby. Gentle afternoon daylight, overhead candid phone photo with natural asymmetry, visible fabric texture, quiet and reassuring mood, no logo, no readable text, no watermark.'
   }
 ];
 
@@ -250,6 +264,22 @@ async function generateAndStoreImage(userId, prompt, size) {
     [userId, objectKey, mime, buffer.length]
   );
   return { assetId: assetRes.rows[0].id, objectKey };
+}
+
+async function generateAndStoreImageWithRetry(userId, prompt, size, title) {
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      return await generateAndStoreImage(userId, prompt, size);
+    } catch (error) {
+      lastError = error;
+      if (attempt >= 3) break;
+      const waitMs = attempt * 4000;
+      console.warn(`  ! 生图暂时失败（${attempt}/3）：${title}；${waitMs}ms 后重试：${error?.message || error}`);
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
+  throw lastError;
 }
 
 async function ensureMockUser(spec) {
@@ -320,7 +350,7 @@ async function main() {
     users.push(await ensureMockUser(spec));
   }
 
-  console.log(`[seed-plaza-mock] 开始调用图片模型生成 ${MOCK_POSTS.length} 条广场真实感图文...`);
+  console.log(`[seed-plaza-mock] 开始调用图片模型生成 ${MOCK_POSTS.length} 条广场多类型图文...`);
   let createdCount = 0;
 
   for (let i = 0; i < MOCK_POSTS.length; i++) {
@@ -333,12 +363,17 @@ async function main() {
       [owner.userId, postSpec.title]
     );
     if (dup.rows.length) {
-      console.log(`  [${i + 1}/20] 已存在，跳过：${postSpec.title}`);
+      console.log(`  [${i + 1}/${MOCK_POSTS.length}] 已存在，跳过：${postSpec.title}`);
       continue;
     }
 
-    console.log(`  [${i + 1}/20] 正在生图：${postSpec.title}`);
-    const { assetId, objectKey } = await generateAndStoreImage(owner.userId, postSpec.prompt, postSpec.size);
+    console.log(`  [${i + 1}/${MOCK_POSTS.length}] 正在调用 ${getProvider().name} 生图：${postSpec.title}`);
+    const { assetId, objectKey } = await generateAndStoreImageWithRetry(
+      owner.userId,
+      postSpec.prompt,
+      postSpec.size,
+      postSpec.title
+    );
 
     // 顺手把第一张图设为该猫和该用户的头像，保证头像也是真实高清图
     if (!owner.hasAvatar) {
@@ -351,13 +386,18 @@ async function main() {
     const hoursAgo = Math.floor(2 + i * 7.5 + (i % 3) * 2);
     const createdAt = new Date(Date.now() - hoursAgo * 3600 * 1000);
 
+    const postType = postSpec.postType === 'goodie' ? 'goodie' : 'normal';
+    const goodieMeta = postType === 'goodie' && postSpec.goodieMeta
+      ? JSON.stringify(postSpec.goodieMeta)
+      : null;
+
     const inserted = await query(
       `insert into community_post (
-         user_id, cat_id, title, content, tags, image_asset_ids,
+         user_id, cat_id, title, content, tags, post_type, goodie_meta, image_asset_ids,
          cover_aspect_ratio, like_count, favorite_count, comment_count, status, created_at, updated_at
-       ) values ($1, $2, $3, $4, $5, array[$6]::uuid[], $7, 0, 0, 0, 'published', $8, $8)
+       ) values ($1, $2, $3, $4, $5, $6, $7::jsonb, array[$8]::uuid[], $9, 0, 0, 0, 'published', $10, $10)
        returning id`,
-      [owner.userId, owner.catId, postSpec.title, postSpec.content, postSpec.tags, assetId, postSpec.aspectRatio, createdAt]
+      [owner.userId, owner.catId, postSpec.title, postSpec.content, postSpec.tags, postType, goodieMeta, assetId, postSpec.aspectRatio, createdAt]
     );
     const postId = inserted.rows[0].id;
 
@@ -402,7 +442,7 @@ async function main() {
     );
 
     createdCount++;
-    console.log(`  ✓ [${i + 1}/20] 完成 postId=${postId} likes=${actualLikes} comments=${commentCount}`);
+    console.log(`  ✓ [${i + 1}/${MOCK_POSTS.length}] 完成 type=${postType} postId=${postId} likes=${actualLikes} comments=${commentCount}`);
   }
 
   console.log(`[seed-plaza-mock] 全部完成！本次新生成 ${createdCount} 条广场图文。`);

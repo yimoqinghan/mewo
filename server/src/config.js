@@ -223,7 +223,9 @@ export const config = {
 
   quota: {
     imageDailyFreeLimit: Math.max(1, num(process.env.IMAGE_DAILY_FREE_LIMIT || process.env.DAILY_FREE_LIMIT, 2)),
-    chatDailyFreeLimit: Math.max(1, num(process.env.CHAT_DAILY_FREE_LIMIT, 30))
+    chatDailyFreeLimit: Math.max(1, num(process.env.CHAT_DAILY_FREE_LIMIT, 30)),
+    // 试运行阶段默认给新用户授予 VIP 无限使用；后续回归免费次数限制时在 .env 设为 DEFAULT_NEW_USER_VIP=false 即可
+    defaultNewUserTier: process.env.DEFAULT_NEW_USER_VIP === 'false' ? 'free' : 'vip'
   },
 
   moderation: {

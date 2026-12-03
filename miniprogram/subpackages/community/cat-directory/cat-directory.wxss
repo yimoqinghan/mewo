@@ -9,72 +9,28 @@
   overflow-x: hidden;
 }
 
-/* 1. 顶部工具栏 */
-.top-tools {
+/* 1. 模式切换 + 品种筛选 + 心动收件箱 */
+.filter-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12rpx;
-  margin-top: 8rpx;
+  margin-top: 10rpx;
   padding: 0 24rpx;
 }
 
-.search-box {
-  flex: 1;
-  min-width: 0;
+.filter-bar__right {
   display: flex;
   align-items: center;
-  height: 66rpx;
-  padding: 0 18rpx;
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.94);
-  border: 2rpx solid rgba(255, 255, 255, 0.98);
-  box-shadow: 0 8rpx 20rpx rgba(73, 93, 145, 0.08);
-}
-
-.search-box__icon {
-  color: #7c85a0;
-  font-size: 26rpx;
-  margin-right: 10rpx;
-}
-
-.search-box__input {
-  flex: 1;
-  font-size: 23rpx;
-  color: #20243c;
-}
-
-.search-box__clear {
-  padding: 0 6rpx;
-  color: #939bb4;
-  font-size: 30rpx;
-}
-
-.city-chip {
+  gap: 12rpx;
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 4rpx;
-  height: 66rpx;
-  padding: 0 18rpx;
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.94);
-  border: 2rpx solid rgba(120, 180, 251, 0.4);
-  box-shadow: 0 8rpx 18rpx rgba(73, 93, 145, 0.08);
 }
-
-.city-chip.is-set {
-  background: #eaf3ff;
-  border-color: #78b4fb;
-}
-
-.city-chip__pin { font-size: 21rpx; }
-.city-chip__text { color: #2557d6; font-size: 22rpx; font-weight: 800; }
 
 .inbox-btn {
   position: relative;
   flex-shrink: 0;
-  width: 66rpx;
-  height: 66rpx;
+  width: 58rpx;
+  height: 58rpx;
   border-radius: 50%;
   background: linear-gradient(135deg, #fff5f8 0%, #fff1e6 100%);
   border: 2rpx solid #ffffff;
@@ -84,34 +40,24 @@
   justify-content: center;
 }
 
-.inbox-btn__icon { font-size: 28rpx; }
+.inbox-btn__icon { font-size: 26rpx; }
 
 .inbox-btn__dot {
   position: absolute;
   top: -6rpx;
   right: -6rpx;
-  min-width: 30rpx;
-  height: 30rpx;
+  min-width: 28rpx;
+  height: 28rpx;
   padding: 0 6rpx;
   border-radius: 999rpx;
   background: #f66e9c;
   color: #ffffff;
-  font-size: 17rpx;
+  font-size: 16rpx;
   font-weight: 900;
-  line-height: 30rpx;
+  line-height: 28rpx;
   text-align: center;
   border: 3rpx solid #ffffff;
   box-sizing: border-box;
-}
-
-/* 2. 模式切换 + 品种筛选触发胶囊 */
-.filter-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12rpx;
-  margin-top: 14rpx;
-  padding: 0 24rpx;
 }
 
 .tab-pills {

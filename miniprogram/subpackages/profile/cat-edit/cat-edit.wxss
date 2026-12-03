@@ -2243,3 +2243,359 @@
 .dress-sheet__done::after {
   border: 0;
 }
+
+/* ===== 重构：统一轻奢 3D 造型入口卡 + 分栏式造型工作室 ===== */
+.studio-dock {
+  margin-top: 26rpx;
+  border-radius: 32rpx;
+  background: rgba(255, 255, 255, 0.94);
+  border: 2rpx solid #eef1f9;
+  box-shadow: 0 14rpx 34rpx rgba(32, 36, 60, 0.06);
+  overflow: hidden;
+}
+
+.studio-dock__main {
+  padding: 24rpx 24rpx 20rpx;
+}
+
+.studio-dock__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.studio-dock__title-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.studio-dock__eyebrow {
+  color: #85899b;
+  font-size: 17rpx;
+  font-weight: 800;
+  letter-spacing: 2rpx;
+}
+
+.studio-dock__title {
+  margin-top: 2rpx;
+  color: #20243c;
+  font-size: 27rpx;
+  font-weight: 900;
+}
+
+.studio-dock__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 10rpx 22rpx;
+  border-radius: 999rpx;
+  background: #20243c;
+  color: #ffe27a;
+  font-size: 21rpx;
+  font-weight: 800;
+}
+
+.studio-dock__btn-arrow {
+  font-size: 24rpx;
+  line-height: 1;
+}
+
+.studio-dock__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 16rpx;
+}
+
+.dress-pill--pose {
+  background: #fff6d4;
+  color: #8a5a00;
+}
+
+.studio-dock__note-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 20rpx 24rpx;
+  border-top: 2rpx solid #eef1f9;
+  background: linear-gradient(180deg, #fafbfe 0%, #f5f7fd 100%);
+}
+
+.studio-dock__note-left {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  min-width: 0;
+  flex: 1;
+}
+
+.studio-dock__note-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60rpx;
+  height: 60rpx;
+  flex-shrink: 0;
+  border-radius: 18rpx;
+  background: #fff6d4;
+  font-size: 28rpx;
+}
+
+.studio-dock__note-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.studio-dock__note-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.studio-dock__note-title {
+  color: #20243c;
+  font-size: 25rpx;
+  font-weight: 800;
+}
+
+.studio-dock__note-tag {
+  padding: 2rpx 10rpx;
+  border-radius: 999rpx;
+  background: #e9edf8;
+  color: #656c86;
+  font-size: 18rpx;
+  font-weight: 700;
+}
+
+.studio-dock__note-sub {
+  margin-top: 4rpx;
+  color: #7c8299;
+  font-size: 21rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-dock__note-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  background: #fff4c2;
+  border: 2rpx solid #f3dc84;
+  color: #7a4f00;
+  font-size: 21rpx;
+  font-weight: 800;
+}
+
+.studio-dock__note-action.is-open {
+  background: #eef1f8;
+  border-color: #dce1ef;
+  color: #555c76;
+}
+
+.studio-dock__extra {
+  padding: 4rpx 24rpx 22rpx;
+  background: #f5f7fd;
+}
+
+.studio-dock__catchphrase-input {
+  height: 82rpx;
+  padding: 0 24rpx;
+  border-radius: 20rpx;
+  border: 2rpx solid #dfe4f2;
+  background: #ffffff;
+  color: #20243c;
+  font-size: 25rpx;
+  box-sizing: border-box;
+}
+
+/* 分栏式造型工作室半屏弹窗 */
+.studio-sheet {
+  padding-bottom: calc(28rpx + env(safe-area-inset-bottom));
+  border-radius: 44rpx 44rpx 0 0;
+  background: #f8f9fd;
+}
+
+.studio-sheet__eyebrow {
+  display: block;
+  color: #85899b;
+  font-size: 18rpx;
+  font-weight: 800;
+  letter-spacing: 2.5rpx;
+}
+
+.studio-tabs {
+  display: flex;
+  gap: 8rpx;
+  margin: 18rpx 0 20rpx;
+  padding: 6rpx;
+  border-radius: 999rpx;
+  background: #eef1f8;
+}
+
+.studio-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 66rpx;
+  border-radius: 999rpx;
+  color: #656c86;
+  font-size: 24rpx;
+  font-weight: 800;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.studio-tab.is-active {
+  background: #20243c;
+  color: #ffffff;
+  box-shadow: 0 6rpx 16rpx rgba(32, 36, 60, 0.2);
+}
+
+.studio-sheet__scroll {
+  max-height: 52vh;
+}
+
+.studio-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16rpx;
+  padding: 4rpx 2rpx 16rpx;
+}
+
+.studio-card {
+  display: flex;
+  flex-direction: column;
+  padding: 22rpx 22rpx 20rpx;
+  border-radius: 26rpx;
+  background: #ffffff;
+  border: 2rpx solid #eef0f8;
+  box-shadow: 0 6rpx 18rpx rgba(32, 36, 60, 0.04);
+  box-sizing: border-box;
+}
+
+.studio-card.is-on {
+  background: #20243c;
+  border-color: #20243c;
+  box-shadow: 0 12rpx 26rpx rgba(32, 36, 60, 0.22);
+}
+
+.studio-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.studio-card__icon {
+  font-size: 34rpx;
+  line-height: 1;
+}
+
+.studio-card__check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: 50%;
+  background: #ffe27a;
+  color: #20243c;
+  font-size: 20rpx;
+  font-weight: 900;
+}
+
+.studio-card__title {
+  margin-top: 14rpx;
+  color: #20243c;
+  font-size: 26rpx;
+  font-weight: 800;
+}
+
+.studio-card.is-on .studio-card__title {
+  color: #ffffff;
+}
+
+.studio-card__desc {
+  margin-top: 6rpx;
+  color: #85899b;
+  font-size: 20rpx;
+  line-height: 1.4;
+}
+
+.studio-card.is-on .studio-card__desc {
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.studio-note-box {
+  margin-top: 8rpx;
+  margin-bottom: 14rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 24rpx;
+  background: #ffffff;
+  border: 2rpx solid #eef0f8;
+}
+
+.studio-note-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+
+.studio-note-box__label {
+  color: #20243c;
+  font-size: 22rpx;
+  font-weight: 800;
+}
+
+.studio-note-box__count {
+  color: #9aa0b4;
+  font-size: 20rpx;
+}
+
+.studio-note-box__input {
+  height: 60rpx;
+  font-size: 24rpx;
+  color: #20243c;
+}
+
+.studio-foot {
+  padding-top: 18rpx;
+  border-top: 2rpx solid #eceff7;
+}
+
+.studio-foot__summary {
+  display: block;
+  margin-bottom: 14rpx;
+  color: #656c86;
+  font-size: 21rpx;
+  font-weight: 600;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-foot__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 86rpx;
+  border-radius: 999rpx;
+  background: #20243c;
+  color: #ffe27a;
+  font-size: 28rpx;
+  font-weight: 900;
+  letter-spacing: 1rpx;
+}
+
+.studio-foot__btn::after {
+  border: 0;
+}

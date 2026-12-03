@@ -85,7 +85,7 @@
   <view wx:if="{{!isPublicShare}}" class="regen3d-banner" bindtap="generateOrRedress3d">
     <view class="regen3d-banner__copy">
       <text class="regen3d-banner__title">{{cat.avatar3d ? '✦ 给它换套新穿搭 / 重绘 3D 形象' : '✦ 还没生成专属 3D 形象'}}</text>
-      <text class="regen3d-banner__sub">{{cat.avatar3d ? '挑选新风格、服装与随身道具，焕新主页形象' : '用它的照片一键定制站立 3D 潮玩形象'}}</text>
+      <text class="regen3d-banner__sub">{{cat.avatar3d ? '挑选新姿势、风格、服装与道具，焕新主页形象' : '用它的照片一键定制趴姿/坐姿/站立 3D 形象'}}</text>
     </view>
     <text class="regen3d-banner__cta">{{cat.avatar3d ? '去换装 ›' : '立即生成 ›'}}</text>
   </view>

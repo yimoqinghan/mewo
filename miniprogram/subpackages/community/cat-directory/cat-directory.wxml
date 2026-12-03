@@ -1,35 +1,7 @@
 <view class="planet-page">
   <page-header title="喵星球" subtitle="滑动探索 3D 星球小喵，右滑心动 · 轻点展开星际名片" />
 
-  <!-- 1. 顶部搜索 + 城市 + 收件箱 -->
-  <view class="top-tools">
-    <view class="search-box">
-      <text class="search-box__icon">⌕</text>
-      <input
-        class="search-box__input"
-        placeholder="搜同名喵、品种或城市"
-        confirm-type="search"
-        value="{{searchQuery}}"
-        bindinput="onSearchInput"
-        bindconfirm="onSearchConfirm"
-      />
-      <text wx:if="{{searchQuery}}" class="search-box__clear" bindtap="clearSearch">×</text>
-    </view>
-
-    <view class="city-chip {{summary.myCity ? 'is-set' : ''}}" bindtap="openCitySheet">
-      <text class="city-chip__pin">📍</text>
-      <text class="city-chip__text">{{summary.myCity || '城市'}}</text>
-    </view>
-
-    <view class="inbox-btn" bindtap="openInbox">
-      <text class="inbox-btn__icon">💌</text>
-      <view wx:if="{{summary.unreadInterestsCount > 0}}" class="inbox-btn__dot">
-        {{summary.unreadInterestsCount > 99 ? '99+' : summary.unreadInterestsCount}}
-      </view>
-    </view>
-  </view>
-
-  <!-- 2. 模式切换 + 品种筛选弹窗触发胶囊 -->
+  <!-- 1. 模式切换 + 品种筛选 + 心动收件箱（默认全城，同城按需定位过滤） -->
   <view class="filter-bar">
     <view class="tab-pills">
       <view
@@ -46,15 +18,24 @@
         bindtap="onSelectTab"
       >
         <text>📍同城</text>
-        <text class="tab-pill__num">{{summary.sameCityCount}}</text>
+        <text wx:if="{{summary.myCity}}" class="tab-pill__num">{{summary.sameCityCount}}</text>
       </view>
     </view>
 
-    <view class="breed-trigger {{selectedBreed ? 'is-active' : ''}}" bindtap="openBreedSheet">
-      <text class="breed-trigger__icon">🐾</text>
-      <text class="breed-trigger__text">{{selectedBreed || '全部品种'}}</text>
-      <text wx:if="{{selectedBreed}}" class="breed-trigger__clear" catchtap="clearBreedFilter">×</text>
-      <text wx:else class="breed-trigger__arrow">▾</text>
+    <view class="filter-bar__right">
+      <view class="breed-trigger {{selectedBreed ? 'is-active' : ''}}" bindtap="openBreedSheet">
+        <text class="breed-trigger__icon">🐾</text>
+        <text class="breed-trigger__text">{{selectedBreed || '全部品种'}}</text>
+        <text wx:if="{{selectedBreed}}" class="breed-trigger__clear" catchtap="clearBreedFilter">×</text>
+        <text wx:else class="breed-trigger__arrow">▾</text>
+      </view>
+
+      <view class="inbox-btn" bindtap="openInbox">
+        <text class="inbox-btn__icon">💌</text>
+        <view wx:if="{{summary.unreadInterestsCount > 0}}" class="inbox-btn__dot">
+          {{summary.unreadInterestsCount > 99 ? '99+' : summary.unreadInterestsCount}}
+        </view>
+      </view>
     </view>
   </view>
 
@@ -86,9 +67,9 @@
   <view wx:elif="{{needsCity}}" class="planet-empty">
     <view class="planet-empty__copy">
       <text class="planet-empty__emoji">📍</text>
-      <text class="planet-empty__title">先设置你的所在城市</text>
-      <text class="planet-empty__desc">设置城市后就能发现同城 3D 小喵，也可以点击上方「城市」随时切换</text>
-      <view class="planet-empty__btn" bindtap="openCitySheet">定位 / 选择城市</view>
+      <text class="planet-empty__title">添加位置信息，解锁同城喵友</text>
+      <text class="planet-empty__desc">授权定位或选择所在城市后即可筛选同城 3D 小喵，城市将同步更新至你的个人资料</text>
+      <view class="planet-empty__btn" bindtap="openCitySheet">添加定位 / 选择城市</view>
     </view>
     <view class="planet-empty__art">
       <image class="planet-empty__hero" src="{{heroBanner}}" mode="widthFix" />

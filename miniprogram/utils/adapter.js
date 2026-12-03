@@ -471,6 +471,7 @@ Object.assign(module.exports, {
   },
   getFileSize: (path) => new Promise((resolve, reject) => host.getFileSystemManager().stat({ path, success: r => resolve(r.stats.size), fail: reject })),
   createSelectorQuery: () => host.createSelectorQuery(),
+  createMapContext: (id, ctx) => typeof host.createMapContext === 'function' ? host.createMapContext(id, ctx) : null,
   createVideoContext: (id) => typeof host.createVideoContext === 'function' ? host.createVideoContext(id) : null,
   createInnerAudioContext: () => typeof host.createInnerAudioContext === 'function' ? host.createInnerAudioContext() : null,
   getSystemInfoSync: () => host.getSystemInfoSync(),

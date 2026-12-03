@@ -26,7 +26,7 @@ const AVATAR_STYLE_IDEAS = ['戴蓝色棒球帽', '背黄色小相机', '穿粉�
 
 const GEN_STEPS = [
   { key: 'analyze', label: '提取花色与神态' },
-  { key: 'pose', label: '构建站立拟人姿态' },
+  { key: 'pose', label: '塑形专属猫咪姿态' },
   { key: 'style', label: '渲染轻 3D 杂志质感' },
   { key: 'finish', label: '定格专属主页形象' }
 ];
@@ -39,39 +39,85 @@ function buildGenStepStates(progress) {
   }));
 }
 
+const AVATAR_POSES = [
+  {
+    id: 'sit',
+    icon: '🐾',
+    label: '乖巧端坐',
+    desc: '经典四足自然坐姿',
+    prompt: '真实猫咪自然端坐姿态（四足真实猫咪形态，非拟人双腿直立）：后腿稳稳坐地、两只前爪并拢轻轻踩地、胸背微微挺起、尾巴优雅绕在身侧、微微歪头圆眼看向镜头，体型圆润可爱且全身居中完整'
+  },
+  {
+    id: 'lie',
+    icon: '🛋️',
+    label: '软萌趴着',
+    desc: '慵懒舒展前爪垫下巴',
+    prompt: '真实猫咪自然趴卧姿态（四足真实猫咪形态，非拟人双腿直立）：身体放松舒展地趴在地面、两只前爪向前自然伸出或轻轻交叠垫在下巴下、耳朵竖起、眼神亮晶晶望向镜头、尾巴在身后轻弯，全身居中完整'
+  },
+  {
+    id: 'loaf',
+    icon: '🍞',
+    label: '揣手猫条',
+    desc: '圆滚滚小面包窝卧',
+    prompt: '可爱真实的猫咪揣手窝卧姿态（cat loaf，四足真实猫咪形态，非拟人直立）：圆滚滚像小面包一样安静趴窝，两只前爪温柔收在胸口下方、尾巴贴身卷好、神态松弛惬意看向镜头，全身居中完整'
+  },
+  {
+    id: 'wave',
+    icon: '👋',
+    label: '招财挥爪',
+    desc: '坐姿抬爪萌萌打招呼',
+    prompt: '真实猫咪坐姿抬爪打招呼姿态（真实猫咪形态，非拟人双腿站立）：后腿稳稳坐地、一只前爪萌萌抬起朝镜头挥爪打招呼、另一只前爪自然撑地、眼神灵动可爱，全身居中完整'
+  },
+  {
+    id: 'stretch',
+    icon: '✨',
+    label: '伸懒腰',
+    desc: '前爪伸展翘尾卖萌',
+    prompt: '真实猫咪伸懒腰撒娇姿态（四足真实猫咪形态，非拟人直立）：前腿向前伸展压低前胸、圆润屁股微微翘起、尾巴高高竖起末端轻勾、抬头望向镜头，俏皮灵动且全身居中完整'
+  },
+  {
+    id: 'stand',
+    icon: '🧸',
+    label: '潮玩站立',
+    desc: '2.5 头身拟人潮玩风',
+    prompt: '双腿直立、正面站立拟人姿势的全身猫咪潮玩形象（严格固定 2.5 头身比，头部圆润可爱、前爪自然轻摆或微叉腰、双脚完整落地，竖直高度占画面约 88%）'
+  }
+];
+
 const AVATAR_OUTFITS = [
-  { id: 'none', label: '纯毛绒原貌', prompt: '' },
-  { id: 'hoodie', label: '街头卫衣', prompt: '身穿潮酷撞色连帽卫衣' },
-  { id: 'overalls', label: '学院背带裤', prompt: '身穿牛仔学院风背带裤配白T恤' },
-  { id: 'tweed', label: '小香风外套', prompt: '身穿精致奶油色小香风编织短外套' },
-  { id: 'guochao', label: '国风小马褂', prompt: '身穿喜庆精致的新中式祥云盘扣小马褂' },
-  { id: 'jacket', label: '甜酷皮衣', prompt: '身穿利落甜酷机车小皮衣' },
-  { id: 'robe', label: '软萌睡袍', prompt: '身穿蓬松软萌的奶油色小熊浴袍' },
-  { id: 'astronaut', label: '太空宇航服', prompt: '身穿轻盈可爱的 Q 版白色太空宇航服' }
+  { id: 'none', icon: '🐱', label: '纯毛绒原貌', desc: '保留天然毛色不穿衣', prompt: '' },
+  { id: 'hoodie', icon: '🧥', label: '街头卫衣', desc: '潮酷撞色连帽卫衣', prompt: '身穿潮酷撞色连帽卫衣' },
+  { id: 'overalls', icon: '👖', label: '学院背带裤', desc: '牛仔背带裤配白 T', prompt: '身穿牛仔学院风背带裤配白T恤' },
+  { id: 'tweed', icon: '🎀', label: '小香风外套', desc: '奶油色编织短外套', prompt: '身穿精致奶油色小香风编织短外套' },
+  { id: 'guochao', icon: '🏮', label: '国风小马褂', desc: '新中式祥云盘扣', prompt: '身穿喜庆精致的新中式祥云盘扣小马褂' },
+  { id: 'jacket', icon: '🖤', label: '甜酷皮衣', desc: '利落机车小皮衣', prompt: '身穿利落甜酷机车小皮衣' },
+  { id: 'robe', icon: '🧸', label: '软萌睡袍', desc: '蓬松奶油小熊浴袍', prompt: '身穿蓬松软萌的奶油色小熊浴袍' },
+  { id: 'astronaut', icon: '🚀', label: '太空宇航服', desc: 'Q 版白色宇航服', prompt: '身穿轻盈可爱的 Q 版白色太空宇航服' }
 ];
 
 const AVATAR_ART_STYLES = [
-  { id: 'pop3d', label: '轻 3D 潮玩', prompt: '时尚海报杂志风与轻 3D 潮玩插画质感（semi-3D editorial pop vinyl style），柔和哑光立体感' },
-  { id: 'plush', label: '盲盒毛绒', prompt: 'Pop Mart 盲盒毛绒搪胶公仔质感，毛茸茸柔光触感，圆润精致' },
-  { id: 'anime', label: '日系治愈', prompt: '日系清透绘本插画风，柔和奶油色光影与细腻笔触' },
-  { id: 'editorial', label: '杂志大片', prompt: '高级时尚潮流杂志封面插画质感，配色明快高级、构图利落' },
-  { id: 'pixar', label: '皮克斯映画', prompt: '皮克斯 3D 动画电影级质感，灵动大眼睛与温暖棚拍轮廓光' }
+  { id: 'pop3d', icon: '✦', label: '轻 3D 潮玩', desc: '柔和哑光潮玩立体感', prompt: '时尚海报杂志风与轻 3D 潮玩插画质感（semi-3D editorial pop vinyl style），柔和哑光立体感' },
+  { id: 'plush', icon: '☁️', label: '盲盒毛绒', desc: '毛茸茸柔光搪胶公仔', prompt: 'Pop Mart 盲盒毛绒搪胶公仔质感，毛茸茸柔光触感，圆润精致' },
+  { id: 'anime', icon: '🌸', label: '日系治愈', desc: '清透奶油绘本光影', prompt: '日系清透绘本插画风，柔和奶油色光影与细腻笔触' },
+  { id: 'editorial', icon: '📸', label: '杂志大片', desc: '明快高级封面质感', prompt: '高级时尚潮流杂志封面插画质感，配色明快高级、构图利落' },
+  { id: 'pixar', icon: '🎬', label: '皮克斯映画', desc: '电影级灵动棚拍光', prompt: '皮克斯 3D 动画电影级质感，灵动大眼睛与温暖棚拍轮廓光' }
 ];
 
 const AVATAR_PROPS = [
-  { id: 'headphones', label: '头戴耳机', prompt: '脖颈挂着糖果粉头戴式耳机' },
-  { id: 'sunglasses', label: '复古墨镜', prompt: '头顶架着一副时尚复古小墨镜' },
-  { id: 'bag', label: '斜挎小包', prompt: '身侧斜挎一个迷你潮玩小邮差包' },
-  { id: 'bowtie', label: '蝴蝶结领结', prompt: '胸前系着精致丝绒蝴蝶结领结' },
-  { id: 'crown', label: '迷你小皇冠', prompt: '耳间戴着闪亮迷你金色小皇冠' },
-  { id: 'fish', label: '抱小鱼干', prompt: '怀里抱着一条可爱的小鱼干玩偶' },
-  { id: 'skateboard', label: '酷炫滑板', prompt: '一只爪子扶着迷你街头涂鸦滑板' },
-  { id: 'coffee', label: '手捧咖啡', prompt: '爪子里捧着一杯迷你外带拿铁咖啡' }
+  { id: 'headphones', icon: '🎧', label: '头戴耳机', desc: '糖果粉颈挂耳机', prompt: '脖颈挂着糖果粉头戴式耳机' },
+  { id: 'sunglasses', icon: '🕶️', label: '复古墨镜', desc: '头顶复古小墨镜', prompt: '头顶架着一副时尚复古小墨镜' },
+  { id: 'bag', icon: '👜', label: '斜挎小包', desc: '迷你潮玩邮差包', prompt: '身侧斜挎一个迷你潮玩小邮差包' },
+  { id: 'bowtie', icon: '🎀', label: '蝴蝶结领结', desc: '胸前丝绒小领结', prompt: '胸前系着精致丝绒蝴蝶结领结' },
+  { id: 'crown', icon: '👑', label: '迷你小皇冠', desc: '耳间闪亮小金冠', prompt: '耳间戴着闪亮迷你金色小皇冠' },
+  { id: 'fish', icon: '🐟', label: '抱小鱼干', desc: '怀抱小鱼干玩偶', prompt: '怀里抱着一条可爱的小鱼干玩偶' },
+  { id: 'skateboard', icon: '🛹', label: '酷炫滑板', desc: '迷你街头涂鸦板', prompt: '一只爪子扶着迷你街头涂鸦滑板' },
+  { id: 'coffee', icon: '☕', label: '手捧咖啡', desc: '外带拿铁小咖啡', prompt: '爪子里捧着一杯迷你外带拿铁咖啡' }
 ];
 
 function build3dPrompt(cat) {
   const details = [cat.breed, cat.traits, cat.personality].filter(Boolean).join('，');
   const desc = details ? `特征参考：${details}。` : '';
+  const poseObj = AVATAR_POSES.find((p) => p.id === cat.avatarPoseId) || AVATAR_POSES[0];
   const outfitObj = AVATAR_OUTFITS.find((o) => o.id === cat.avatarOutfitId);
   const styleObj = AVATAR_ART_STYLES.find((s) => s.id === cat.avatarStyleId) || AVATAR_ART_STYLES[0];
   const propPrompts = (Array.isArray(cat.avatarPropIds) ? cat.avatarPropIds : [])
@@ -81,7 +127,7 @@ function build3dPrompt(cat) {
   const dressSection = dressParts ? `服装与随身道具搭配：${dressParts}，请自然贴合身体、细节精致且不遮挡猫脸和耳朵。` : '';
   const customReq = String(cat.avatarPrompt || '').trim();
   const customPart = customReq ? `用户特别补充的要求：${customReq}。` : '';
-  return `根据参考照片中猫咪的真实毛色花纹、耳型与眼色，创作一只统一为双腿直立、正面站立拟人姿势的全身猫咪潮玩形象（严格固定 2.5 头身比，头部圆润可爱、前爪自然轻摆或微叉腰、双脚完整落地，竖直高度占画面约 88%，与 App 内置吉祥物完全同比例）。${desc}${dressSection}${customPart}视觉风格采用${styleObj.prompt}，造型简洁利落、色彩明快通透，干净纯白背景（#FFFFFF）便于抠成透明背景，无文字无边框无水印，全身居中完整，适合作为 App 首页主角展示。`;
+  return `根据参考照片中猫咪的真实毛色花纹、耳型与眼色，创作一只全身猫咪 3D 形象。姿态与形态要求：${poseObj.prompt}。${desc}${dressSection}${customPart}视觉风格采用${styleObj.prompt}，造型简洁利落、色彩明快通透，干净纯白背景（#FFFFFF）便于抠成透明背景，无文字无边框无水印，全身居中完整，适合作为 App 首页主角展示。`;
 }
 
 function extractWorkImageUrl(workData) {
@@ -103,16 +149,20 @@ Page({
     stepSegments: [1, 2, 3, 4, 5],
     nameSuggestions: NAME_SUGGESTIONS,
     avatarStyleIdeas: AVATAR_STYLE_IDEAS,
+    avatarPoses: AVATAR_POSES,
     avatarOutfits: AVATAR_OUTFITS,
     avatarArtStyles: AVATAR_ART_STYLES,
     avatarProps: AVATAR_PROPS,
+    selectedPoseId: 'sit',
     selectedOutfitId: 'none',
     selectedArtStyleId: 'pop3d',
     selectedPropIds: [],
     selectedPropMap: {},
     showDressSheet: false,
-    dressSummary: '轻 3D 潮玩 · 纯毛绒原貌',
+    dressTab: 'pose', // 'pose' | 'style' | 'outfit' | 'prop'
+    dressSummary: '乖巧端坐 · 轻 3D 潮玩 · 纯毛绒原貌',
     dressTags: [
+      { label: '乖巧端坐', kind: 'pose' },
       { label: '轻 3D 潮玩', kind: 'style' },
       { label: '纯毛绒原貌', kind: 'outfit' }
     ],
@@ -133,7 +183,7 @@ Page({
     gen3dProgress: 10,
     gen3dStatusText: '正在定制专属杂志风形象',
     gen3dStage: '提取花色与神态',
-    gen3dHint: '统一站立拟人姿势 · 轻 3D 海报杂志质感',
+    gen3dHint: '自由定制姿态 · 轻 3D 海报杂志质感',
     gen3dSteps: buildGenStepStates(10),
     gen3dError: '',
     pendingCatRecord: null,
@@ -311,10 +361,10 @@ Page({
       const next = this.data.gen3dProgress < 88
         ? Math.min(88, this.data.gen3dProgress + (this.data.gen3dProgress < 50 ? 5 : 2))
         : this.data.gen3dProgress;
-      const stage = next < 28 ? '提取花色与神态' : (next < 56 ? '构建站立拟人姿态' : (next < 82 ? '渲染轻 3D 杂志质感' : '等待画师交稿'));
+      const stage = next < 28 ? '提取花色与神态' : (next < 56 ? '塑形专属猫咪姿态' : (next < 82 ? '渲染轻 3D 杂志质感' : '等待画师交稿'));
       const hint = elapsedSec >= 35
         ? `已等待 ${elapsedSec} 秒，当前画师较忙，可随时点下方先用原图进入`
-        : `已等待 ${elapsedSec} 秒 · 统一站立拟人姿势 · 轻 3D 杂志质感`;
+        : `已等待 ${elapsedSec} 秒 · 自由定制姿态 · 轻 3D 杂志质感`;
       this.setData({
         gen3dProgress: next,
         gen3dStage: stage,
@@ -436,12 +486,14 @@ Page({
     this.setData({ 'form.name': name });
   },
 
-  buildDressState(styleId, outfitId, propIds, avatarPrompt) {
+  buildDressState(styleId, outfitId, propIds, avatarPrompt, poseId = this.data.selectedPoseId) {
+    const poseLabel = AVATAR_POSES.find((p) => p.id === poseId)?.label || '乖巧端坐';
     const styleLabel = AVATAR_ART_STYLES.find((s) => s.id === styleId)?.label || '轻 3D 潮玩';
     const outfitLabel = AVATAR_OUTFITS.find((o) => o.id === outfitId)?.label || '纯毛绒原貌';
     const propLabels = (propIds || []).map((id) => AVATAR_PROPS.find((p) => p.id === id)?.label).filter(Boolean);
     const note = String(avatarPrompt || '').trim();
     const dressTags = [
+      { label: poseLabel, kind: 'pose' },
       { label: styleLabel, kind: 'style' },
       { label: outfitLabel, kind: outfitId && outfitId !== 'none' ? 'outfit' : 'muted' },
       ...propLabels.map((label) => ({ label, kind: 'prop' }))
@@ -449,19 +501,34 @@ Page({
     if (note) {
       dressTags.push({ label: note.length > 12 ? `${note.slice(0, 12)}…` : note, kind: 'note' });
     }
-    const dressCustomized = (styleId && styleId !== 'pop3d')
+    const dressCustomized = (poseId && poseId !== 'sit')
+      || (styleId && styleId !== 'pop3d')
       || (outfitId && outfitId !== 'none')
       || propLabels.length > 0
       || Boolean(note);
     return {
-      dressSummary: [styleLabel, outfitLabel, ...propLabels, note].filter(Boolean).join(' · '),
+      dressSummary: [poseLabel, styleLabel, outfitLabel, ...propLabels, note].filter(Boolean).join(' · '),
       dressTags,
       dressCustomized
     };
   },
 
+  selectAvatarPose(event) {
+    const id = event.currentTarget.dataset.id || 'sit';
+    this.setData({
+      selectedPoseId: id,
+      ...this.buildDressState(this.data.selectedArtStyleId, this.data.selectedOutfitId, this.data.selectedPropIds, this.data.form.avatarPrompt, id)
+    });
+  },
+
   openDressSheet() {
     this.setData({ showDressSheet: true });
+  },
+
+  switchDressTab(event) {
+    const tab = event.currentTarget.dataset.tab || 'pose';
+    if (tab === this.data.dressTab) return;
+    this.setData({ dressTab: tab });
   },
 
   closeDressSheet() {
@@ -795,7 +862,7 @@ Page({
       gen3dProgress: 10,
       gen3dStatusText: `正在为「${catRecord.name}」打造专属形象`,
       gen3dStage: '提取花色与神态',
-      gen3dHint: '统一站立拟人姿势 · 轻 3D 海报杂志质感',
+      gen3dHint: '自由定制姿态 · 轻 3D 海报杂志质感',
       gen3dSteps: buildGenStepStates(10)
     });
     this.startGenTicker();
@@ -810,13 +877,14 @@ Page({
 
       this.setData({
         gen3dProgress: 28,
-        gen3dStage: '构建站立拟人姿态',
+        gen3dStage: '塑形专属猫咪姿态',
         gen3dSteps: buildGenStepStates(28)
       });
       const config = await api.getConfig().catch(() => ({}));
       const defaultModel = config?.imageModels?.[0]?.id || '';
       const prompt = build3dPrompt({
         ...catRecord,
+        avatarPoseId: this.data.selectedPoseId,
         avatarOutfitId: this.data.selectedOutfitId,
         avatarStyleId: this.data.selectedArtStyleId,
         avatarPropIds: this.data.selectedPropIds

@@ -2,166 +2,766 @@ const storage = require('../../../utils/storage');
 const adapter = require('../../../utils/adapter');
 const { asset } = require('../../../utils/assets');
 
-const MAP_ICON = asset('design-webp/ui/stray-cat-trace-marker-generated.png');
+const PAW_MARKER_ICON = asset('trace-snaps/encounter-meow-icon.png');
+const COMMENTS_STORAGE_KEY = 'ym_trace_comments';
+
+const QUICK_COMMENTS = [
+  '我也遇见过它！',
+  '太可爱了想撸',
+  '已投喂小鱼干 🐟',
+  '下次去这里打卡'
+];
+
+function buildDefaultCommentsMap() {
+  const now = Date.now();
+  const snap = (name) => asset(`trace-snaps/${name}`);
+  return {
+    'snap-xa-qj-1': [
+      { id: 'cm-1', authorName: '阿橘镜头', authorAvatar: snap('orange-bench-2.jpg'), content: '上周去曲江池也撸到它了！超亲人还会翻肚皮', createdAt: now - 45 * 60000 },
+      { id: 'cm-2', authorName: '长安猫探长', authorAvatar: snap('black-wall-1.jpg'), content: '这只大橘我带过猫条，感觉比上个月又圆了一圈哈哈', createdAt: now - 3 * HOUR }
+    ],
+    'snap-xa-zl-1': [
+      { id: 'cm-3', authorName: '街角胶片', authorAvatar: snap('tabby-alley-2.jpg'), content: '每次路过湘子庙都在青石台阶上巡逻，气场太帅了', createdAt: now - 6 * HOUR }
+    ],
+    'snap-sh-ja-1': [
+      { id: 'cm-4', authorName: '梧桐追猫人', authorAvatar: snap('calico-cafe-1.jpg'), content: '安福路常驻明星！拍照特别配合看镜头', createdAt: now - 14 * HOUR }
+    ],
+    'snap-cd-yl-1': [
+      { id: 'cm-5', authorName: '玉林茶客', authorAvatar: snap('ginger-teahouse-1.jpg'), content: '喝盖碗茶必摸这位团子，呼噜声超大', createdAt: now - 20 * HOUR }
+    ]
+  };
+}
+
+function formatCommentTime(ts) {
+  const diff = Math.max(0, Date.now() - Number(ts || 0));
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return '刚刚';
+  if (min < 60) return `${min}分钟前`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}小时前`;
+  const day = Math.floor(hr / 24);
+  return `${day}天前`;
+}
+
+const SNAP_MOODS = [
+  { key: 'sun', label: '晒太阳' },
+  { key: 'patrol', label: '街头巡逻' },
+  { key: 'bump', label: '拦路碰瓷' },
+  { key: 'eat', label: '干饭中' },
+  { key: 'rub', label: '蹭裤脚' },
+  { key: 'cool', label: '高冷路过' },
+  { key: 'shop', label: '镇店营业' },
+  { key: 'view', label: '看风景' }
+];
+
+const HOUR = 3600 * 1000;
+const DAY = 24 * HOUR;
 
 function pad(value) {
   return String(value).padStart(2, '0');
 }
 
-function formatDateTime(timestamp) {
+function formatSnapDate(timestamp) {
   const date = new Date(timestamp || Date.now());
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const now = new Date();
+  const sameYear = date.getFullYear() === now.getFullYear();
+  const md = `${date.getMonth() + 1}月${date.getDate()}日`;
+  const hm = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return sameYear ? `${md} ${hm}` : `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())}`;
 }
 
 function blurCoordinate(value) {
   return Number((Math.round(Number(value) * 1000) / 1000).toFixed(3));
 }
 
-function formatRecord(record) {
+function normalizeCity(raw) {
+  return String(raw || '').trim().replace(/市$/, '');
+}
+
+/** 真实 AI 手机街拍质感的多图社区 + 本人示例数据（已同步至 static.missmeow.net/assets/trace-snaps/） */
+function buildCommunityMockSnaps(myName) {
+  const now = Date.now();
+  const snap = (name) => asset(`trace-snaps/${name}`);
+  return [
+    // ---- 西安（同城多地标，含多图街拍） ----
+    {
+      id: 'snap-xa-qj-1',
+      isMine: true,
+      authorName: myName,
+      authorAvatar: snap('orange-bench-1.jpg'),
+      city: '西安',
+      district: '曲江片区',
+      spotName: '曲江池南岸石凳',
+      latitude: 34.205,
+      longitude: 108.983,
+      mediaType: 'image',
+      photos: [snap('orange-bench-1.jpg'), snap('orange-bench-2.jpg')],
+      coverIndex: 0,
+      nickname: '曲江大橘',
+      behavior: '晒太阳',
+      note: '午后在湖边石凳上摊成橘色大饼，一挠下巴直接翻肚皮打呼噜。',
+      recordedAt: now - 2 * HOUR
+    },
+    {
+      id: 'snap-xa-zl-1',
+      isMine: true,
+      authorName: myName,
+      authorAvatar: snap('tabby-alley-1.jpg'),
+      city: '西安',
+      district: '钟楼书院门',
+      spotName: '湘子庙青石台阶',
+      latitude: 34.254,
+      longitude: 108.947,
+      mediaType: 'image',
+      photos: [snap('tabby-alley-1.jpg'), snap('tabby-alley-2.jpg')],
+      coverIndex: 0,
+      nickname: '钟楼狸花警长',
+      behavior: '街头巡逻',
+      note: '蹲在老巷青石台阶上审视每个路人，伸了个大懒腰才肯让摸。',
+      recordedAt: now - 1 * DAY
+    },
+    {
+      id: 'snap-xa-zl-2',
+      isMine: false,
+      authorName: '街角胶片',
+      authorAvatar: snap('tabby-alley-2.jpg'),
+      city: '西安',
+      district: '钟楼书院门',
+      spotName: '书院门老书店门口',
+      latitude: 34.252,
+      longitude: 108.955,
+      mediaType: 'image',
+      photos: [snap('tabby-alley-2.jpg'), snap('orange-bench-2.jpg')],
+      coverIndex: 0,
+      nickname: '书院门小奶牛',
+      behavior: '镇店营业',
+      note: '守在木门和绿植盆栽旁边，脚步一慢就喵喵叫着贴过来。',
+      recordedAt: now - 2 * DAY
+    },
+    {
+      id: 'snap-xa-yt-1',
+      isMine: true,
+      authorName: myName,
+      authorAvatar: snap('black-wall-1.jpg'),
+      city: '西安',
+      district: '大雁塔片区',
+      spotName: '大慈恩寺红墙竹影',
+      latitude: 34.219,
+      longitude: 108.964,
+      mediaType: 'image',
+      photos: [snap('black-wall-1.jpg')],
+      coverIndex: 0,
+      nickname: '雁塔黑煤球',
+      behavior: '高冷路过',
+      note: '夕阳下红墙翠竹配金眼睛，抓拍完这张就轻巧跳进竹林了。',
+      recordedAt: now - 4 * DAY
+    },
+    {
+      id: 'snap-xa-qj-2',
+      isMine: false,
+      authorName: '阿橘镜头',
+      authorAvatar: snap('calico-cafe-1.jpg'),
+      city: '西安',
+      district: '曲江片区',
+      spotName: '曲江书城外街',
+      latitude: 34.212,
+      longitude: 108.973,
+      mediaType: 'image',
+      photos: [snap('calico-cafe-1.jpg'), snap('orange-bench-2.jpg')],
+      coverIndex: 0,
+      nickname: '书城三花妹妹',
+      behavior: '拦路碰瓷',
+      note: '见人就倒地滚一圈，标准碰瓷选手。',
+      recordedAt: now - 5 * DAY
+    },
+
+    // ---- 上海 ----
+    {
+      id: 'snap-sh-ja-1',
+      isMine: true,
+      authorName: myName,
+      authorAvatar: snap('calico-cafe-1.jpg'),
+      city: '上海',
+      district: '静安安福路',
+      spotName: '安福路咖啡馆窗台',
+      latitude: 31.213,
+      longitude: 121.441,
+      mediaType: 'image',
+      photos: [snap('calico-cafe-1.jpg'), snap('ginger-teahouse-1.jpg')],
+      coverIndex: 0,
+      nickname: '安福路三花店长',
+      behavior: '镇店营业',
+      note: '趴在梧桐树影下的木窗台看街拍，镜头贴脸都淡定得很。',
+      recordedAt: now - 7 * DAY
+    },
+    {
+      id: 'snap-sh-xh-1',
+      isMine: false,
+      authorName: '梧桐追猫人',
+      authorAvatar: snap('ragdoll-hutong-1.jpg'),
+      city: '上海',
+      district: '徐汇武康路',
+      spotName: '武康路老洋房矮墙',
+      latitude: 31.206,
+      longitude: 121.436,
+      mediaType: 'image',
+      photos: [snap('ragdoll-hutong-1.jpg')],
+      coverIndex: 0,
+      nickname: '武康小仙女',
+      behavior: '看风景',
+      note: '老洋房门口晒太阳，路过的人都在排队悄悄拍照。',
+      recordedAt: now - 9 * DAY
+    },
+
+    // ---- 成都 ----
+    {
+      id: 'snap-cd-yl-1',
+      isMine: false,
+      authorName: '玉林茶客',
+      authorAvatar: snap('ginger-teahouse-1.jpg'),
+      city: '成都',
+      district: '武侯玉林',
+      spotName: '玉林西路竹椅茶馆',
+      latitude: 30.631,
+      longitude: 104.058,
+      mediaType: 'image',
+      photos: [snap('ginger-teahouse-1.jpg'), snap('orange-bench-1.jpg')],
+      coverIndex: 0,
+      nickname: '玉林橘白团子',
+      behavior: '晒太阳',
+      note: '蜷在老竹椅上打呼噜，成都慢生活代言喵。',
+      recordedAt: now - 11 * DAY
+    },
+    {
+      id: 'snap-cd-tg-1',
+      isMine: false,
+      authorName: '街角胶片',
+      authorAvatar: snap('blue-westlake-1.jpg'),
+      city: '成都',
+      district: '锦江太古里',
+      spotName: '大慈寺红墙下',
+      latitude: 30.654,
+      longitude: 104.084,
+      mediaType: 'image',
+      photos: [snap('blue-westlake-1.jpg')],
+      coverIndex: 0,
+      nickname: '大慈寺蓝胖',
+      behavior: '街头巡逻',
+      note: '圆脸大眼配灰毛，路过就被它稳稳拿捏。',
+      recordedAt: now - 13 * DAY
+    },
+
+    // ---- 杭州 ----
+    {
+      id: 'snap-hz-bs-1',
+      isMine: false,
+      authorName: '西湖慢门',
+      authorAvatar: snap('blue-westlake-1.jpg'),
+      city: '杭州',
+      district: '西湖北山街',
+      spotName: '北山街梧桐湖岸',
+      latitude: 30.264,
+      longitude: 120.146,
+      mediaType: 'image',
+      photos: [snap('blue-westlake-1.jpg'), snap('black-wall-1.jpg')],
+      coverIndex: 0,
+      nickname: '北山街蓝胖子',
+      behavior: '看风景',
+      note: '坐在湖岸梧桐树下看游船，松弛感拉满。',
+      recordedAt: now - 15 * DAY
+    },
+
+    // ---- 北京 ----
+    {
+      id: 'snap-bj-wd-1',
+      isMine: false,
+      authorName: '胡同巡逻官',
+      authorAvatar: snap('ragdoll-hutong-1.jpg'),
+      city: '北京',
+      district: '东城五道营',
+      spotName: '五道营胡同杂货铺',
+      latitude: 39.948,
+      longitude: 116.416,
+      mediaType: 'image',
+      photos: [snap('ragdoll-hutong-1.jpg'), snap('tabby-alley-1.jpg')],
+      coverIndex: 0,
+      nickname: '五道营小布偶',
+      behavior: '蹭裤脚',
+      note: '胡同杂货铺门口的镇店小仙女，尾巴毛蓬松得像云朵。',
+      recordedAt: now - 19 * DAY
+    }
+  ];
+}
+
+function buildLeaderboard(tabKey, myName, myAvatar, myCity, mySnapCount, myCityCount) {
+  const snap = (name) => asset(`trace-snaps/${name}`);
+  const baseScouts = [
+    { id: 'h1', name: '梧桐追猫人', city: '上海', title: '全城寻喵天花板', avatar: snap('calico-cafe-1.jpg'), snaps: 68, cities: 9, weekSnaps: 14 },
+    { id: 'h2', name: '阿橘镜头', city: '西安', title: '大橘磁场星探', avatar: snap('orange-bench-1.jpg'), snaps: 54, cities: 7, weekSnaps: 11 },
+    { id: 'h3', name: '玉林茶客', city: '成都', title: '巷口街拍雷达', avatar: snap('ginger-teahouse-1.jpg'), snaps: 47, cities: 6, weekSnaps: 9 },
+    { id: 'h4', name: '西湖慢门', city: '杭州', title: '光影街拍师', avatar: snap('blue-westlake-1.jpg'), snaps: 39, cities: 5, weekSnaps: 8 },
+    { id: 'h5', name: '胡同巡逻官', city: '北京', title: '胡同屋檐观察员', avatar: snap('ragdoll-hutong-1.jpg'), snaps: 33, cities: 4, weekSnaps: 6 },
+    { id: 'h6', name: '长安猫探长', city: '西安', title: '古城漫步星探', avatar: snap('black-wall-1.jpg'), snaps: 28, cities: 3, weekSnaps: 7 },
+    { id: 'h7', name: '街角胶片', city: '西安', title: '复古胶片星探', avatar: snap('tabby-alley-2.jpg'), snaps: 22, cities: 4, weekSnaps: 5 }
+  ];
+
+  const me = {
+    id: 'me',
+    isMe: true,
+    name: myName || '我',
+    city: myCity || '西安',
+    title: mySnapCount >= 10 ? '资深寻喵星探' : '新锐街头星探',
+    avatar: myAvatar || snap('tabby-alley-1.jpg'),
+    snaps: mySnapCount,
+    cities: Math.max(1, myCityCount),
+    weekSnaps: Math.min(mySnapCount, Math.max(1, mySnapCount))
+  };
+
+  let pool = [...baseScouts, me];
+  if (tabKey === 'local') {
+    pool = pool.filter((item) => item.city === (myCity || '西安'));
+  }
+
+  const metricKey = tabKey === 'week' ? 'weekSnaps' : 'snaps';
+  pool.sort((a, b) => b[metricKey] - a[metricKey]);
+
+  const maxVal = Math.max(1, pool[0]?.[metricKey] || 1);
+  const ranked = pool.map((item, idx) => ({
+    ...item,
+    rank: idx + 1,
+    score: item[metricKey],
+    barPct: Math.max(14, Math.round((item[metricKey] / maxVal) * 100))
+  }));
+
+  return {
+    podium: ranked.slice(0, 3),
+    others: ranked.slice(3),
+    myRankItem: ranked.find((item) => item.isMe) || { ...me, rank: ranked.length, score: me[metricKey] }
+  };
+}
+
+function formatRecord(record, myName) {
+  const city = normalizeCity(record.city || (String(record.locationLabel || '').includes('·') ? String(record.locationLabel).split('·')[0] : ''));
+  const district = String(record.district || '').trim() || (city ? `${city}市区` : '附近片区');
+  const spotName = String(record.spotName || '').trim() || String(record.locationLabel || '街头偶遇').replace(/^[^·]+·\s*/, '');
+  const isMine = record.isMine !== false;
+  const photos = Array.isArray(record.photos) && record.photos.length
+    ? record.photos.filter(Boolean)
+    : (record.mediaPath ? [record.mediaPath] : []);
+  const safeCoverIdx = Math.min(Math.max(0, Number(record.coverIndex || 0)), Math.max(0, photos.length - 1));
+  const coverPhoto = photos[safeCoverIdx] || record.mediaPath || PAW_MARKER_ICON;
+
   return {
     ...record,
-    displayDate: formatDateTime(record.recordedAt),
-    mediaLabel: record.mediaType === 'video' ? '视频记录' : '照片记录',
-    behaviorLabel: record.behavior || '随手遇见',
-    locationLabel: record.locationLabel || '附近位置',
+    isMine,
+    photos,
+    coverIndex: safeCoverIdx,
+    photoCount: photos.length,
+    mediaPath: coverPhoto,
+    thumbUrl: record.mediaType === 'video' ? PAW_MARKER_ICON : coverPhoto,
+    authorName: record.authorName || (isMine ? myName : '言喵街拍友'),
+    authorAvatar: record.authorAvatar || coverPhoto,
+    city,
+    district,
+    spotName,
+    displayDate: formatSnapDate(record.recordedAt),
+    behaviorLabel: record.behavior || '街头偶遇',
+    locationLabel: record.locationLabel || (city ? `${city} · ${spotName}` : spotName),
     nickname: String(record.nickname || '').slice(0, 20)
   };
 }
 
+/**
+ * 智能分层聚合（喵爪聚合 -> 照片缩略图）：
+ * - scale < 10：按城市聚合成「纯喵爪 + 数量」图钉（不冗余显示城市名）
+ * - 10 <= scale < 11.5 且视口内超过 12 只：按片区聚合成「纯喵爪 + 数量」图钉
+ * - scale >= 11.5（或城市内数量 <= 12 时点一下直接到达）：展示拍立得照片缩略图定位
+ */
+function buildLayeredMarkers(records, scale, bounds, pawIconPath) {
+  if (scale < 10) {
+    const cityGroups = new Map();
+    records.forEach((item) => {
+      const key = item.city || '其他';
+      if (!cityGroups.has(key)) cityGroups.set(key, []);
+      cityGroups.get(key).push(item);
+    });
+    const markers = [];
+    let id = 1;
+    cityGroups.forEach((list, city) => {
+      const lat = list.reduce((s, r) => s + Number(r.latitude), 0) / list.length;
+      const lng = list.reduce((s, r) => s + Number(r.longitude), 0) / list.length;
+      markers.push({
+        id: id++,
+        clusterLevel: 'city',
+        clusterCity: city,
+        clusterCount: list.length,
+        clusterRecords: list,
+        pawIcon: pawIconPath,
+        latitude: Number(lat.toFixed(4)),
+        longitude: Number(lng.toFixed(4)),
+        iconPath: pawIconPath,
+        width: 10,
+        height: 10,
+        alpha: 0.01,
+        anchor: { x: 0.5, y: 0.5 },
+        customCallout: { anchorX: 0, anchorY: 0, display: 'ALWAYS' }
+      });
+    });
+    return { level: 'cluster', markers, visibleRecords: records };
+  }
+
+  // 视口裁剪，防止大流量时卡顿
+  let scoped = records;
+  if (bounds && bounds.northeast && bounds.southwest) {
+    const latPad = Math.max(0.06, (bounds.northeast.latitude - bounds.southwest.latitude) * 0.28);
+    const lngPad = Math.max(0.06, (bounds.northeast.longitude - bounds.southwest.longitude) * 0.28);
+    const inView = records.filter((item) => (
+      Number(item.latitude) >= bounds.southwest.latitude - latPad &&
+      Number(item.latitude) <= bounds.northeast.latitude + latPad &&
+      Number(item.longitude) >= bounds.southwest.longitude - lngPad &&
+      Number(item.longitude) <= bounds.northeast.longitude + lngPad
+    ));
+    if (inView.length > 0) scoped = inView;
+  }
+
+  // 仅当超密集（> 12 只）且未放大到街道级时，才显示片区喵爪聚合
+  if (scale < 11.5 && scoped.length > 12) {
+    const distGroups = new Map();
+    scoped.forEach((item) => {
+      const key = `${item.city}|${item.district}`;
+      if (!distGroups.has(key)) distGroups.set(key, []);
+      distGroups.get(key).push(item);
+    });
+    const markers = [];
+    let id = 1;
+    distGroups.forEach((list) => {
+      const lat = list.reduce((s, r) => s + Number(r.latitude), 0) / list.length;
+      const lng = list.reduce((s, r) => s + Number(r.longitude), 0) / list.length;
+      markers.push({
+        id: id++,
+        clusterLevel: 'district',
+        clusterCount: list.length,
+        clusterRecords: list,
+        pawIcon: pawIconPath,
+        latitude: Number(lat.toFixed(4)),
+        longitude: Number(lng.toFixed(4)),
+        iconPath: pawIconPath,
+        width: 10,
+        height: 10,
+        alpha: 0.01,
+        anchor: { x: 0.5, y: 0.5 },
+        customCallout: { anchorX: 0, anchorY: 0, display: 'ALWAYS' }
+      });
+    });
+    return { level: 'cluster', markers, visibleRecords: scoped };
+  }
+
+  // 街拍照片缩略图层（单屏上限 30 只，丝滑流畅）
+  const capped = scoped.slice(0, 30);
+  const markers = capped.map((record, idx) => ({
+    id: idx + 1,
+    clusterLevel: 'photo',
+    recordId: record.id,
+    isMine: record.isMine,
+    thumbUrl: record.thumbUrl,
+    photoCount: record.photoCount,
+    latitude: Number(record.latitude),
+    longitude: Number(record.longitude),
+    iconPath: pawIconPath,
+    width: 12,
+    height: 12,
+    alpha: 0.01,
+    anchor: { x: 0.5, y: 0.5 },
+    customCallout: { anchorX: 0, anchorY: -4, display: 'ALWAYS' }
+  }));
+  return { level: 'photo', markers, visibleRecords: capped };
+}
+
 Page({
   data: {
-    records: [],
+    myName: '言喵星探',
+    myAvatar: '',
+    homeCity: '西安',
+    viewScope: 'all', // 'all' 全服喵迹 | 'mine' 我的足迹
     allRecords: [],
+    filteredRecords: [],
+    visibleRecords: [],
+    myTotalCount: 0,
+    allTotalCount: 0,
+    zoomLevel: 'cluster', // 'cluster' | 'photo'
+    zoomHint: '点击喵爪气泡，一键放大看街拍照片',
     markers: [],
-    markerRecordIds: [],
-    markerIconPath: MAP_ICON,
-    mapCenter: { latitude: 0, longitude: 0 },
-    mapReady: false,
+    polyline: [],
+    markerIconPath: PAW_MARKER_ICON,
+    mapCenter: { latitude: 34.232, longitude: 108.960 },
+    mapScale: 5,
     hasLocation: false,
-    filters: [
-      { key: 'all', label: '全部' },
-      { key: 'month', label: '本月' },
-      { key: 'image', label: '照片' },
-      { key: 'video', label: '视频' }
-    ],
-    activeFilter: 'all',
+    myCoords: null,
+    isMapLoading: false,
+    isLocating: false,
+    selectedRecordId: '',
     selectedRecord: null,
+    detailSwiperIdx: 0,
+    // 抽屉 1：喵迹图鉴（与地图联动）
+    showAtlasDrawer: false,
+    // 抽屉 2：寻喵星探榜
+    showRankModal: false,
+    rankTab: 'all',
+    rankPodium: [],
+    rankOthers: [],
+    myRankItem: null,
+    // 抽屉 3：多图随手街拍快编
+    showSnapComposer: false,
+    snapMoods: SNAP_MOODS,
+    draftPhotos: [],
+    draftCoverIndex: 0,
+    draftMood: '晒太阳',
+    draftNickname: '',
+    draftSpotName: '',
+    draftNote: '',
+    // 快捷改昵称 & 偶遇评论
     showNicknameEditor: false,
     nicknameInput: '',
-    isLocating: false,
+    quickComments: QUICK_COMMENTS,
+    commentInput: '',
     toastText: ''
   },
 
   onLoad() {
+    this.mapCtx = adapter.createMapContext('traceMap', this);
+    this._currentScale = 5;
+    this._currentBounds = null;
+    this._ignoreRegionUntil = 0;
+    this.syncProfile();
     this.preloadMarkerIcon();
-    this.loadRecords();
+    this.loadRecords({ initialFit: true });
     this.locate({ silent: true });
   },
 
   onShow() {
+    this.syncProfile();
     this.loadRecords();
-    if (!this.data.hasLocation && !this.data.isLocating) this.locate({ silent: true });
+  },
+
+  syncProfile() {
+    const profile = storage.getUserProfile ? storage.getUserProfile() : {};
+    this.setData({
+      myName: profile?.nickname || '言喵星探',
+      myAvatar: profile?.avatar || '',
+      homeCity: normalizeCity(profile?.city) || '西安'
+    });
   },
 
   async preloadMarkerIcon() {
     try {
-      const localPath = await adapter.downloadFile(MAP_ICON, { extension: 'png' });
+      const localPath = await adapter.downloadFile(PAW_MARKER_ICON, { extension: 'png' });
       if (localPath) {
         this.setData({ markerIconPath: localPath });
-        this.applyFilter(this.data.activeFilter, this.data.allRecords);
+        this.renderMapLayer({ showLoading: false });
       }
     } catch (error) {
-      // 网络不可用时保留 CDN 地址，页面仍可记录数据。
+      // 保留 CDN 地址
     }
   },
 
-  loadRecords() {
-    const allRecords = storage.getTraceRecords()
-      .filter((record) => record && Number.isFinite(Number(record.latitude)) && Number.isFinite(Number(record.longitude)))
+  loadRecords(options = {}) {
+    const myName = this.data.myName || '言喵星探';
+    const userSaved = (storage.getTraceRecords() || [])
+      .filter((r) => r && !String(r.id || '').startsWith('mock-snap-') && Number.isFinite(Number(r.latitude)) && Number.isFinite(Number(r.longitude)))
+      .map((r) => formatRecord({ ...r, isMine: true }, myName));
+
+    // 用户编辑过 mock 记录的补丁（如修改封面或补拍）也可通过同 id 覆盖
+    const savedIdSet = new Set(userSaved.map((r) => r.id));
+    const communityMocks = buildCommunityMockSnaps(myName)
+      .filter((r) => !savedIdSet.has(r.id))
+      .map((r) => formatRecord(r, myName));
+
+    const commentStore = adapter.storageGet(COMMENTS_STORAGE_KEY, {}) || {};
+    const defaultCommentsMap = buildDefaultCommentsMap();
+
+    const allRecords = [...userSaved, ...communityMocks]
       .sort((a, b) => Number(b.recordedAt || 0) - Number(a.recordedAt || 0))
-      .map(formatRecord);
-    this.setData({ allRecords });
-    this.applyFilter(this.data.activeFilter, allRecords);
-  },
-
-  getFilteredRecords(filterKey, records) {
-    if (filterKey === 'image' || filterKey === 'video') {
-      return records.filter((record) => record.mediaType === filterKey);
-    }
-    if (filterKey === 'month') {
-      const now = new Date();
-      return records.filter((record) => {
-        const date = new Date(record.recordedAt);
-        return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+      .map((item) => {
+        const savedList = Array.isArray(commentStore[item.id]) ? commentStore[item.id] : [];
+        const baseList = Array.isArray(defaultCommentsMap[item.id]) ? defaultCommentsMap[item.id] : [];
+        const comments = [...savedList, ...baseList].map((c) => ({
+          ...c,
+          timeLabel: formatCommentTime(c.createdAt)
+        }));
+        return { ...item, comments, commentCount: comments.length };
       });
-    }
-    return records;
-  },
 
-  applyFilter(filterKey, sourceRecords = this.data.allRecords) {
-    const records = this.getFilteredRecords(filterKey, sourceRecords);
-    const markers = records.map((record, index) => ({
-      id: index + 1,
-      latitude: Number(record.latitude),
-      longitude: Number(record.longitude),
-      iconPath: this.data.markerIconPath,
-      width: 44,
-      height: 44,
-      title: record.locationLabel || '遇见一只喵'
-    }));
-    const latest = records[0];
-    const nextData = {
-      activeFilter: filterKey,
-      records,
-      markers,
-      markerRecordIds: records.map((record) => record.id)
-    };
-    if (latest) {
-      nextData.mapCenter = { latitude: Number(latest.latitude), longitude: Number(latest.longitude) };
-      nextData.mapReady = true;
-    } else if (!this.data.hasLocation) {
-      nextData.mapReady = false;
-    }
+    const myRecords = allRecords.filter((r) => r.isMine);
+    const filteredRecords = this.data.viewScope === 'mine' ? myRecords : allRecords;
+    const selectedRecord = this.data.selectedRecord
+      ? (allRecords.find((r) => r.id === this.data.selectedRecord.id) || this.data.selectedRecord)
+      : null;
+
     this.setData({
-      ...nextData
+      allRecords,
+      filteredRecords,
+      selectedRecord,
+      allTotalCount: allRecords.length,
+      myTotalCount: myRecords.length
+    }, () => {
+      this.renderMapLayer({ showLoading: false });
+      if (options.initialFit) {
+        this.fitAllCities();
+      }
     });
   },
 
-  selectFilter(event) {
-    this.applyFilter(event.currentTarget.dataset.key);
+  switchViewScope(event) {
+    const scope = event.currentTarget.dataset.scope;
+    if (!scope || scope === this.data.viewScope) return;
+    const filteredRecords = scope === 'mine'
+      ? this.data.allRecords.filter((r) => r.isMine)
+      : this.data.allRecords;
+    this.setData({
+      viewScope: scope,
+      filteredRecords,
+      selectedRecordId: ''
+    }, () => {
+      this.renderMapLayer({ showLoading: true });
+      this.showToast(scope === 'mine' ? `仅看我的足迹 · ${filteredRecords.length} 只` : `全服喵迹 · ${filteredRecords.length} 只`);
+    });
   },
 
-  async startRecord() {
-    if (!this.data.hasLocation) {
-      await this.locate();
-      if (!this.data.hasLocation) return;
+  renderMapLayer(options = {}) {
+    const showLoading = options.showLoading !== false;
+    const scale = Number(this._currentScale || this.data.mapScale || 5);
+    const records = this.data.filteredRecords || [];
+
+    const run = () => {
+      const { level, markers, visibleRecords } = buildLayeredMarkers(
+        records,
+        scale,
+        this._currentBounds,
+        this.data.markerIconPath
+      );
+
+      let polyline = [];
+      if (this.data.viewScope === 'mine' && markers.length >= 2 && level === 'cluster') {
+        polyline = [{
+          points: markers.map((m) => ({ latitude: m.latitude, longitude: m.longitude })),
+          color: '#F66E9CAA',
+          width: 3,
+          dottedLine: true,
+          arrowLine: true
+        }];
+      }
+
+      const zoomHint = level === 'cluster'
+        ? `记录城市街角的每一次喵影相逢 · 点击图标放大`
+        : `当前视野发现 ${visibleRecords.length} 只喵星人 · 点照片看详情与留言`;
+
+      this.setData({
+        zoomLevel: level,
+        zoomHint,
+        markers,
+        polyline,
+        visibleRecords,
+        isMapLoading: false
+      });
+    };
+
+    clearTimeout(this._layerTimer);
+    if (showLoading) {
+      this.setData({ isMapLoading: true });
+      this._layerTimer = setTimeout(run, 140);
+    } else {
+      run();
     }
-    const result = await adapter.showActionSheet(['拍照并记录', '拍视频并记录', '从相册选照片', '从相册选视频']).catch(() => null);
-    if (!result) return;
-    const actions = [
-      () => this.recordPhoto('camera'),
-      () => this.recordVideo('camera'),
-      () => this.recordPhoto('album'),
-      () => this.recordVideo('album')
-    ];
-    if (actions[result.tapIndex]) return actions[result.tapIndex]();
   },
 
-  async recordPhoto(sourceType) {
-    try {
-      const path = await adapter.chooseImage([sourceType]);
-      if (path) await this.saveMediaRecord('image', path);
-    } catch (error) {
-      if (!adapter.isCancel(error)) this.showToast('没有读取到照片，请重试');
+  onRegionChange(event) {
+    if (event?.type !== 'end') return;
+    if (Date.now() < this._ignoreRegionUntil) return;
+    if (!this.mapCtx) {
+      this.renderMapLayer({ showLoading: true });
+      return;
     }
+    this.mapCtx.getScale({
+      success: (scaleRes) => {
+        const nextScale = Number(scaleRes?.scale || this._currentScale || 5);
+        this._currentScale = nextScale;
+        this.mapCtx.getRegion({
+          success: (regionRes) => {
+            this._currentBounds = regionRes || null;
+            this.renderMapLayer({ showLoading: true });
+          },
+          fail: () => this.renderMapLayer({ showLoading: true })
+        });
+      },
+      fail: () => this.renderMapLayer({ showLoading: true })
+    });
   },
 
-  async recordVideo(sourceType) {
-    try {
-      const file = await adapter.chooseVideo({ sourceType: [sourceType], maxDuration: 30 });
-      if (file?.path) await this.saveMediaRecord('video', file.path);
-    } catch (error) {
-      if (!adapter.isCancel(error)) this.showToast('没有读取到视频，请重试');
+  zoomIn() {
+    const cur = Number(this._currentScale || this.data.mapScale || 5);
+    const next = cur < 11.5 ? 12.8 : Math.min(18, cur + 1.8);
+    this._currentScale = next;
+    this._ignoreRegionUntil = Date.now() + 650;
+    this.setData({ mapScale: next }, () => this.renderMapLayer({ showLoading: true }));
+  },
+
+  zoomOut() {
+    const cur = Number(this._currentScale || this.data.mapScale || 5);
+    const next = cur >= 11.5 ? 5.5 : Math.max(4, cur - 1.5);
+    this._currentScale = next;
+    this._ignoreRegionUntil = Date.now() + 650;
+    if (next < 10) this._currentBounds = null;
+    this.setData({ mapScale: next }, () => this.renderMapLayer({ showLoading: true }));
+  },
+
+  fitAllCities() {
+    this._currentScale = 5;
+    this._currentBounds = null;
+    this._ignoreRegionUntil = Date.now() + 650;
+    this.setData({
+      mapCenter: { latitude: 34.232, longitude: 108.960 },
+      mapScale: 5
+    }, () => this.renderMapLayer({ showLoading: false }));
+  },
+
+  /** 点击喵爪聚合：一键直达街拍照片层级（无需反复点多次！） */
+  onMarkerTap(event) {
+    const markerId = Number(event?.detail?.markerId);
+    const marker = (this.data.markers || []).find((m) => m.id === markerId);
+    if (!marker) return;
+
+    if (marker.clusterLevel === 'city' || marker.clusterLevel === 'district') {
+      const list = marker.clusterRecords || [];
+      const targetScale = marker.clusterLevel === 'city' && list.length > 12 ? 10.8 : 12.8;
+      this._currentScale = targetScale;
+      this._currentBounds = null;
+      this._ignoreRegionUntil = Date.now() + 700;
+
+      this.setData({
+        mapCenter: { latitude: marker.latitude, longitude: marker.longitude },
+        mapScale: targetScale
+      }, () => {
+        this.renderMapLayer({ showLoading: true });
+        if (this.mapCtx && list.length >= 2 && targetScale >= 12) {
+          try {
+            this.mapCtx.includePoints({
+              points: list.map((r) => ({ latitude: Number(r.latitude), longitude: Number(r.longitude) })),
+              padding: [130, 70, 180, 70]
+            });
+          } catch (e) { /* 忽略 */ }
+        }
+      });
+      return;
+    }
+
+    const record = this.data.allRecords.find((item) => item.id === marker.recordId);
+    if (record) {
+      this.setData({
+        selectedRecordId: record.id,
+        selectedRecord: record,
+        detailSwiperIdx: record.coverIndex || 0,
+        mapCenter: { latitude: Number(record.latitude), longitude: Number(record.longitude) }
+      });
     }
   },
 
@@ -171,54 +771,352 @@ Page({
     this.setData({ isLocating: true });
     try {
       const location = await adapter.getLocation({ type: 'gcj02' });
-      this.setData({
-        hasLocation: true,
-        mapReady: true,
-        mapCenter: { latitude: Number(location.latitude), longitude: Number(location.longitude) }
-      });
-      if (!silent) this.showToast('已定位，展示位置会自动模糊');
+      const coords = { latitude: Number(location.latitude), longitude: Number(location.longitude) };
+      this.setData({ hasLocation: true, myCoords: coords });
+      if (!silent) {
+        this._currentScale = 13.5;
+        this._currentBounds = null;
+        this._ignoreRegionUntil = Date.now() + 700;
+        this.setData({ mapCenter: coords, mapScale: 13.5 }, () => this.renderMapLayer({ showLoading: true }));
+        this.showToast('已定位到附近街拍视角');
+      }
     } catch (error) {
       if (silent) return;
-      const result = await adapter.showModal({ title: '需要定位权限', content: '开启定位后，才能把这次遇见标记到喵迹地图。', confirmText: '去开启', cancelText: '暂不开启' }).catch(() => null);
-      if (result?.confirm) adapter.openSetting().catch(() => {});
+      const homeRecord = this.data.allRecords.find((r) => r.city === this.data.homeCity) || this.data.allRecords[0];
+      if (homeRecord) {
+        this._currentScale = 12.8;
+        this._currentBounds = null;
+        this._ignoreRegionUntil = Date.now() + 700;
+        this.setData({
+          mapCenter: { latitude: Number(homeRecord.latitude), longitude: Number(homeRecord.longitude) },
+          mapScale: 12.8
+        }, () => this.renderMapLayer({ showLoading: true }));
+        this.showToast(`已切至「${this.data.homeCity}」附近街拍`);
+      }
     } finally {
       this.setData({ isLocating: false });
     }
   },
 
-  async saveMediaRecord(mediaType, mediaPath) {
-    if (!this.data.hasLocation || !this.data.mapCenter?.latitude || !this.data.mapCenter?.longitude) {
-      this.showToast('定位失败，请稍后重试');
-      return;
-    }
+  /* ==================== 喵迹图鉴（地图联动抽屉） ==================== */
+
+  openAtlasDrawer() {
+    this.setData({ showAtlasDrawer: true });
+  },
+
+  closeAtlasDrawer() {
+    this.setData({ showAtlasDrawer: false });
+  },
+
+  openRecordFromAtlas(event) {
+    const recordId = event.currentTarget.dataset.id;
+    const record = this.data.allRecords.find((item) => item.id === recordId);
+    if (!record) return;
+    this._currentScale = 14.5;
+    this._currentBounds = null;
+    this._ignoreRegionUntil = Date.now() + 700;
+    this.setData({
+      showAtlasDrawer: false,
+      selectedRecordId: record.id,
+      selectedRecord: record,
+      detailSwiperIdx: record.coverIndex || 0,
+      mapCenter: { latitude: Number(record.latitude), longitude: Number(record.longitude) },
+      mapScale: 14.5
+    }, () => this.renderMapLayer({ showLoading: false }));
+  },
+
+  /* ==================== 寻喵星探榜 ==================== */
+
+  openRankModal() {
+    this.refreshLeaderboard(this.data.rankTab);
+    this.setData({ showRankModal: true });
+  },
+
+  closeRankModal() {
+    this.setData({ showRankModal: false });
+  },
+
+  switchRankTab(event) {
+    const tab = event.currentTarget.dataset.tab;
+    if (!tab || tab === this.data.rankTab) return;
+    this.refreshLeaderboard(tab);
+  },
+
+  refreshLeaderboard(tabKey = 'all') {
+    const myRecords = this.data.allRecords.filter((r) => r.isMine);
+    const myCities = new Set(myRecords.map((r) => r.city).filter(Boolean)).size;
+    const { podium, others, myRankItem } = buildLeaderboard(
+      tabKey,
+      this.data.myName,
+      this.data.myAvatar,
+      this.data.homeCity,
+      myRecords.length,
+      myCities
+    );
+    this.setData({ rankTab: tabKey, rankPodium: podium, rankOthers: others, myRankItem });
+  },
+
+  snapFromRank() {
+    this.setData({ showRankModal: false });
+    this.startSnap();
+  },
+
+  /* ==================== 多图随手街拍 + 自选地图标记封面 ==================== */
+
+  async startSnap() {
+    const result = await adapter.showActionSheet([
+      '现场拍一张（可连拍多张）',
+      '从相册多选街拍照片'
+    ]).catch(() => null);
+    if (!result) return;
+    if (result.tapIndex === 0) return this.pickSnapImages('camera', 1, true);
+    if (result.tapIndex === 1) return this.pickSnapImages('album', 9, true);
+  },
+
+  async pickSnapImages(sourceType, count, isNewComposer) {
     try {
-      const now = Date.now();
-      const record = {
-        id: `trace-${now}-${Math.random().toString(36).slice(2, 8)}`,
-        mediaType,
-        mediaPath,
-        latitude: blurCoordinate(this.data.mapCenter.latitude),
-        longitude: blurCoordinate(this.data.mapCenter.longitude),
-        locationLabel: '当前位置附近',
-        nickname: '',
-        behavior: '随手遇见',
-        note: '',
-        visibility: 'private',
-        recordedAt: now,
-        createdAt: now
-      };
-      storage.saveTraceRecords([record, ...storage.getTraceRecords()].slice(0, 200));
-      this.loadRecords();
-      this.showToast('已把这次遇见留在地图上');
+      const files = adapter.chooseImages
+        ? await adapter.chooseImages({ count, sourceType: [sourceType] })
+        : [await adapter.chooseImage([sourceType])];
+      const valid = (Array.isArray(files) ? files : [files]).filter(Boolean);
+      if (!valid.length) return;
+
+      if (isNewComposer) {
+        if (!this.data.hasLocation && !this.data.isLocating) this.locate({ silent: true });
+        this.setData({
+          showSnapComposer: true,
+          draftPhotos: valid.slice(0, 9),
+          draftCoverIndex: 0,
+          draftMood: '晒太阳',
+          draftNickname: '',
+          draftSpotName: '',
+          draftNote: ''
+        });
+      } else {
+        const merged = [...this.data.draftPhotos, ...valid].slice(0, 9);
+        this.setData({ draftPhotos: merged });
+      }
     } catch (error) {
-      this.showToast(error.message || '保存失败，请重试');
+      if (!adapter.isCancel(error)) this.showToast('未获取到照片，请重试');
     }
   },
 
-  stopTap() {},
+  async addMoreDraftPhotos() {
+    const remain = Math.max(0, 9 - this.data.draftPhotos.length);
+    if (remain <= 0) {
+      this.showToast('每只喵最多添加 9 张街拍照片');
+      return;
+    }
+    const result = await adapter.showActionSheet(['继续拍一张', '从相册补充']).catch(() => null);
+    if (!result) return;
+    if (result.tapIndex === 0) return this.pickSnapImages('camera', 1, false);
+    if (result.tapIndex === 1) return this.pickSnapImages('album', remain, false);
+  },
+
+  selectDraftCover(event) {
+    const idx = Number(event.currentTarget.dataset.index);
+    if (Number.isFinite(idx) && idx >= 0 && idx < this.data.draftPhotos.length) {
+      this.setData({ draftCoverIndex: idx });
+      this.showToast('已设为地图标记封面');
+    }
+  },
+
+  removeDraftPhoto(event) {
+    const idx = Number(event.currentTarget.dataset.index);
+    const next = this.data.draftPhotos.filter((_, i) => i !== idx);
+    if (!next.length) {
+      this.setData({ showSnapComposer: false, draftPhotos: [], draftCoverIndex: 0 });
+      return;
+    }
+    const nextCover = Math.min(this.data.draftCoverIndex, next.length - 1);
+    this.setData({ draftPhotos: next, draftCoverIndex: nextCover });
+  },
+
+  closeSnapComposer() {
+    this.setData({ showSnapComposer: false });
+  },
+
+  selectDraftMood(event) {
+    const mood = event.currentTarget.dataset.label;
+    if (mood) this.setData({ draftMood: mood });
+  },
+
+  onDraftInput(event) {
+    const field = event.currentTarget.dataset.field;
+    if (field) this.setData({ [field]: event.detail.value || '' });
+  },
+
+  saveSnapRecord() {
+    const photos = this.data.draftPhotos || [];
+    if (!photos.length) return;
+    const coords = this.data.myCoords || this.data.mapCenter || { latitude: 34.232, longitude: 108.960 };
+    const city = this.data.homeCity || '西安';
+    const spotName = String(this.data.draftSpotName || '').trim() || '街头偶遇点';
+    const nickname = String(this.data.draftNickname || '').trim().slice(0, 20);
+    const note = String(this.data.draftNote || '').trim().slice(0, 80);
+    const now = Date.now();
+    const coverIndex = Math.min(Math.max(0, this.data.draftCoverIndex), photos.length - 1);
+
+    const record = {
+      id: `trace-${now}-${Math.random().toString(36).slice(2, 8)}`,
+      isMine: true,
+      authorName: this.data.myName,
+      authorAvatar: this.data.myAvatar,
+      city,
+      district: `${city}市区`,
+      spotName,
+      locationLabel: `${city} · ${spotName}`,
+      latitude: blurCoordinate(coords.latitude),
+      longitude: blurCoordinate(coords.longitude),
+      mediaType: 'image',
+      photos,
+      coverIndex,
+      mediaPath: photos[coverIndex],
+      nickname,
+      behavior: this.data.draftMood || '晒太阳',
+      note,
+      visibility: 'public',
+      recordedAt: now,
+      createdAt: now
+    };
+
+    const existing = (storage.getTraceRecords() || []).filter((r) => !String(r?.id || '').startsWith('mock-snap-'));
+    storage.saveTraceRecords([record, ...existing].slice(0, 200));
+
+    this._currentScale = 14.5;
+    this._currentBounds = null;
+    this._ignoreRegionUntil = Date.now() + 700;
+    this.setData({
+      showSnapComposer: false,
+      selectedRecordId: record.id,
+      mapCenter: { latitude: record.latitude, longitude: record.longitude },
+      mapScale: 14.5
+    });
+    this.loadRecords();
+    this.showToast(`已钉在地图上（${photos.length}张）· 星探榜 +1`);
+  },
+
+  /* ==================== 明信片多图浏览、切换封面与补拍 ==================== */
+
+  onDetailSwiperChange(event) {
+    this.setData({ detailSwiperIdx: Number(event?.detail?.current || 0) });
+  },
+
+  jumpDetailPhoto(event) {
+    const idx = Number(event.currentTarget.dataset.index);
+    if (Number.isFinite(idx)) this.setData({ detailSwiperIdx: idx });
+  },
+
+  persistRecordPatch(record, patch) {
+    const merged = { ...record, ...patch };
+    const existing = (storage.getTraceRecords() || []).filter((r) => r.id !== record.id && !String(r?.id || '').startsWith('mock-snap-'));
+    storage.saveTraceRecords([merged, ...existing].slice(0, 200));
+    const formatted = formatRecord(merged, this.data.myName);
+    this.setData({ selectedRecord: formatted });
+    this.loadRecords();
+  },
+
+  setCurrentPhotoAsMapCover() {
+    const record = this.data.selectedRecord;
+    if (!record || !record.isMine) return;
+    const idx = this.data.detailSwiperIdx;
+    if (idx === record.coverIndex) return;
+    this.persistRecordPatch(record, { coverIndex: idx, mediaPath: record.photos[idx] });
+    this.showToast('已更新为地图标记封面');
+  },
+
+  async appendPhotosToRecord() {
+    const record = this.data.selectedRecord;
+    if (!record || !record.isMine) return;
+    const remain = Math.max(0, 9 - (record.photos?.length || 0));
+    if (remain <= 0) {
+      this.showToast('最多保存 9 张街拍照片');
+      return;
+    }
+    const result = await adapter.showActionSheet(['再拍一张', '从相册补充']).catch(() => null);
+    if (!result) return;
+    try {
+      const sourceType = result.tapIndex === 0 ? 'camera' : 'album';
+      const files = adapter.chooseImages
+        ? await adapter.chooseImages({ count: result.tapIndex === 0 ? 1 : remain, sourceType: [sourceType] })
+        : [await adapter.chooseImage([sourceType])];
+      const valid = (Array.isArray(files) ? files : [files]).filter(Boolean);
+      if (!valid.length) return;
+      const nextPhotos = [...(record.photos || []), ...valid].slice(0, 9);
+      this.persistRecordPatch(record, { photos: nextPhotos });
+      this.setData({ detailSwiperIdx: nextPhotos.length - 1 });
+      this.showToast(`已补充 ${valid.length} 张照片`);
+    } catch (error) {
+      if (!adapter.isCancel(error)) this.showToast('未获取到照片，请重试');
+    }
+  },
+
+  focusSelectedOnMap() {
+    const record = this.data.selectedRecord;
+    if (!record) return;
+    this._currentScale = 15.5;
+    this._currentBounds = null;
+    this._ignoreRegionUntil = Date.now() + 700;
+    this.setData({
+      selectedRecord: null,
+      showNicknameEditor: false,
+      mapCenter: { latitude: Number(record.latitude), longitude: Number(record.longitude) },
+      mapScale: 15.5
+    }, () => this.renderMapLayer({ showLoading: false }));
+    this.showToast(`已聚焦「${record.spotName}」`);
+  },
+
+  closeDetail() {
+    this.setData({ selectedRecord: null, showNicknameEditor: false, commentInput: '' });
+  },
+
+  onCommentInput(event) {
+    this.setData({ commentInput: String(event.detail.value || '').slice(0, 80) });
+  },
+
+  pickQuickComment(event) {
+    const text = event.currentTarget.dataset.text || '';
+    if (!text) return;
+    this.setData({ commentInput: text }, () => this.submitComment());
+  },
+
+  submitComment() {
+    const record = this.data.selectedRecord;
+    const content = String(this.data.commentInput || '').trim();
+    if (!record || !content) {
+      this.showToast('写一句偶遇留言再发送吧');
+      return;
+    }
+    const store = adapter.storageGet(COMMENTS_STORAGE_KEY, {}) || {};
+    const prev = Array.isArray(store[record.id]) ? store[record.id] : [];
+    const nextComment = {
+      id: `cm-u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      isMine: true,
+      authorName: this.data.myName || '言喵星探',
+      authorAvatar: this.data.myAvatar || PAW_MARKER_ICON,
+      content,
+      createdAt: Date.now()
+    };
+    store[record.id] = [nextComment, ...prev].slice(0, 60);
+    adapter.storageSet(COMMENTS_STORAGE_KEY, store);
+    this.setData({ commentInput: '' });
+    this.loadRecords();
+    this.showToast('留言已发布');
+  },
+
+  previewRecordMedia() {
+    const record = this.data.selectedRecord;
+    if (!record?.photos?.length) return;
+    const current = record.photos[this.data.detailSwiperIdx] || record.photos[0];
+    adapter.previewImage(current, record.photos).catch(() => {});
+  },
 
   openNicknameEditor() {
-    this.setData({ showNicknameEditor: true, nicknameInput: this.data.selectedRecord?.nickname || '' });
+    if (!this.data.selectedRecord?.isMine) return;
+    this.setData({
+      showNicknameEditor: true,
+      nicknameInput: this.data.selectedRecord?.nickname || ''
+    });
   },
 
   closeNicknameEditor() {
@@ -231,49 +1129,30 @@ Page({
 
   saveNickname() {
     const record = this.data.selectedRecord;
-    if (!record) return;
+    if (!record || !record.isMine) return;
     const nickname = String(this.data.nicknameInput || '').trim().slice(0, 20);
-    const records = storage.getTraceRecords().map((item) => item.id === record.id ? { ...item, nickname } : item);
-    storage.saveTraceRecords(records);
-    const updated = records.find((item) => item.id === record.id);
-    this.setData({ selectedRecord: updated ? formatRecord(updated) : record, showNicknameEditor: false });
-    this.loadRecords();
-    this.showToast(nickname ? `已记住“${nickname}”` : '已清除这条喵的外号');
-  },
-
-  onMarkerTap(event) {
-    const markerId = Number(event.detail.markerId);
-    const recordId = this.data.markerRecordIds[markerId - 1];
-    const record = this.data.allRecords.find((item) => item.id === recordId);
-    if (record) this.setData({ selectedRecord: record });
-  },
-
-  openRecord(event) {
-    const recordId = event.currentTarget.dataset.id;
-    const record = this.data.allRecords.find((item) => item.id === recordId);
-    if (record) this.setData({ selectedRecord: record });
-  },
-
-  closeDetail() {
-    this.setData({ selectedRecord: null, showNicknameEditor: false });
-  },
-
-  previewRecordMedia() {
-    const record = this.data.selectedRecord;
-    if (!record?.mediaPath || record.mediaType !== 'image') return;
-    adapter.previewImage(record.mediaPath).catch(() => {});
+    this.persistRecordPatch(record, { nickname });
+    this.setData({ showNicknameEditor: false });
+    this.showToast(nickname ? `已记住「${nickname}」` : '已清除昵称');
   },
 
   async deleteRecord() {
     const record = this.data.selectedRecord;
-    if (!record) return;
-    const result = await adapter.showModal({ title: '删除这条喵迹？', content: '删除后，这条记录会从你的个人地图移除。', confirmText: '删除', cancelText: '保留' }).catch(() => null);
+    if (!record || !record.isMine) return;
+    const result = await adapter.showModal({
+      title: '移除这条喵迹？',
+      content: '移除后，这张照片坐标会从地图上消失。',
+      confirmText: '移除',
+      cancelText: '保留'
+    }).catch(() => null);
     if (!result?.confirm) return;
-    storage.saveTraceRecords(storage.getTraceRecords().filter((item) => item.id !== record.id));
-    this.setData({ selectedRecord: null, showNicknameEditor: false });
+    storage.saveTraceRecords((storage.getTraceRecords() || []).filter((item) => item.id !== record.id));
+    this.setData({ selectedRecord: null, selectedRecordId: '', showNicknameEditor: false });
     this.loadRecords();
-    this.showToast('已删除这条喵迹');
+    this.showToast('已移除这条喵迹');
   },
+
+  stopTap() {},
 
   showToast(text) {
     clearTimeout(this.toastTimer);
@@ -283,5 +1162,6 @@ Page({
 
   onUnload() {
     clearTimeout(this.toastTimer);
+    clearTimeout(this._layerTimer);
   }
 });
