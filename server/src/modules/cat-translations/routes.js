@@ -2,21 +2,125 @@ import crypto from 'node:crypto';
 import { config } from '../../config.js';
 import { query } from '../../db/pool.js';
 import { ok, errors } from '../../lib/errors.js';
+import { fetchBuffer } from '../../lib/http.js';
 import { chatCompletion } from '../../services/ai/chat.js';
 import { resolveAssetUrls } from '../../services/assets.js';
+import { signGetUrl } from '../../services/storage/index.js';
+import { analyzeCatAudioBuffer } from '../../services/cat-audio-analysis.js';
+import { extractCatVideoFeatures } from '../../services/cat-video-analysis.js';
 
-const PREFERRED_MODELS = ['deepseek-v4.1-flash', 'qwen4-max', 'kimi-k3', 'hy4-flash', 'tt-6-luna'];
+const VISION_MODELS = ['qwen4-max', 'kimi-k3', 'hy4-flash', 'tt-6-luna'];
+const TEXT_MODELS = ['hy4-flash', 'deepseek-v4.1-flash', 'qwen4-max', 'kimi-k3', 'tt-6-luna'];
 
-function pickTranslationModel() {
+function pickModels(preferred) {
   const configured = config.ai.chat.models || [];
-  for (const id of PREFERRED_MODELS) {
-    if (configured.some((m) => m.id === id)) return id;
+  const picked = [];
+  for (const id of preferred) {
+    if (configured.some((m) => m.id === id)) picked.push(id);
   }
-  return configured[0]?.id || 'deepseek-v4.1-flash';
+  if (!picked.length && configured[0]?.id) picked.push(configured[0].id);
+  return picked.length ? picked.slice(0, 2) : [preferred[0]];
 }
 
-function fallbackResult({ catName = '小猫咪', kind = 'image', clues = [] }) {
+function fallbackResult({ catName = '小猫咪', kind = 'image', clues = [], acoustic = null }) {
   const clueText = clues.length ? clues.join('、') : (kind === 'audio' ? '轻柔叫声' : '放松观察');
+  if (kind === 'audio' && acoustic) {
+    if (!acoustic.hasVocalization) {
+      return {
+        mode: 'fallback',
+        source: 'fallback',
+        quote: '嘘……周围有点吵或者我刚才没大声叫，凑近一点再录一次吧～',
+        title: '声音偏轻待重录',
+        mood: '安静观察',
+        moodEmoji: '😺',
+        confidence: 72,
+        summary: `这段 ${acoustic.totalDurationSec} 秒录音中的有效猫叫声偏弱，${catName}此刻可能只是轻哼或处于安静观望状态。`,
+        signals: [
+          { label: '声学检测', value: `录音 ${acoustic.totalDurationSec} 秒 · 有效叫声较微弱` },
+          { label: '当前情绪', value: '相对平静，暂未发出强烈诉求' },
+          { label: '建议操作', value: '凑近猫咪一点重新录制，或勾选下方现场动作线索' }
+        ],
+        suggestion: '把手机靠近它 30–50 厘米再录一声清晰喵叫，配合勾选尾巴/耳朵动作线索解读会更准。',
+        disclaimer: '本解读由 AI 结合生物声学特征趣味生成，不替代专业兽医诊断。'
+      };
+    }
+    if (acoustic.hissScore >= 0.4) {
+      return {
+        mode: 'fallback',
+        source: 'fallback',
+        quote: '先别突然靠近我！让我自己待两分钟缓一缓！',
+        title: '警觉防备警告',
+        mood: '紧张防备',
+        moodEmoji: '🙀',
+        confidence: 87,
+        summary: `录音中检测到明显高频气声/嘶声特征（主频约 ${acoustic.meanPitchHz || '中低'} Hz），${catName}正在通过声音提醒你保持安全距离。`,
+        signals: [
+          { label: '声学特征', value: `共 ${acoustic.segmentCount} 段发声 · 含高频气声/嘶声` },
+          { label: '当前情绪', value: '警惕、略带压力或防备' },
+          { label: '核心诉求', value: '需要安静空间与缓冲距离' }
+        ],
+        suggestion: '放慢动作不要直视或强行抱它，后退半步轻声安抚，等它耳朵回正后再互动。',
+        disclaimer: '本解读由 AI 结合生物声学特征趣味生成，不替代专业兽医诊断。'
+      };
+    }
+    if (acoustic.purrScore >= 0.45) {
+      return {
+        mode: 'fallback',
+        source: 'fallback',
+        quote: '呼噜呼噜～现在超舒服的，继续摸摸我下巴别停呀～',
+        title: '安心呼噜享受中',
+        mood: '放松惬意',
+        moodEmoji: '😻',
+        confidence: 90,
+        summary: `录音捕捉到明显的低频呼噜震动（呼噜指数 ${Math.round(acoustic.purrScore * 100)}%），${catName}此刻非常信任你、安全感满满。`,
+        signals: [
+          { label: '声学特征', value: `低频呼噜韵律 · 有效发声 ${acoustic.activeDurationSec} 秒` },
+          { label: '当前情绪', value: '极度放松、满足且依恋你' },
+          { label: '核心诉求', value: '希望保持现在的温柔抚摸与陪伴' }
+        ],
+        suggestion: '顺着毛发轻挠它的下巴或耳后，并对它缓慢眨眼回应这份信任。',
+        disclaimer: '本解读由 AI 结合生物声学特征趣味生成，不替代专业兽医诊断。'
+      };
+    }
+    if (acoustic.pitchRegister === 'low') {
+      return {
+        mode: 'fallback',
+        source: 'fallback',
+        quote: '喂，我已经叫你好几声啦，快过来看看我到底想要什么嘛！',
+        title: '低沉催促表达',
+        mood: '有点急切',
+        moodEmoji: '😾',
+        confidence: 85,
+        summary: `检测到 ${acoustic.segmentCount} 段偏低沉的叫声（主频约 ${acoustic.meanPitchHz} Hz），${catName}正在认真向你表达某种明确诉求或轻微不满。`,
+        signals: [
+          { label: '声学特征', value: `低频约 ${acoustic.meanPitchHz} Hz · 共 ${acoustic.segmentCount} 段发声` },
+          { label: '当前情绪', value: '专注表达诉求，带有一点催促' },
+          { label: '核心诉求', value: '检查饭碗、水盆、猫砂盆或房门是否关着' }
+        ],
+        suggestion: '顺着它的视线检查一下食碗、饮水或想去的地方，轻声回应它安抚情绪。',
+        disclaimer: '本解读由 AI 结合生物声学特征趣味生成，不替代专业兽医诊断。'
+      };
+    }
+    if (acoustic.pitchRegister === 'high' || acoustic.pitchContour === 'rising') {
+      return {
+        mode: 'fallback',
+        source: 'fallback',
+        quote: '咪呀～快看我快看我！是不是要开饭或者陪我玩啦？',
+        title: '清亮撒娇呼唤',
+        mood: '期待互动',
+        moodEmoji: '😻',
+        confidence: 88,
+        summary: `录音捕捉到 ${acoustic.segmentCount} 段清亮${acoustic.pitchContour === 'rising' ? '且尾音上扬' : ''}的叫声（主频约 ${acoustic.meanPitchHz} Hz），${catName}正积极向你撒娇求关注。`,
+        signals: [
+          { label: '声学特征', value: `主频 ${acoustic.meanPitchHz} Hz · ${acoustic.segmentCount} 段发声（${acoustic.activeDurationSec} 秒）` },
+          { label: '当前情绪', value: '开心、充满期待、亲近意愿高' },
+          { label: '核心诉求', value: '想让你摸摸它、拿逗猫棒陪玩或给颗冻干' }
+        ],
+        suggestion: '立刻用轻柔偏高的声音唤它的名字回应，顺手摸摸头或给一小颗奖励零食。',
+        disclaimer: '本解读由 AI 结合生物声学特征趣味生成，不替代专业兽医诊断。'
+      };
+    }
+  }
   return {
     mode: 'fallback',
     source: 'fallback',
@@ -131,11 +235,12 @@ export default async function catTranslationRoutes(app) {
     async (request) => {
       const { catId, assetId, kind = 'video', clues = [], note = '' } = request.body;
       let signedMediaUrl = null;
+      let acoustic = null;
 
       if (kind !== 'clues') {
         if (!assetId) throw errors.badRequest('请先上传照片、视频或录音，或选择现场行为线索');
         const asset = await query(
-          `select id, mime, status from asset where id = $1 and owner_user_id = $2`,
+          `select id, object_key, mime, status from asset where id = $1 and owner_user_id = $2`,
           [assetId, request.user.id]
         );
         if (!asset.rows.length || asset.rows[0].status !== 'ready') {
@@ -152,6 +257,33 @@ export default async function catTranslationRoutes(app) {
         if (kind === 'image') {
           const urlMap = await resolveAssetUrls([assetId]);
           signedMediaUrl = urlMap.get(assetId) || null;
+        } else if (kind === 'audio') {
+          try {
+            const audioUrl = await signGetUrl(asset.rows[0].object_key);
+            const downloaded = await fetchBuffer(audioUrl, {
+              timeoutMs: 15000,
+              maxBytes: 10 * 1024 * 1024
+            });
+            acoustic = await analyzeCatAudioBuffer(downloaded.buffer);
+          } catch (err) {
+            request.log.warn({ err, assetId }, '猫叫录音真实声学分析失败，降级为纯文本线索翻译');
+            acoustic = null;
+          }
+        } else if (kind === 'video') {
+          try {
+            const videoUrl = await signGetUrl(asset.rows[0].object_key);
+            const downloaded = await fetchBuffer(videoUrl, {
+              timeoutMs: 20000,
+              maxBytes: 30 * 1024 * 1024
+            });
+            const extracted = await extractCatVideoFeatures(downloaded.buffer);
+            signedMediaUrl = extracted.frameDataUrl || null;
+            acoustic = extracted.acoustic || null;
+          } catch (err) {
+            request.log.warn({ err, assetId }, '短视频抽帧/抽音轨失败，降级为文本线索翻译');
+            signedMediaUrl = null;
+            acoustic = null;
+          }
         }
       }
 
@@ -180,58 +312,97 @@ export default async function catTranslationRoutes(app) {
         catInfo.breed ? `品种：${catInfo.breed}` : '',
         catInfo.personality ? `平时性格：${catInfo.personality}` : '',
         catInfo.traits.length ? `性格标签：${catInfo.traits.join('、')}` : '',
+        acoustic?.summaryLines?.length
+          ? `真实录音生物声学分析结果：\n${acoustic.summaryLines.map((line) => `- ${line}`).join('\n')}`
+          : '',
         cleanClues.length ? `现场观察到的动作/声音线索：${cleanClues.join('、')}` : '',
         cleanNote ? `铲屎官补充场景：${cleanNote}` : '',
-        '请根据以上信息（以及附带的画面，如有），翻译这只小猫咪此刻的心声，只返回 JSON。'
+        acoustic && !acoustic.hasVocalization
+          ? '注意：录音中猫叫声很微弱，请在解读中诚实温和地提示声音偏轻，并优先结合现场线索判断。'
+          : '',
+        '请根据以上信息（以及附带的声学特征或画面，如有），翻译这只小猫咪此刻的心声，只返回 JSON。'
       ].filter(Boolean).join('\n');
 
-      const model = pickTranslationModel();
+      const visionCandidates = pickModels(VISION_MODELS);
+      const textCandidates = pickModels(TEXT_MODELS);
       const systemPrompt = buildSystemPrompt();
       let result = null;
+      let usedModel = textCandidates[0];
 
-      // 如果是照片且拿到签名地址，先尝试多模态视觉输入；若上游模型不支持图片则自动降级为纯文本推演
-      if (kind === 'image' && signedMediaUrl) {
-        try {
-          const visionRes = await chatCompletion({
-            model,
-            systemPrompt,
-            maxTokens: 1400,
-            messages: [
-              {
-                role: 'user',
-                content: [
-                  { type: 'text', text: promptLines },
-                  { type: 'image_url', image_url: { url: signedMediaUrl } }
-                ]
-              }
-            ]
-          });
-          result = parseAiResult(visionRes.content, { catName: catInfo.name, kind, clues: cleanClues });
-        } catch (err) {
-          request.log.warn({ err }, '多模态视觉猫语翻译降级为文本推演');
+      // 照片或视频关键帧：优先使用支持视觉的多模态模型，单次 12s 超时 + 自动切换备用视觉模型
+      if ((kind === 'image' || kind === 'video') && signedMediaUrl) {
+        for (const model of visionCandidates) {
+          usedModel = model;
+          try {
+            const visionRes = await chatCompletion({
+              model,
+              systemPrompt,
+              maxTokens: 560,
+              timeoutMs: 12000,
+              messages: [
+                {
+                  role: 'user',
+                  content: [
+                    { type: 'text', text: promptLines },
+                    { type: 'image_url', image_url: { url: signedMediaUrl } }
+                  ]
+                }
+              ]
+            });
+            result = parseAiResult(visionRes.content, { catName: catInfo.name, kind, clues: cleanClues, acoustic });
+            break;
+          } catch (err) {
+            request.log.warn({ err, model, kind }, '多模态视觉猫语翻译失败，尝试备用模型');
+          }
         }
       }
 
       if (!result) {
-        try {
-          const textRes = await chatCompletion({
-            model,
-            systemPrompt,
-            maxTokens: 1400,
-            messages: [{ role: 'user', content: promptLines }]
-          });
-          result = parseAiResult(textRes.content, { catName: catInfo.name, kind, clues: cleanClues });
-        } catch (err) {
-          request.log.warn({ err }, 'AI 猫语翻译失败，返回兜底结果');
-          result = fallbackResult({ catName: catInfo.name, kind, clues: cleanClues });
+        for (const model of textCandidates) {
+          usedModel = model;
+          try {
+            const textRes = await chatCompletion({
+              model,
+              systemPrompt,
+              maxTokens: 560,
+              timeoutMs: 10000,
+              messages: [{ role: 'user', content: promptLines }]
+            });
+            result = parseAiResult(textRes.content, { catName: catInfo.name, kind, clues: cleanClues, acoustic });
+            break;
+          } catch (err) {
+            request.log.warn({ err, model }, 'AI 文本猫语翻译失败，尝试备用模型');
+          }
         }
+      }
+
+      if (!result) {
+        result = fallbackResult({ catName: catInfo.name, kind, clues: cleanClues, acoustic });
+      }
+
+      if (acoustic) {
+        result = {
+          ...result,
+          acoustic: {
+            hasVocalization: acoustic.hasVocalization,
+            totalDurationSec: acoustic.totalDurationSec,
+            activeDurationSec: acoustic.activeDurationSec,
+            segmentCount: acoustic.segmentCount,
+            meanPitchHz: acoustic.meanPitchHz,
+            pitchRegister: acoustic.pitchRegister,
+            pitchContour: acoustic.pitchContour,
+            intensity: acoustic.intensity,
+            purrScore: acoustic.purrScore,
+            hissScore: acoustic.hissScore
+          }
+        };
       }
 
       return ok({
         jobId: crypto.randomUUID(),
         status: 'succeeded',
         progress: 100,
-        model,
+        model: usedModel,
         result
       });
     }

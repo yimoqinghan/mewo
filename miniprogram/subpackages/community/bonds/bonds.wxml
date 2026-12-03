@@ -162,9 +162,7 @@
         <image class="cat-id-card__avatar" src="{{activeCardBond.partnerCat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
         <view class="cat-id-card__head">
           <text class="cat-id-card__name">{{activeCardBond.partnerCat.name}}</text>
-          <text class="cat-id-card__meta">
-            {{activeCardBond.partnerCat.breed || '可爱喵星人'}}{{activeCardBond.partnerCat.gender ? ' · ' + activeCardBond.partnerCat.gender : ''}}{{activeCardBond.partnerCat.age ? ' · ' + activeCardBond.partnerCat.age : ''}}
-          </text>
+          <text class="cat-id-card__meta">{{activeCardBond.partnerCat.breed || '可爱喵星人'}}{{activeCardBond.partnerCat.gender ? ' · ' + activeCardBond.partnerCat.gender : ''}}{{activeCardBond.partnerCat.age ? ' · ' + activeCardBond.partnerCat.age : ''}}</text>
           <text class="cat-id-card__owner">铲屎官：{{activeCardBond.partnerCat.owner.nickname}}</text>
         </view>
       </view>
@@ -199,7 +197,7 @@
             data-url="{{item.url}}"
             bindtap="{{index === 3 && activeCardBond.partnerCat.lifePhotoCount > 4 ? 'openPartnerAlbum' : 'previewPartnerLifePhoto'}}"
           >
-            <image class="cat-id-card__life-img" src="{{item.url}}" mode="aspectFill" />
+            <paw-image class="cat-id-card__life-img" src="{{item.url}}" mode="aspectFill" paw-size="sm" />
             <view wx:if="{{index === 3 && activeCardBond.partnerCat.lifePhotoCount > 4}}" class="cat-id-card__life-more">
               +{{activeCardBond.partnerCat.lifePhotoCount - 4}}
             </view>
@@ -218,7 +216,7 @@
             data-id="{{item.id}}"
             bindtap="openPostDetail"
           >
-            <image class="cat-id-card__work-img" src="{{item.coverUrl || defaultAvatar}}" mode="aspectFill" />
+            <paw-image class="cat-id-card__work-img" src="{{item.coverUrl || defaultAvatar}}" mode="aspectFill" paw-size="sm" />
           </view>
         </view>
       </view>

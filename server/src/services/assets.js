@@ -3,7 +3,7 @@ import path from 'node:path';
 import { config } from '../config.js';
 import { query } from '../db/pool.js';
 import { cdnUrl, signGetUrl } from './storage/index.js';
-import { createVideoStreamUrl } from './video-stream.js';
+import { createVideoStreamUrl, createVideoPosterUrl } from './video-stream.js';
 
 const LOCAL_STORAGE_ROOT = path.resolve(process.cwd(), '.storage');
 
@@ -126,10 +126,27 @@ export function isLocalTempMediaUrl(raw) {
   return /^(https?:\/\/tmp\/|wxfile:\/\/|ttfile:\/\/|file:\/\/)/i.test(val);
 }
 
-export async function resolveUserAvatarUrl(raw) {
+/**
+ * 若前端回传了 COS 临时签名 URL（含过期 q-sign-time），提取出纯对象键 u/...，
+ * 避免过期签名 URL 被写入数据库或在读取时透传导致 403。
+ */
+export function normalizeAvatarStorageValue(raw) {
   const val = String(raw || '').trim();
+  if (!val) return '';
+  const cosMatch = val.match(/^https?:\/\/[^/]+\.(?:myqcloud\.com|missmeow\.net)\/(u\/[^?#]+)/i);
+  if (cosMatch && cosMatch[1]) {
+    try {
+      return decodeURIComponent(cosMatch[1]);
+    } catch {
+      return cosMatch[1];
+    }
+  }
+  return val;
+}
+
+export async function resolveUserAvatarUrl(raw) {
+  const val = normalizeAvatarStorageValue(raw);
   if (!val || isLocalTempMediaUrl(val)) return null;
-  if (/^https?:\/\//i.test(val) || val.startsWith('/dev-storage/')) return val;
   if (val.startsWith('u/')) {
     if (hasLocalDevFile(val)) return `/dev-storage/${val}`;
     try {
@@ -138,6 +155,7 @@ export async function resolveUserAvatarUrl(raw) {
       return null;
     }
   }
+  if (/^https?:\/\//i.test(val) || val.startsWith('/dev-storage/')) return val;
   return null;
 }
 
@@ -173,6 +191,7 @@ export async function resolveVideoAssetRefs(assetIds = []) {
         mime: row.mime,
         url,
         downloadUrl,
+        posterUrl: createVideoPosterUrl(row.id),
         hlsUrl: row.hls_asset_id ? createVideoStreamUrl(row.id) : null
       });
     } catch {

@@ -1,7 +1,9 @@
 <view class="nd-page">
   <page-header title="互助详情" subtitle="公开留言沟通 · 悬赏托管保障" />
 
-  <view wx:if="{{loading}}" class="nd-loading">加载详情中…</view>
+  <view wx:if="{{loading}}" class="nd-loading">
+    <paw-skeleton tip="正在加载互助详情…" />
+  </view>
 
   <block wx:elif="{{notice}}">
     <!-- 主信息卡 -->
@@ -23,7 +25,7 @@
       </view>
 
       <view wx:if="{{notice.images.length}}" class="nd-imgs">
-        <image
+        <paw-image
           wx:for="{{notice.images}}"
           wx:key="assetId"
           class="nd-img"
@@ -105,4 +107,19 @@
     />
     <view class="nd-dock__send" bindtap="submitComment">{{sending ? '…' : '留言'}}</view>
   </view>
+
+  <!-- 自定义品牌确认弹窗（替换系统 showModal） -->
+  <meow-modal
+    show="{{modal.show}}"
+    title="{{modal.title}}"
+    content="{{modal.content}}"
+    highlight="{{modal.highlight}}"
+    icon-url="{{modal.iconUrl}}"
+    tone="{{modal.tone}}"
+    confirm-text="{{modal.confirmText}}"
+    cancel-text="{{modal.cancelText}}"
+    loading="{{modal.loading}}"
+    bind:cancel="onModalCancel"
+    bind:confirm="onModalConfirm"
+  />
 </view>

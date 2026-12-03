@@ -11,14 +11,13 @@
   </view>
   <view wx:else class="template-list">
     <view wx:for="{{skills}}" wx:key="id" class="template-card {{item.id === selectedSkillId ? 'selected' : ''}}">
-      <view wx:if="{{item.example}}" class="template-image-wrap">
+      <view wx:if="{{item.poster || item.example}}" class="template-image-wrap">
         <block wx:if="{{videoMode}}">
-          <image wx:if="{{previewingVideoId !== item.id}}" class="template-video-poster" src="{{item.poster}}" mode="aspectFill" data-id="{{item.id}}" bindload="onExampleLoad" bindtap="toggleVideoPreview" />
+          <paw-image wx:if="{{!item.stream || previewingVideoId !== item.id}}" class="template-video-poster" src="{{item.poster || item.example}}" mode="aspectFill" data-id="{{item.id}}" bind:load="onExampleLoad" bindtap="toggleVideoPreview" />
           <video wx:else class="template-video" src="{{item.stream}}" poster="{{item.poster}}" autoplay="{{true}}" loop="{{true}}" muted="{{true}}" controls="{{true}}" show-center-play-btn="{{true}}" show-loading="{{true}}" object-fit="cover" />
-          <view wx:if="{{previewingVideoId !== item.id}}" class="template-play-button" data-id="{{item.id}}" bindtap="toggleVideoPreview">▶</view>
+          <view wx:if="{{item.stream && previewingVideoId !== item.id}}" class="template-play-button" data-id="{{item.id}}" bindtap="toggleVideoPreview">▶</view>
         </block>
-        <image wx:else class="template-image" src="{{item.example}}" mode="widthFix" bindload="onExampleLoad" data-id="{{item.id}}" />
-        <view wx:if="{{!item.imageReady}}" class="template-loading-placeholder"><image src="{{assets.menuCat}}" mode="aspectFit" /><view class="template-loading-placeholder__glow"></view></view>
+        <paw-image wx:else class="template-image" src="{{item.example}}" mode="widthFix" min-height="320rpx" bind:load="onExampleLoad" data-id="{{item.id}}" />
         <view wx:if="{{!videoMode}}" class="image-tip" aria-label="放大查看示例"></view>
       </view>
       <view wx:else class="template-placeholder"><text class="template-placeholder__mark">{{videoMode ? '▶' : 'GIF'}}</text><text>{{videoMode ? '真实短视频模型生成' : '真实 GIF 模型生成'}}</text></view>

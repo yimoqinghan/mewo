@@ -13,7 +13,7 @@ import {
 } from '../../services/identity.js';
 import { getQuota } from '../../services/quota.js';
 import { invalidateAuthUserCache } from '../../plugins/auth.js';
-import { resolveUserAvatarUrl } from '../../services/assets.js';
+import { normalizeAvatarStorageValue, resolveUserAvatarUrl } from '../../services/assets.js';
 
 const loginResponse = async (userId, client, loginMeta = {}) => {
   const user = await getUserById(userId);
@@ -209,6 +209,7 @@ export default async function authRoutes(app) {
           type: 'object',
           properties: {
             displayName: { type: 'string', minLength: 1, maxLength: 64 },
+            signature: { type: 'string', maxLength: 40 },
             avatarUrl: { type: 'string', maxLength: 512 },
             avatarAssetId: { type: 'string', format: 'uuid' },
             onboardingCompleted: { type: 'boolean' }
@@ -224,6 +225,10 @@ export default async function authRoutes(app) {
         sets.push(`display_name = $${idx++}`);
         values.push(request.body.displayName.trim());
       }
+      if (request.body?.signature !== undefined) {
+        sets.push(`signature = $${idx++}`);
+        values.push(String(request.body.signature || '').trim().slice(0, 40));
+      }
       if (request.body?.avatarAssetId) {
         const assetRes = await query(
           `select object_key from asset where id = $1 and owner_user_id = $2 and status = 'ready'`,
@@ -234,7 +239,7 @@ export default async function authRoutes(app) {
           values.push(assetRes.rows[0].object_key);
         }
       } else if (request.body?.avatarUrl !== undefined) {
-        const cleaned = request.body.avatarUrl.trim();
+        const cleaned = normalizeAvatarStorageValue(request.body.avatarUrl);
         if (!/^(https?:\/\/tmp\/|wxfile:\/\/|ttfile:\/\/|file:\/\/)/i.test(cleaned)) {
           sets.push(`avatar_url = $${idx++}`);
           values.push(cleaned || null);

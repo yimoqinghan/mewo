@@ -3,6 +3,6 @@
   "navigationStyle": "custom",
   "usingComponents": {
     "page-header": "/components/page-header/page-header",
-    "cat-picker-sheet": "/components/cat-picker-sheet/cat-picker-sheet"
+    "cat-picker-sheet": "../components/cat-picker-sheet/cat-picker-sheet"
   }
 }

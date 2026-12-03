@@ -116,7 +116,8 @@ Page({
           storage.saveUserProfile({
             ...prev,
             nickname: user.displayName || prev.nickname || '',
-            avatar: user.avatarUrl || ''
+            avatar: user.avatarUrl || '',
+            signature: user.signature ?? prev.signature ?? ''
           });
         }
         if (storage.saveLastLoginAccount && user.displayName) {

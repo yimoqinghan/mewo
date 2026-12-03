@@ -1,0 +1,29 @@
+<view
+  class="paw-image {{mode === 'widthFix' ? 'is-width-fix' : ''}} {{loaded ? 'is-loaded' : ''}}"
+  style="{{mode === 'widthFix' && !loaded ? 'min-height:' + minHeight + ';' : ''}}"
+>
+  <view
+    wx:if="{{!loaded || !src}}"
+    class="paw-image__placeholder"
+    style="background: {{bg}};"
+  >
+    <view class="paw-image__loader paw-image__loader--{{pawSize}}">
+      <view class="paw-image__toe paw-image__toe--1"></view>
+      <view class="paw-image__toe paw-image__toe--2"></view>
+      <view class="paw-image__toe paw-image__toe--3"></view>
+      <view class="paw-image__toe paw-image__toe--4"></view>
+      <view class="paw-image__pad"></view>
+    </view>
+  </view>
+  <image
+    wx:if="{{src}}"
+    class="paw-image__img img-class {{loaded ? 'is-loaded' : ''}}"
+    src="{{src}}"
+    mode="{{mode}}"
+    lazy-load="{{lazyLoad}}"
+    show-menu-by-longpress="{{showMenuByLongpress}}"
+    webp="{{webp}}"
+    bindload="onLoad"
+    binderror="onError"
+  />
+</view>

@@ -230,7 +230,7 @@ Page({
   },
 
   goAddCat() {
-    adapter.navigateTo('/pages/cat-edit/cat-edit');
+    adapter.navigateTo('/subpackages/profile/cat-edit/cat-edit');
   },
 
   async submitPost() {

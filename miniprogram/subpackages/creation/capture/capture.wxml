@@ -148,17 +148,27 @@
       </view>
     </view>
 
-    <!-- 拍后确认主区 -->
+    <!-- 拍后闭环出口区：重拍 / 存相册 / AI 喵画 / 表情动图 -->
     <view wx:else class="cam-preview-bar">
-      <button class="cam-preview-btn cam-preview-btn--ghost" bindtap="retakePhoto" disabled="{{processing}}">
+      <button class="cam-preview-btn cam-preview-btn--ghost" bindtap="retakePhoto" disabled="{{processing || savingAlbum}}">
         重拍
       </button>
-      <button class="cam-preview-btn cam-preview-btn--primary" bindtap="confirmPhoto" disabled="{{processing}}">
-        {{processing ? '正在精修…' : '✦ 使用这张照片'}}
+      <button
+        class="cam-preview-btn cam-preview-btn--album {{savedToAlbum ? 'is-saved' : ''}}"
+        bindtap="saveCapturedPhoto"
+        disabled="{{processing || savingAlbum}}"
+      >
+        {{savingAlbum ? '保存中…' : (savedToAlbum ? '✓ 已保存' : '存相册')}}
+      </button>
+      <button class="cam-preview-btn cam-preview-btn--primary" bindtap="confirmPhoto" disabled="{{processing || savingAlbum}}">
+        {{processing ? '精修中…' : '✦ AI 喵画'}}
+      </button>
+      <button class="cam-preview-btn cam-preview-btn--emoji" bindtap="goToEmojiCreate" disabled="{{processing || savingAlbum}}">
+        表情动图
       </button>
     </view>
 
-    <text class="cam-privacy">照片默认仅本人可见，仅用于本次言喵创作</text>
+    <text class="cam-privacy">照片默认仅本人可见，可直接保存相册或继续言喵创作</text>
   </view>
 
   <!-- 4. 现代磨砂玻璃底部调节面板 -->

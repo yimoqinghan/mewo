@@ -19,11 +19,7 @@
         bindtap="selectStyle"
       >
         <view class="style-image-wrap">
-          <image class="style-image" src="{{item.example}}" mode="aspectFill" bindload="onStyleImageLoad" data-style="{{item.id}}" />
-          <view wx:if="{{!item.imageReady}}" class="template-loading-placeholder">
-            <image src="{{assets.menuCat}}" mode="aspectFit" />
-            <view class="template-loading-placeholder__glow"></view>
-          </view>
+          <paw-image class="style-image" src="{{item.example}}" mode="aspectFill" bind:load="onStyleImageLoad" data-style="{{item.id}}" />
           <view wx:if="{{activeStyleId === item.id}}" class="selected-badge ui-paw-badge" aria-label="已选中">
             <view class="ui-paw-icon"></view>
           </view>

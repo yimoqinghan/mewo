@@ -1,0 +1,116 @@
+.mm-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 56rpx;
+  background: rgba(22, 26, 46, 0.48);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.mm-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40rpx 36rpx 34rpx;
+  border-radius: 40rpx;
+  background: linear-gradient(180deg, #ffffff 0%, #f8faff 100%);
+  border: 2rpx solid rgba(255, 255, 255, 0.96);
+  box-shadow: 0 24rpx 60rpx rgba(22, 26, 46, 0.24);
+  box-sizing: border-box;
+  animation: mmPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mm-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  margin-bottom: 20rpx;
+  padding: 10rpx 22rpx;
+  border-radius: 999rpx;
+  background: #fff7dc;
+}
+
+.mm-hero__icon {
+  width: 36rpx;
+  height: 36rpx;
+}
+
+.mm-hero__pill {
+  color: #a66700;
+  font-size: 24rpx;
+  font-weight: 800;
+}
+
+.mm-title {
+  color: #20243c;
+  font-size: 33rpx;
+  font-weight: 900;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.mm-content {
+  margin-top: 16rpx;
+  color: #656c86;
+  font-size: 25rpx;
+  text-align: center;
+  line-height: 1.65;
+}
+
+.mm-actions {
+  display: flex;
+  gap: 16rpx;
+  width: 100%;
+  margin-top: 34rpx;
+}
+
+.mm-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 82rpx;
+  border-radius: 999rpx;
+  font-size: 27rpx;
+  font-weight: 800;
+}
+
+.mm-btn--cancel {
+  background: #f1f3f9;
+  color: #5c647d;
+}
+
+.mm-btn--confirm.mm-btn--navy {
+  background: #20243c;
+  color: #ffffff;
+  box-shadow: 0 10rpx 24rpx rgba(32, 36, 60, 0.22);
+}
+
+.mm-btn--confirm.mm-btn--gold {
+  background: linear-gradient(135deg, #f8b146 0%, #ef8e2c 100%);
+  color: #ffffff;
+  box-shadow: 0 10rpx 24rpx rgba(239, 142, 44, 0.32);
+}
+
+.mm-btn--confirm.mm-btn--rose {
+  background: #f66e9c;
+  color: #ffffff;
+  box-shadow: 0 10rpx 24rpx rgba(246, 110, 156, 0.32);
+}
+
+@keyframes mmPop {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(16rpx);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}

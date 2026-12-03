@@ -3,7 +3,6 @@ const http = require('../utils/request');
 const env = require('../config/env');
 const storage = require('../utils/storage');
 const { asset } = require('../utils/assets');
-const cloudApi = env.useCloud ? require('./cloud-api') : null;
 
 /**
  * 服务端 API 封装。微信与抖音小程序共用这一份，
@@ -25,7 +24,21 @@ async function login(options = {}) {
   const data = await http.request({ path, method: 'POST', data: { code, ...options }, needAuth: false });
   http.setTokens(data);
   storage.setUser(data.user);
+  syncLocalProfile(data.user);
+  if (storage.hydrateRemoteState) await storage.hydrateRemoteState().catch(() => {});
   return data;
+}
+
+function syncLocalProfile(user) {
+  if (!user || !storage.saveUserProfile) return;
+  const previous = storage.getUserProfile ? storage.getUserProfile() : {};
+  storage.saveUserProfile({
+    ...previous,
+    nickname: user.displayName ?? previous.nickname ?? '',
+    avatar: user.avatarUrl ?? previous.avatar ?? '',
+    signature: user.signature ?? previous.signature ?? '',
+    city: user.city ?? previous.city ?? ''
+  });
 }
 
 /** 登录态失效时重新走一次小程序登录 */
@@ -33,6 +46,8 @@ async function ensureLogin() {
   if (!http.hasSession()) throw Object.assign(new Error('请先登录'), {code:'LOGIN_REQUIRED'});
   const data=await getMe();
   storage.setUser(data.user);
+  syncLocalProfile(data.user);
+  if (storage.hydrateRemoteState) await storage.hydrateRemoteState().catch(() => {});
   return data;
 }
 async function logout() {
@@ -58,6 +73,16 @@ const getConfig = () => http.request({ path: '/v1/meta/config', needAuth: false 
 const getQuota = () => http.request({ path: '/v1/meta/quota' });
 const getMe = () => http.request({ path: '/v1/auth/me' });
 const updateMe = (payload) => http.request({ path: '/v1/auth/me', method: 'PATCH', data: payload });
+const getUserState = () => http.request({ path: '/v1/user-state' });
+const putUserState = (stateKey, value) => http.request({
+  path: `/v1/user-state/${encodeURIComponent(stateKey)}`,
+  method: 'PUT',
+  data: { value }
+});
+const deleteUserState = (stateKey) => http.request({
+  path: `/v1/user-state/${encodeURIComponent(stateKey)}`,
+  method: 'DELETE'
+});
 
 // ---------------- 收货地址 ----------------
 
@@ -534,6 +559,8 @@ function waitForGeneration(jobId, options = {}) {
 
 // ---------------- 作品 ----------------
 
+const listPublicVideos = (limit = 30) => http.request({ path: `/v1/works/public-videos?limit=${encodeURIComponent(limit)}` });
+
 const listWorks = (params = {}) => {
   const query = [];
   if (params.saved === false) query.push('saved=false');
@@ -713,6 +740,9 @@ const remoteApi = {
   getQuota,
   getMe,
   updateMe,
+  getUserState,
+  putUserState,
+  deleteUserState,
   listAddresses,
   createAddress,
   updateAddress,
@@ -780,6 +810,7 @@ const remoteApi = {
   deleteChatMessages,
   waitForGeneration,
   listWorks,
+  listPublicVideos,
   getWork,
   saveWork,
   updateWork,
@@ -1028,4 +1059,4 @@ remoteApi.refreshExpiredCatAvatars = async function (cats = []) {
 
 remoteApi.freshWorkImage=async id=>{const data=await getWork(id);if(!data.work.cover || !data.work.cover.url)throw new Error('图片暂时无法读取');return data.work.cover.url;};
 
-module.exports = env.useCloud ? cloudApi : remoteApi;
+module.exports = remoteApi;

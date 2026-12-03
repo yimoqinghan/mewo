@@ -37,7 +37,7 @@
           data-url="{{photo.url}}"
           bindtap="onPreviewPhoto"
         >
-          <image class="album-tile__img" src="{{photo.thumbUrl || photo.url}}" mode="aspectFill" lazy-load="true" />
+          <paw-image class="album-tile__img" src="{{photo.thumbUrl || photo.url}}" mode="aspectFill" paw-size="sm" />
           <view
             wx:if="{{isOwner && manageMode}}"
             class="album-tile__del"

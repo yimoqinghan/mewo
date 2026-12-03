@@ -66,13 +66,16 @@ function result(payload, providerJobId) {
   };
 }
 
+const MAX_VIDEO_DURATION = 5;
+
 function normalizeDuration(model, requestedDuration) {
-  const requested = Number(requestedDuration || 3);
-  const safeRequested = Number.isFinite(requested) ? Math.round(requested) : 3;
-  if (!model?.minDuration) return { requested: safeRequested, effective: safeRequested };
+  const requested = Number(requestedDuration || MAX_VIDEO_DURATION);
+  const safeRequested = Number.isFinite(requested) ? Math.min(MAX_VIDEO_DURATION, Math.max(1, Math.round(requested))) : MAX_VIDEO_DURATION;
+  const maxDuration = Math.min(MAX_VIDEO_DURATION, Number(model?.maxDuration) || MAX_VIDEO_DURATION);
+  if (!model?.minDuration) return { requested: safeRequested, effective: Math.min(maxDuration, safeRequested) };
   return {
     requested: safeRequested,
-    effective: Math.min(model.maxDuration, Math.max(model.minDuration, safeRequested))
+    effective: Math.min(maxDuration, Math.max(model.minDuration, safeRequested))
   };
 }
 

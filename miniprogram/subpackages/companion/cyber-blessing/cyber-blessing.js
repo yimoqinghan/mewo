@@ -7,7 +7,6 @@ const INCENSE_COST = 5;
 const KNOCK_INTERVAL = 1800;
 const KNOCK_IMPACT_DELAY = 960;
 const AUTO_BLESS_KEY = 'ym_cyber_auto_bless_enabled';
-const EXTRA_MERIT_KEY = 'ym_cyber_total_merit';
 
 let activeKnockPage = null;
 let lastImpactAt = 0;
@@ -103,14 +102,14 @@ Page({
     const currentCat = storage.getCurrentCat ? storage.getCurrentCat() : null;
     const catName = (currentCat && currentCat.name) ? currentCat.name : '小喵';
     const autoBlessEnabled = adapter.storageGet(AUTO_BLESS_KEY, true) !== false;
-    const savedTotalMerit = Number(adapter.storageGet(EXTRA_MERIT_KEY, 0)) || 0;
+    const savedTotalMerit = Number(storage.getUserState('cyber_total_merit', 0)) || 0;
     const totalMerit = Math.max(savedTotalMerit, Number(state.woodFishCount) || 0);
 
     this.today = today;
     this.cyberState = state;
 
     if (saved.date !== today) storage.saveCyberBlessingState(state);
-    if (totalMerit !== savedTotalMerit) adapter.storageSet(EXTRA_MERIT_KEY, totalMerit);
+    if (totalMerit !== savedTotalMerit) storage.saveUserState('cyber_total_merit', totalMerit);
 
     this.setData({
       catName,
@@ -164,7 +163,7 @@ Page({
 
   addMerit(delta = 1) {
     const nextTotal = (Number(this.data.totalMerit) || 0) + delta;
-    adapter.storageSet(EXTRA_MERIT_KEY, nextTotal);
+    storage.saveUserState('cyber_total_merit', nextTotal);
     return nextTotal;
   },
 
@@ -381,7 +380,7 @@ Page({
   },
 
   goWelfare() {
-    adapter.navigateTo('/pages/welfare/welfare').catch(() => adapter.showToast('福利入口暂时不可用，请稍后重试'));
+    adapter.navigateTo('/subpackages/profile/welfare/welfare').catch(() => adapter.showToast('福利入口暂时不可用，请稍后重试'));
   },
 
   goBack() {

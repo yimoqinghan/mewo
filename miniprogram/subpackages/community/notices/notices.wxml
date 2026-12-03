@@ -80,7 +80,7 @@
       </view>
 
       <view wx:if="{{item.images.length}}" class="notice-card__imgs">
-        <image wx:for="{{item.images}}" wx:for-item="img" wx:key="assetId" class="notice-card__img" src="{{img.url}}" mode="aspectFill" />
+        <paw-image wx:for="{{item.images}}" wx:for-item="img" wx:key="assetId" class="notice-card__img" src="{{img.url}}" mode="aspectFill" paw-size="sm" />
       </view>
 
       <view class="notice-card__foot">
@@ -137,22 +137,19 @@
       />
 
       <view class="pub-row-2">
-        <input
-          class="pub-input pub-input--half"
-          placeholder="📍 地区/城市（选填）"
-          maxlength="40"
-          value="{{formLocation}}"
-          data-field="formLocation"
-          bindinput="onFieldInput"
-        />
-        <input
-          class="pub-input pub-input--half"
-          placeholder="🕒 时间周期（选填）"
-          maxlength="30"
-          value="{{formTimeWindow}}"
-          data-field="formTimeWindow"
-          bindinput="onFieldInput"
-        />
+        <picker mode="region" level="city" value="{{formRegionValue}}" bindchange="onFormRegionChange" class="pub-picker-wrap">
+          <view class="pub-picker">
+            <text class="pub-picker__text {{formLocation ? 'is-value' : 'is-placeholder'}}">{{formLocation ? '📍 ' + formLocation : '📍 地区/城市（选填）'}}</text>
+            <text class="pub-picker__arrow">⌄</text>
+          </view>
+        </picker>
+        <view class="pub-picker-wrap">
+          <view class="pub-picker" bindtap="openFormTimePicker">
+            <text class="pub-picker__text {{formTimeWindow ? 'is-value' : 'is-placeholder'}}">{{formTimeWindow ? '🕒 ' + formTimeWindow : '🕒 选择日期和时间'}}</text>
+            <text wx:if="{{formTimeWindow}}" class="pub-picker__clear" catchtap="clearFormTime">×</text>
+            <text wx:else class="pub-picker__arrow">⌄</text>
+          </view>
+        </view>
       </view>
 
       <view wx:if="{{cats.length}}" class="pub-cat-block">
@@ -215,6 +212,31 @@
       <button class="pub-submit" disabled="{{submitting || uploading}}" bindtap="submitNotice">
         {{submitting ? '提交中…' : (enableReward && rewardCoins ? '冻结 ' + rewardCoins + ' 喵币并发布' : '发布互助公告')}}
       </button>
+    </view>
+
+    <view wx:if="{{showTimePicker}}" class="time-picker-mask" catchtap="closeFormTimePicker">
+      <view class="time-picker-sheet" catchtap="noop">
+        <view class="time-picker-sheet__head">
+          <text class="time-picker-sheet__cancel" catchtap="closeFormTimePicker">取消</text>
+          <text class="time-picker-sheet__title">选择日期和时间</text>
+          <text class="time-picker-sheet__confirm" catchtap="confirmFormTime">确定</text>
+        </view>
+        <view class="time-picker-sheet__fields">
+          <picker mode="date" value="{{draftDate}}" start="{{minDate}}" end="{{maxDate}}" bindchange="onFormDateChange" class="time-picker-field">
+            <view class="time-picker-field__inner">
+              <text class="time-picker-field__label">日期</text>
+              <text class="time-picker-field__value">{{draftDate}}</text>
+            </view>
+          </picker>
+          <picker mode="time" value="{{draftTime}}" start="00:00" end="23:59" bindchange="onFormTimeChange" class="time-picker-field">
+            <view class="time-picker-field__inner">
+              <text class="time-picker-field__label">时间点</text>
+              <text class="time-picker-field__value">{{draftTime}}</text>
+            </view>
+          </picker>
+        </view>
+        <text class="time-picker-sheet__hint">用于标记公告开始联系或见面的具体时间</text>
+      </view>
     </view>
   </view>
 </view>

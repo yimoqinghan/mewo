@@ -67,14 +67,47 @@
   text-overflow: ellipsis;
 }
 
-.selected-tpl-banner__switch {
+.manage-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4rpx;
   flex-shrink: 0;
-  padding: 8rpx 16rpx;
+  margin: 0;
+  padding: 6rpx 4rpx;
+  border: 0;
+  background: transparent;
+  color: #4f88ea;
+  font-size: 23rpx;
+  font-weight: 500;
+  letter-spacing: 0.4rpx;
+  line-height: 1;
+}
+
+.manage-button__chevron {
+  opacity: 0.78;
+}
+
+.selected-tpl-banner__switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
+  flex-shrink: 0;
+  height: 50rpx;
+  padding: 0 16rpx 0 22rpx;
+  border: 1.5rpx solid rgba(79, 136, 234, 0.24);
   border-radius: 999rpx;
-  background: #ffffff;
-  color: #5b9bf8;
-  font-size: 21rpx;
-  font-weight: 800;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 4rpx 12rpx rgba(79, 136, 234, 0.1);
+  color: #4f88ea;
+  font-size: 22rpx;
+  font-weight: 600;
+  letter-spacing: 0.5rpx;
+  line-height: 1;
+}
+
+.selected-tpl-banner__chevron {
+  opacity: 0.8;
 }
 
 .skill-thumb-list {

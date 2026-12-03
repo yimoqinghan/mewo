@@ -259,5 +259,5 @@ Page({
     } finally { this.setData({ sharing: false }); }
   },
 
-  back() { adapter.navigateBack().catch(() => adapter.navigateTo('/pages/cats/cats')); }
+  back() { adapter.navigateBack().catch(() => adapter.navigateTo('/subpackages/profile/cats/cats')); }
 });

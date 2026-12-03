@@ -31,7 +31,7 @@ const VIDEO_MODEL_CATALOG = {
     label: 'MiniMax H3',
     protocol: 'media',
     minDuration: 4,
-    maxDuration: 15,
+    maxDuration: 5,
     referenceField: 'image_url',
     supportsImageReference: true
   },
@@ -39,7 +39,7 @@ const VIDEO_MODEL_CATALOG = {
     label: '海螺 H3 参考生',
     protocol: 'media',
     minDuration: 4,
-    maxDuration: 15,
+    maxDuration: 5,
     referenceField: 'images',
     supportsImageReference: true
   },
@@ -47,7 +47,7 @@ const VIDEO_MODEL_CATALOG = {
     label: 'SD 2.5 满血版按秒',
     protocol: 'seedance',
     minDuration: 4,
-    maxDuration: 30,
+    maxDuration: 5,
     referenceField: 'content',
     supportsImageReference: true
   },
@@ -55,7 +55,7 @@ const VIDEO_MODEL_CATALOG = {
     label: '海螺 H3 全能参考',
     protocol: 'media',
     minDuration: 4,
-    maxDuration: 15,
+    maxDuration: 5,
     referenceField: 'images',
     supportsImageReference: true
   },
@@ -78,7 +78,7 @@ function videoModelOptions(value, labels) {
       label: id,
       protocol: 'media',
       minDuration: 4,
-      maxDuration: 15,
+      maxDuration: 5,
       referenceField: 'images',
       supportsImageReference: true
     }),

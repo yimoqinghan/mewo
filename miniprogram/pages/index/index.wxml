@@ -114,10 +114,10 @@
       <view
         class="play-pill {{showMoreMenu ? 'play-pill--open' : ''}}"
         catchtap="toggleMoreMenu"
-        aria-label="更多玩法"
+        aria-label="快创"
       >
         <text class="play-pill__spark">✦</text>
-        <text class="play-pill__text">玩法</text>
+        <text class="play-pill__text">快创</text>
         <view class="ui-chevron ui-chevron--sm {{showMoreMenu ? 'ui-chevron--up' : ''}}"></view>
       </view>
     </view>
@@ -176,12 +176,15 @@
           catchtap="onSlideTap"
         >
           <view wx:if="{{item.hasCustomVisual}}" class="pure-cat-wrap">
-            <image
+            <paw-image
               class="pure-cat-img {{item.is3dVisual ? 'pure-cat-img--3d' : 'pure-cat-img--photo'}}"
               src="{{item.displayVisual}}"
               mode="{{item.is3dVisual ? 'aspectFit' : 'aspectFill'}}"
+              bg="{{item.is3dVisual ? 'transparent' : 'linear-gradient(155deg, #f7f1ff 0%, #eef5ff 100%)'}}"
+              paw-size="lg"
+              lazy-load="{{false}}"
               data-id="{{item.id}}"
-              binderror="onCatVisualError"
+              bind:error="onCatVisualError"
             />
             <view class="pure-cat-shadow"></view>
           </view>
@@ -272,7 +275,7 @@
         data-index="{{index}}"
         bindtap="selectCatByIndex"
       >
-        <image class="switcher-avatar__img" src="{{item.displayVisual}}" mode="aspectFill" />
+        <paw-image class="switcher-avatar__img" src="{{item.displayVisual}}" mode="aspectFill" paw-size="sm" />
       </view>
       <view class="switcher-add" bindtap="openAddCat" aria-label="添加猫咪">＋</view>
     </view>
@@ -304,9 +307,9 @@
           <image class="bento-mini__icon" src="{{assets.quickChat}}" mode="aspectFit" />
           <text class="bento-mini__title">和喵聊聊</text>
         </view>
-        <view class="bento-mini bento-mini--works" bindtap="openFortune">
-          <image class="bento-mini__icon" src="{{assets.quickFortune}}" mode="aspectFit" />
-          <text class="bento-mini__title">喵大仙</text>
+        <view class="bento-mini bento-mini--works" bindtap="openCatTranslator">
+          <image class="bento-mini__icon" src="{{assets.quickTranslator}}" mode="aspectFit" />
+          <text class="bento-mini__title">猫咪翻译</text>
         </view>
       </view>
       <view class="bento-bar" bindtap="openToolbox">

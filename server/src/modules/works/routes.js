@@ -29,7 +29,7 @@ const SERIALIZE_SQL = `
 
 function serialize(row, urlMap, videoMap = new Map(), gifPosterMap = new Map(), previewVideoMap = new Map()) {
   const video = row.output_mime === 'video/mp4' ? videoMap.get(row.cover_asset_id) : null;
-  const inPlaza = row.plaza_status === 'published';
+  const inPlaza = row.output_mime === 'video/mp4' ? row.visibility === 'public' : row.plaza_status === 'published';
   return {
     id: row.id,
     jobId: row.job_id,
@@ -42,7 +42,7 @@ function serialize(row, urlMap, videoMap = new Map(), gifPosterMap = new Map(), 
       ? {
           assetId: row.cover_asset_id,
           url: urlMap.get(row.cover_asset_id) || null,
-          posterUrl: gifPosterMap.get(row.cover_asset_id) || null,
+          posterUrl: video?.posterUrl || gifPosterMap.get(row.cover_asset_id) || null,
           previewVideoUrl: previewVideoMap.get(row.cover_asset_id) || null
         }
       : null,
@@ -116,6 +116,39 @@ export default async function workRoutes(app) {
       items: result.rows.map((row) => serialize(row, urlMap, videoMap, gifPosterMap, previewVideoMap)),
       // 简单游标：拿最后一条的 createdAt 作为下一页 before
       nextCursor: result.rows.length === limit ? result.rows[result.rows.length - 1].created_at : null
+    });
+  });
+
+  /** 喵视频公开流：仅返回用户已主动发布（visibility = 'public'）的 MP4 喵影 */
+  app.get('/public-videos', async (request) => {
+    const limit = Math.min(Number(request.query?.limit) || 30, 50);
+    const result = await query(
+      `select w.*,
+              j.result->>'mime' as output_mime,
+              coalesce(
+                (select json_agg(json_build_object('id', c.id, 'name', c.name) order by c.created_at)
+                 from cat c where c.id = any(w.cat_ids)),
+                '[]'::json
+              ) as cats
+       from work w
+       join generation_job j on j.id = w.job_id
+       where j.result->>'mime' = 'video/mp4'
+         and w.visibility = 'public'
+         and w.deleted_at is null
+         and w.cover_asset_id is not null
+       order by w.created_at desc
+       limit $1`,
+      [limit]
+    );
+    const assetIds = result.rows.map((row) => row.cover_asset_id);
+    const [urlMap, videoMap] = await Promise.all([
+      resolveAssetUrls(assetIds),
+      resolveVideoAssetRefs(assetIds)
+    ]);
+    return ok({
+      items: result.rows
+        .map((row) => serialize(row, urlMap, videoMap))
+        .filter((item) => item.media?.hlsUrl || item.media?.url)
     });
   });
 
@@ -245,7 +278,16 @@ export default async function workRoutes(app) {
         throw errors.badRequest('该作品缺少封面图片，暂不支持发布到广场');
       }
       if (work.output_mime === 'video/mp4') {
-        throw errors.badRequest('视频类喵作暂不支持直接发布到广场，请选择图片类喵作');
+        await query(
+          `update work set visibility = 'public' where id = $1 and user_id = $2`,
+          [workId, userId]
+        );
+        return ok({
+          workId,
+          inPlaza: true,
+          visibility: 'public',
+          plazaPost: null
+        });
       }
 
       const candidateCatIds = Array.isArray(work.cat_ids) ? work.cat_ids.filter(Boolean) : [];

@@ -1,9 +1,9 @@
 const storage = require('../../../utils/storage');
 const adapter = require('../../../utils/adapter');
 const api = require('../../../services/api');
-const { TOP_CHAT_MODELS, personaText } = require('../../../services/chat');
+const { TOP_CHAT_MODELS, personaText } = require('../services/chat');
 const { asset } = require('../../../utils/assets');
-const { mergeMessages, sortMessages } = require('../../../utils/chat-history');
+const { mergeMessages, sortMessages } = require('../utils/chat-history');
 const { getActiveCats } = require('../../../utils/cat-archive');
 const { decorateCat } = require('../../../utils/cat-profile');
 
@@ -451,11 +451,11 @@ Page({
   },
 
   createCat() {
-    adapter.navigateTo('/pages/cat-edit/cat-edit');
+    adapter.navigateTo('/subpackages/profile/cat-edit/cat-edit');
   },
 
   openCats() {
-    adapter.navigateTo('/pages/cats/cats');
+    adapter.navigateTo('/subpackages/profile/cats/cats');
   },
 
   back() {

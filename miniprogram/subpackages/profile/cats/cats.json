@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "猫咪档案",
+  "navigationBarBackgroundColor": "#D4E8FF",
+  "usingComponents": {
+    "bottom-nav": "/components/bottom-nav/bottom-nav",
+    "paw-image": "/components/paw-image/paw-image"
+  }
+}

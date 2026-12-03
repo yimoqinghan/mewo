@@ -1,244 +1,423 @@
 <view class="translator-page">
-  <page-header title="猫咪翻译" subtitle="双向 AI 读心 · 懂它的每一声喵与小动作" />
+  <page-header title="猫咪翻译" subtitle="听懂每一声喵 · 也说给猫咪听" />
 
-  <scroll-view class="translator-scroll" scroll-y enhanced show-scrollbar="{{false}}" bounces="{{false}}">
-    <!-- 顶部双向翻译切换胶囊 + 当前翻译对象 -->
-    <view class="mode-dock">
-      <view
-        class="mode-pill {{mode === 'cat-to-human' ? 'mode-pill--active' : ''}}"
-        data-mode="cat-to-human"
-        bindtap="switchMode"
-      >
-        <text class="mode-pill__title">听懂它</text>
-        <text class="mode-pill__sub">猫语 → 人话</text>
+  <view class="translator-main">
+    <paw-skeleton wx:if="{{!pageReady}}" variant="translator" tip="正在唤醒喵语雷达…" />
+    <block wx:else>
+    <!-- 顶部极简切换条 + 轻量历史入口 -->
+    <view class="top-bar">
+      <view class="mode-switch">
+        <view
+          class="mode-tab {{mode === 'cat-to-human' ? 'mode-tab--active' : ''}}"
+          data-mode="cat-to-human"
+          bindtap="switchMode"
+        >
+          <text class="mode-tab__label">听懂它</text>
+          <text class="mode-tab__tag">猫→人</text>
+        </view>
+        <view
+          class="mode-tab {{mode === 'human-to-cat' ? 'mode-tab--active' : ''}}"
+          data-mode="human-to-cat"
+          bindtap="switchMode"
+        >
+          <text class="mode-tab__label">说给它</text>
+          <text class="mode-tab__tag">人→猫</text>
+        </view>
       </view>
-      <view class="mode-swap" aria-hidden="true">⇄</view>
-      <view
-        class="mode-pill {{mode === 'human-to-cat' ? 'mode-pill--active' : ''}}"
-        data-mode="human-to-cat"
-        bindtap="switchMode"
-      >
-        <text class="mode-pill__title">说给它</text>
-        <text class="mode-pill__sub">人话 → 猫语</text>
+
+      <view class="history-trigger" bindtap="openHistorySheet">
+        <text class="history-trigger__text">记录</text>
+        <text wx:if="{{history.length}}" class="history-trigger__badge">{{history.length}}</text>
       </view>
     </view>
 
-    <!-- ============ 模式 A：听懂它（猫 → 人） ============ -->
+    <!-- ============ 模式 A：听懂它（猫 → 人）一屏声波舞台 ============ -->
     <block wx:if="{{mode === 'cat-to-human'}}">
-      <!-- 1. 多模态采集舞台（照片 / 视频 / 录喵声一体化） -->
-      <view class="capture-stage">
-        <view class="capture-stage__head">
-          <view class="cat-badge">
-            <image class="cat-badge__avatar" src="{{catAvatar}}" mode="aspectFill" />
-            <text class="cat-badge__name">正在读懂「{{catName}}」</text>
+      <view class="hero-stage {{recordingMeow ? 'is-live' : ''}} {{status === 'analyzing' ? 'is-thinking' : ''}}">
+        <view class="stage-meta">
+          <view class="live-pill">
+            <view class="live-pill__dot {{recordingMeow || status === 'analyzing' ? 'is-pulse' : ''}}"></view>
+            <text class="live-pill__text">{{recordingMeow ? 'LISTENING · 收音中' : status === 'analyzing' ? 'DECODING · 声学解码中' : audioPath ? 'READY · 已录好待确认' : 'MEOW RADAR · LIVE'}}</text>
           </view>
-          <text wx:if="{{imagePath || videoPath || audioPath}}" class="capture-clear" bindtap="clearMedia">重选</text>
+          <text wx:if="{{imagePath || videoPath || audioPath}}" class="stage-reset" bindtap="clearMedia">重选</text>
         </view>
 
-        <!-- 已选素材预览 / 录音实时声波 / 默认采集入口 -->
-        <view wx:if="{{imagePath}}" class="media-preview">
-          <image class="media-preview__img" src="{{imagePath}}" mode="aspectFill" />
-          <view class="media-preview__tag">📷 AI 视觉照片</view>
+        <!-- 画面预览态（拍照 / 视频） -->
+        <view wx:if="{{imagePath}}" class="stage-media">
+          <image class="stage-media__content" src="{{imagePath}}" mode="aspectFill" />
+          <view class="stage-media__badge">照片已就绪 · 请确认翻译</view>
         </view>
 
-        <view wx:elif="{{videoPath}}" class="media-preview">
-          <video class="media-preview__video" src="{{videoPath}}" controls="{{true}}" object-fit="cover" />
-          <view class="media-preview__tag">🎬 {{videoDuration ? videoDuration + ' 秒视频' : '动作视频'}}</view>
+        <view wx:elif="{{videoPath}}" class="stage-media">
+          <video
+            wx:if="{{status !== 'analyzing' && !showResultSheet && !showHistorySheet}}"
+            class="stage-media__content"
+            src="{{videoPath}}"
+            controls="{{true}}"
+            object-fit="cover"
+          />
+          <view wx:else class="stage-media__placeholder">
+            <text class="stage-media__placeholder-icon">🎬</text>
+            <text class="stage-media__placeholder-text">{{videoDuration ? videoDuration + 's 视频画面分析中' : '视频已就绪'}}</text>
+          </view>
+          <view class="stage-media__badge">{{videoDuration ? videoDuration + 's 视频已就绪' : '视频已就绪'}}</view>
         </view>
 
-        <view wx:elif="{{recordingMeow}}" class="wave-stage">
-          <view class="wave-bars">
-            <view class="wave-bar wave-bar--1"></view>
-            <view class="wave-bar wave-bar--2"></view>
-            <view class="wave-bar wave-bar--3"></view>
-            <view class="wave-bar wave-bar--4"></view>
-            <view class="wave-bar wave-bar--5"></view>
+        <!-- 核心雕塑感麦克风声波球（待机 / 录音中 / 已录好） -->
+        <view wx:else class="mic-stage" bindtap="toggleRecordMeow">
+          <view class="mic-halo mic-halo--outer"></view>
+          <view class="mic-halo mic-halo--mid"></view>
+
+          <!-- 两侧声波弧线 -->
+          <view class="sound-arcs sound-arcs--left {{recordingMeow ? 'is-active' : ''}}">
+            <view class="arc arc--sm"></view>
+            <view class="arc arc--lg"></view>
           </view>
-          <text class="wave-stage__title">正在倾听 {{catName}} 的声音…</text>
-          <button class="wave-stop-btn" bindtap="toggleRecordMeow">点击结束并立即翻译</button>
+          <view class="sound-arcs sound-arcs--right {{recordingMeow ? 'is-active' : ''}}">
+            <view class="arc arc--sm"></view>
+            <view class="arc arc--lg"></view>
+          </view>
+
+          <!-- 立体话筒球主体 -->
+          <view class="mic-orb {{recordingMeow ? 'mic-orb--live' : audioPath ? 'mic-orb--ready' : ''}}">
+            <view wx:if="{{recordingMeow}}" class="mic-stop-glyph"></view>
+            <view wx:else class="mic-glyph">
+              <view class="mic-glyph__head">
+                <view class="mic-glyph__grille"></view>
+              </view>
+              <view class="mic-glyph__cradle"></view>
+              <view class="mic-glyph__stem"></view>
+              <view class="mic-glyph__base"></view>
+            </view>
+          </view>
+
+          <view wx:if="{{recordingMeow || status === 'analyzing'}}" class="eq-bars">
+            <view class="eq-bar eq-bar--1"></view>
+            <view class="eq-bar eq-bar--2"></view>
+            <view class="eq-bar eq-bar--3"></view>
+            <view class="eq-bar eq-bar--4"></view>
+            <view class="eq-bar eq-bar--5"></view>
+          </view>
         </view>
 
-        <view wx:elif="{{audioPath}}" class="audio-ready-bar">
-          <text class="audio-ready-bar__icon">🎙️</text>
-          <view class="audio-ready-bar__copy">
-            <text class="audio-ready-bar__title">已录好一段喵声</text>
-            <text class="audio-ready-bar__sub">可搭配下方现场线索让 AI 译得更准</text>
+        <!-- 舞台引导与录音就绪确认条 -->
+        <view class="stage-copy">
+          <text class="stage-copy__title">
+            {{recordingMeow ? '正在收录猫咪叫声…' : status === 'analyzing' ? '正在分析声调与情绪…' : audioPath ? '已录好一段喵声' : imagePath || videoPath ? '画面已就绪' : '轻触麦克风，录一声喵'}}
+          </text>
+          <text class="stage-copy__sub">
+            {{recordingMeow ? '点一下结束收音，确认后再翻译' : audioPath ? '可试听、重录或点选线索，确认无误再翻译' : '支持录喵声、拍动作或直接点选线索'}}
+          </text>
+        </view>
+
+        <!-- 录完喵声后的预览确认操作条 -->
+        <view wx:if="{{audioPath && !recordingMeow}}" class="recorded-bar">
+          <view class="recorded-bar__btn" bindtap="togglePreviewRecording">
+            <text>{{previewingRecording ? '⏸ 暂停试听' : '▶ 试听录音'}}</text>
+          </view>
+          <view class="recorded-bar__btn recorded-bar__btn--ghost" bindtap="toggleRecordMeow">
+            <text>↺ 重新录制</text>
           </view>
         </view>
 
-        <!-- 三合一极简采集按钮行 -->
-        <view wx:if="{{!recordingMeow}}" class="capture-actions">
-          <view class="cap-btn cap-btn--sky" bindtap="pickImage">
-            <text class="cap-btn__icon">📷</text>
-            <text class="cap-btn__label">拍动作照</text>
+        <!-- 辅助三胶囊（拍动作 / 录视频 / 补充一句） -->
+        <view wx:if="{{!recordingMeow}}" class="aux-row">
+          <view class="aux-pill" bindtap="pickImage">
+            <text class="aux-pill__icon">📷</text>
+            <text class="aux-pill__text">拍动作照</text>
           </view>
-          <view class="cap-btn cap-btn--cream" bindtap="pickVideo">
-            <text class="cap-btn__icon">🎬</text>
-            <text class="cap-btn__label">录小视频</text>
+          <view class="aux-pill" bindtap="pickVideo">
+            <text class="aux-pill__icon">🎬</text>
+            <text class="aux-pill__text">录小视频</text>
           </view>
-          <view class="cap-btn cap-btn--pink" bindtap="toggleRecordMeow">
-            <text class="cap-btn__icon">🎙️</text>
-            <text class="cap-btn__label">录一声喵</text>
+          <view class="aux-pill {{showNoteInput ? 'aux-pill--active' : ''}}" bindtap="toggleNoteInput">
+            <text class="aux-pill__icon">✎</text>
+            <text class="aux-pill__text">补充一句</text>
           </view>
         </view>
 
-        <!-- 2. 现场线索快选（不传素材也能直接点选翻译，传素材后更精准） -->
-        <view class="clue-section">
-          <view class="clue-section__head">
-            <text class="clue-section__title">✦ 现场线索（可选，最多 4 项）</text>
-            <text class="clue-section__hint">不拍照也能直接译</text>
-          </view>
-          <view class="clue-chips">
-            <text
-              wx:for="{{clueOptions}}"
-              wx:key="*this"
-              class="clue-chip {{selectedClueMap[item] ? 'clue-chip--active' : ''}}"
-              data-clue="{{item}}"
-              bindtap="toggleClue"
-            >{{item}}</text>
-          </view>
+        <!-- 横向单行线索条 -->
+        <view wx:if="{{!recordingMeow}}" class="clue-strip">
+          <scroll-view class="clue-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+            <view class="clue-scroll__inner">
+              <text
+                wx:for="{{clueOptions}}"
+                wx:key="*this"
+                class="clue-pill {{selectedClueMap[item] ? 'clue-pill--active' : ''}}"
+                data-clue="{{item}}"
+                bindtap="toggleClue"
+              >{{item}}</text>
+            </view>
+          </scroll-view>
+        </view>
+
+        <!-- 按需展开的单行轻输入 -->
+        <view wx:if="{{showNoteInput && !recordingMeow}}" class="inline-note-bar">
           <input
-            class="note-input"
+            class="inline-note-bar__input"
             value="{{sceneNote}}"
             maxlength="80"
-            placeholder="补充一句现场情况，如：刚下班回家它就堵在门口叫…"
-            placeholder-class="note-input__ph"
+            confirm-type="done"
+            placeholder="补充现场情况，如：刚回家它堵在门口叫…"
+            placeholder-class="input-ph"
             bindinput="onNoteInput"
           />
         </view>
 
-        <text wx:if="{{error}}" class="inline-error">{{error}}</text>
-
+        <!-- 简洁主操作按钮 -->
         <button
-          class="primary-cta {{status === 'analyzing' ? 'is-loading' : ''}}"
+          wx:if="{{!recordingMeow}}"
+          class="stage-cta {{(audioPath || imagePath || videoPath || selectedClues.length > 0 || sceneNote) ? 'stage-cta--navy' : 'stage-cta--muted'}}"
           disabled="{{status === 'analyzing'}}"
           bindtap="analyze"
         >
-          <text>{{status === 'analyzing' ? '✦ AI 正在解码它的心声…' : '✦ AI 翻译此刻心声'}}</text>
+          <text>翻译</text>
         </button>
-      </view>
 
-      <!-- AI 翻译结果大金句卡 -->
-      <view wx:if="{{status === 'success' && result}}" class="result-card">
-        <view class="result-top">
-          <view class="result-mood">
-            <text class="result-mood__emoji">{{result.moodEmoji || '😻'}}</text>
-            <view>
-              <text class="result-mood__title">{{result.title}}</text>
-              <text class="result-mood__sub">{{result.source === 'ai' ? '✦ AI 实时读心' : '✦ 行为学解读'}} · {{result.mood || '情绪解码'}}</text>
-            </view>
-          </view>
-          <view class="conf-pill">
-            <text class="conf-pill__num">{{result.confidence}}%</text>
-            <text class="conf-pill__label">把握度</text>
-          </view>
-        </view>
-
-        <!-- 猫咪第一人称潜台词大气泡 -->
-        <view wx:if="{{result.quote}}" class="quote-bubble">
-          <text class="quote-bubble__mark">“</text>
-          <text class="quote-bubble__text">{{result.quote}}</text>
-        </view>
-
-        <text class="result-summary">{{result.summary}}</text>
-
-        <view class="signal-grid">
-          <view wx:for="{{result.signals}}" wx:key="label" class="signal-item">
-            <text class="signal-item__k">{{item.label}}</text>
-            <text class="signal-item__v">{{item.value}}</text>
-          </view>
-        </view>
-
-        <view class="tip-box">
-          <text class="tip-box__label">💡 现在可以这样回应它</text>
-          <text class="tip-box__text">{{result.suggestion}}</text>
-        </view>
-        <text class="result-disclaimer">{{result.disclaimer}}</text>
+        <text wx:if="{{error}}" class="stage-error">{{error}}</text>
       </view>
     </block>
 
-    <!-- ============ 模式 B：说给它（人 → 猫） ============ -->
+    <!-- ============ 模式 B：说给它（人 → 猫）一屏真猫声场 ============ -->
     <block wx:else>
-      <view class="capture-stage">
-        <view class="capture-stage__head">
-          <view class="cat-badge">
-            <image class="cat-badge__avatar" src="{{catAvatar}}" mode="aspectFill" />
-            <text class="cat-badge__name">想对「{{catName}}」说什么？</text>
+      <view class="hero-stage hero-stage--speak {{recordingHuman ? 'is-live' : ''}}">
+        <view class="stage-meta">
+          <view class="live-pill">
+            <view class="live-pill__dot {{recordingHuman || speechStatus === 'creating' ? 'is-pulse' : ''}}"></view>
+            <text class="live-pill__text">{{recordingHuman ? 'SPEAKING · 正在听你说' : speechStatus === 'creating' ? 'TRANSLATING · 生成真猫原声' : 'REAL CAT VOICE · 39 SAMPLES'}}</text>
           </view>
-          <text class="voice-chip" bindtap="recordHuman">{{recordingHuman ? '停止录音' : '🎙️ 语音输入'}}</text>
+          <text wx:if="{{humanText}}" class="stage-reset" bindtap="clearHumanText">清空</text>
         </view>
 
-        <textarea
-          class="speech-textarea"
-          value="{{humanText}}"
-          maxlength="120"
-          placeholder="输入你想对它说的话，AI 会转成它听得懂的喵语与动作提示…"
-          placeholder-class="note-input__ph"
-          bindinput="onHumanInput"
-        />
+        <!-- 紧凑雕塑感语音输入球（说完仅回填文字，确认后再生成） -->
+        <view class="mic-stage mic-stage--compact" bindtap="recordHuman">
+          <view class="mic-halo mic-halo--outer"></view>
+          <view class="mic-halo mic-halo--mid"></view>
 
-        <view class="clue-chips">
-          <text
-            wx:for="{{quickPhrases}}"
-            wx:key="*this"
-            class="clue-chip"
-            data-text="{{item}}"
-            bindtap="pickQuickPhrase"
-          >{{item}}</text>
+          <view class="sound-arcs sound-arcs--left {{recordingHuman ? 'is-active' : ''}}">
+            <view class="arc arc--sm"></view>
+            <view class="arc arc--lg"></view>
+          </view>
+          <view class="sound-arcs sound-arcs--right {{recordingHuman ? 'is-active' : ''}}">
+            <view class="arc arc--sm"></view>
+            <view class="arc arc--lg"></view>
+          </view>
+
+          <view class="mic-orb mic-orb--compact {{recordingHuman ? 'mic-orb--live' : 'mic-orb--gold'}}">
+            <view wx:if="{{recordingHuman}}" class="mic-stop-glyph"></view>
+            <view wx:else class="mic-glyph mic-glyph--dark">
+              <view class="mic-glyph__head">
+                <view class="mic-glyph__grille"></view>
+              </view>
+              <view class="mic-glyph__cradle"></view>
+              <view class="mic-glyph__stem"></view>
+              <view class="mic-glyph__base"></view>
+            </view>
+          </view>
+
+          <view wx:if="{{recordingHuman}}" class="eq-bars">
+            <view class="eq-bar eq-bar--1"></view>
+            <view class="eq-bar eq-bar--2"></view>
+            <view class="eq-bar eq-bar--3"></view>
+            <view class="eq-bar eq-bar--4"></view>
+            <view class="eq-bar eq-bar--5"></view>
+          </view>
         </view>
 
-        <text wx:if="{{speechError}}" class="inline-error">{{speechError}}</text>
+        <view class="stage-copy stage-copy--tight">
+          <text class="stage-copy__title">
+            {{recordingHuman ? '正在收音，说完点此结束' : '点麦克风说话，或挑一个常用场景'}}
+          </text>
+          <text class="stage-copy__sub">选中后可在下方修改文字，确认无误再生成</text>
+        </view>
 
+        <!-- 6 枚场景卡（点击先回填预览，不直接消耗生成次数） -->
+        <view class="scene-grid">
+          <view
+            wx:for="{{quickScenes}}"
+            wx:key="id"
+            class="scene-tile {{activeSceneId === item.id ? 'scene-tile--active' : ''}}"
+            data-id="{{item.id}}"
+            data-text="{{item.text}}"
+            bindtap="pickQuickScene"
+          >
+            <view class="scene-tile__top">
+              <text class="scene-tile__emoji">{{item.emoji}}</text>
+              <text class="scene-tile__vibe">{{item.vibe}}</text>
+            </view>
+            <text class="scene-tile__title">{{item.title}}</text>
+          </view>
+        </view>
+
+        <!-- 可随时微调的单行胶囊输入框 -->
+        <view class="dock-input">
+          <input
+            class="dock-input__field"
+            value="{{humanText}}"
+            maxlength="120"
+            confirm-type="done"
+            placeholder="输入或修改想对猫咪说的话…"
+            placeholder-class="input-ph"
+            bindinput="onHumanInput"
+          />
+        </view>
+
+        <!-- 简洁主操作按钮 -->
         <button
-          class="primary-cta {{speechStatus === 'creating' ? 'is-loading' : ''}}"
+          class="stage-cta {{humanText ? 'stage-cta--navy' : 'stage-cta--muted'}}"
           disabled="{{speechStatus === 'creating'}}"
           bindtap="createSpeech"
         >
-          <text>{{speechStatus === 'creating' ? '✦ AI 正在转译成喵语…' : '✦ AI 翻译成喵语'}}</text>
-        </button>
-      </view>
-
-      <!-- AI 喵语发声卡 -->
-      <view wx:if="{{speechStatus === 'success' && speech}}" class="speech-card">
-        <text class="speech-card__eyebrow">{{speech.source === 'ai' ? '✦ AI 定制喵语' : '✦ 喵语表达'}}</text>
-        <text class="speech-card__meow">{{speech.text}}</text>
-
-        <button class="play-meow-btn {{isPlaying ? 'is-playing' : ''}}" bindtap="toggleSpeech">
-          <text>{{isPlaying ? '⏸ 正在播放喵声…' : '▶ 播放喵声给 ' + catName + ' 听'}}</text>
+          <text>翻译</text>
         </button>
 
-        <view wx:if="{{speech.toneGuide || speech.bodyAction}}" class="coach-grid">
-          <view wx:if="{{speech.toneGuide}}" class="coach-box">
-            <text class="coach-box__k">🎵 语调秘籍</text>
-            <text class="coach-box__v">{{speech.toneGuide}}</text>
-          </view>
-          <view wx:if="{{speech.bodyAction}}" class="coach-box">
-            <text class="coach-box__k">👀 配合动作</text>
-            <text class="coach-box__v">{{speech.bodyAction}}</text>
-          </view>
-        </view>
-
-        <text class="speech-card__meaning">{{speech.meaning}}</text>
-        <text class="result-disclaimer">{{speech.disclaimer}}</text>
+        <text wx:if="{{speechError}}" class="stage-error">{{speechError}}</text>
       </view>
     </block>
+    </block>
+  </view>
 
-    <!-- 最近人猫翻译记录 -->
-    <view wx:if="{{history.length}}" class="history-section">
-      <view class="history-head">
-        <text class="history-head__title">最近翻译记录</text>
-        <text class="history-head__clear" bindtap="clearHistory">清空</text>
-      </view>
-      <view wx:for="{{history}}" wx:key="id" class="history-item">
-        <text class="history-item__emoji">{{item.emoji}}</text>
-        <view class="history-item__copy">
-          <view class="history-item__meta">
-            <text class="history-item__tag">{{item.tag}}</text>
-            <text class="history-item__time">{{item.time}}</text>
-          </view>
-          <text class="history-item__text">{{item.text}}</text>
+  <!-- ============ 科技动感 AI 声纹解码等待浮层 ============ -->
+  <view wx:if="{{status === 'analyzing' || speechStatus === 'creating'}}" class="decoding-mask" catchtap="noop">
+    <view class="decoding-card">
+      <text class="decoding-eyebrow">{{status === 'analyzing' ? 'FELINE ACOUSTIC AI · DECODING' : 'REAL MEOW SYNTHESIS · ENGINE'}}</text>
+
+      <!-- 旋转雷达轨道 + 脉冲声呐 + 7 柱频谱核心 -->
+      <view class="radar-core">
+        <view class="radar-wave radar-wave--1"></view>
+        <view class="radar-wave radar-wave--2"></view>
+        <view class="orbit-ring orbit-ring--cw"></view>
+        <view class="orbit-ring orbit-ring--ccw"></view>
+        <view class="spectrum-hub">
+          <view class="spec-bar spec-bar--1"></view>
+          <view class="spec-bar spec-bar--2"></view>
+          <view class="spec-bar spec-bar--3"></view>
+          <view class="spec-bar spec-bar--4"></view>
+          <view class="spec-bar spec-bar--5"></view>
+          <view class="spec-bar spec-bar--6"></view>
+          <view class="spec-bar spec-bar--7"></view>
         </view>
       </view>
+
+      <text class="decoding-title">{{loadingTitle}}</text>
+      <text class="decoding-step">{{loadingStepText}}</text>
+
+      <!-- 流光激光扫描条 -->
+      <view class="scan-track">
+        <view class="scan-beam"></view>
+      </view>
     </view>
-  </scroll-view>
+  </view>
+
+  <!-- ============ 独立结果浮层（与编辑层彻底分离） ============ -->
+  <view wx:if="{{showResultSheet}}" class="sheet-mask" bindtap="closeResultSheet">
+    <!-- 模式 A 结果浮层 -->
+    <view wx:if="{{resultSheetType === 'cat-to-human' && result}}" class="sheet-panel sheet-panel--light" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <view class="editorial-mood">
+          <text class="editorial-mood__emoji">{{result.moodEmoji || '😻'}}</text>
+          <view>
+            <text class="editorial-mood__title">{{result.title}}</text>
+            <text class="editorial-mood__meta">{{result.source === 'ai' ? 'AI 实时读心' : '行为学解读'}} · {{result.mood || '情绪解码'}}</text>
+          </view>
+        </view>
+        <view class="sheet-close" bindtap="closeResultSheet">✕</view>
+      </view>
+
+      <scroll-view class="sheet-body" scroll-y enhanced show-scrollbar="{{false}}">
+        <view wx:if="{{result.acoustic && result.acoustic.hasVocalization}}" class="acoustic-bar">
+          <text class="acoustic-bar__tag">🎵 真实声学分析</text>
+          <text class="acoustic-bar__detail">{{result.acoustic.meanPitchHz ? result.acoustic.meanPitchHz + 'Hz' : '清晰发声'}} · {{result.acoustic.segmentCount}} 段 · {{result.acoustic.activeDurationSec}}s</text>
+        </view>
+
+        <view wx:if="{{result.quote}}" class="quote-hero">
+          <view class="quote-hero__bar"></view>
+          <text class="quote-hero__text">“{{result.quote}}”</text>
+        </view>
+
+        <text class="editorial-summary">{{result.summary}}</text>
+
+        <view class="signal-list">
+          <view wx:for="{{result.signals}}" wx:key="label" class="signal-row">
+            <text class="signal-row__k">{{item.label}}</text>
+            <text class="signal-row__v">{{item.value}}</text>
+          </view>
+        </view>
+
+        <view class="response-tip">
+          <text class="response-tip__k">这样回应它</text>
+          <text class="response-tip__v">{{result.suggestion}}</text>
+        </view>
+      </scroll-view>
+
+      <button class="sheet-footer-btn sheet-footer-btn--navy" bindtap="closeResultSheet">再听一次</button>
+    </view>
+
+    <!-- 模式 B 真猫发声结果浮层 -->
+    <view wx:elif="{{resultSheetType === 'human-to-cat' && speech}}" class="sheet-panel sheet-panel--dark" catchtap="noop">
+      <view class="sheet-handle sheet-handle--dark"></view>
+      <view class="sheet-head">
+        <text class="voice-card__eyebrow">REAL MEOW · {{speech.source === 'ai' ? 'AI 定制真猫语' : '真猫语表达'}}</text>
+        <view class="sheet-close sheet-close--dark" bindtap="closeResultSheet">✕</view>
+      </view>
+
+      <text wx:if="{{lastHumanText}}" class="voice-origin">你说：“{{lastHumanText}}”</text>
+      <text class="voice-card__meow">{{speech.text}}</text>
+
+      <button class="play-pill {{isPlaying ? 'is-active' : ''}}" bindtap="toggleSpeech">
+        <view wx:if="{{isPlaying}}" class="play-pill__waves">
+          <view class="mini-bar mini-bar--1"></view>
+          <view class="mini-bar mini-bar--2"></view>
+          <view class="mini-bar mini-bar--3"></view>
+        </view>
+        <text>{{isPlaying ? '正在播放真猫声给它听…' : '▶ 播放真猫声给它听'}}</text>
+      </button>
+
+      <view wx:if="{{speech.toneGuide || speech.bodyAction}}" class="coach-strip">
+        <view wx:if="{{speech.toneGuide}}" class="coach-item">
+          <text class="coach-item__k">语调参考</text>
+          <text class="coach-item__v">{{speech.toneGuide}}</text>
+        </view>
+        <view wx:if="{{speech.bodyAction}}" class="coach-item">
+          <text class="coach-item__k">配合动作</text>
+          <text class="coach-item__v">{{speech.bodyAction}}</text>
+        </view>
+      </view>
+
+      <text class="voice-card__meaning">{{speech.meaning}}</text>
+
+      <button class="sheet-footer-btn sheet-footer-btn--ghost" bindtap="closeResultSheet">换一句对它说</button>
+    </view>
+  </view>
+
+  <!-- ============ 轻量历史抽屉浮层 ============ -->
+  <view wx:if="{{showHistorySheet}}" class="sheet-mask" bindtap="closeHistorySheet">
+    <view class="sheet-panel sheet-panel--light" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <text class="history-dock__title">最近翻译记录</text>
+        <view class="history-head-actions">
+          <text wx:if="{{history.length}}" class="history-dock__clear" bindtap="clearHistory">清空</text>
+          <view class="sheet-close" bindtap="closeHistorySheet">✕</view>
+        </view>
+      </view>
+
+      <scroll-view wx:if="{{history.length}}" class="sheet-body" scroll-y enhanced show-scrollbar="{{false}}">
+        <view wx:for="{{history}}" wx:key="id" class="history-row">
+          <text class="history-row__emoji">{{item.emoji}}</text>
+          <view class="history-row__body">
+            <view class="history-row__top">
+              <text class="history-row__tag">{{item.tag}}</text>
+              <text class="history-row__time">{{item.time}}</text>
+            </view>
+            <text class="history-row__text">{{item.text}}</text>
+          </view>
+        </view>
+      </scroll-view>
+      <view wx:else class="history-empty">
+        <text class="history-empty__text">还没有翻译记录，快和小猫咪聊第一句吧</text>
+      </view>
+    </view>
+  </view>
 </view>

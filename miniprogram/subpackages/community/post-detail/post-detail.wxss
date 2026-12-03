@@ -556,13 +556,19 @@
   color: #55607d;
   font-size: 21rpx;
   font-weight: 800;
+  line-height: 1.2;
 }
 
 .goodie-detail-card__verdict {
-  padding: 5rpx 16rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 6rpx 16rpx;
   border-radius: 999rpx;
   font-size: 20rpx;
   font-weight: 900;
+  line-height: 1.2;
 }
 
 .goodie-detail-card__verdict.is-buy { background: #eaf3ff; color: #2557d6; }

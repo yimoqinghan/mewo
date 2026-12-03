@@ -8,7 +8,7 @@ async function promptQuotaApply(customMessage) {
     cancelText: '稍后再说'
   }).catch(() => ({ confirm: false }));
   if (modal && modal.confirm) {
-    adapter.navigateTo('/pages/feedback/feedback?type=quota_apply').catch(() => {});
+    adapter.navigateTo('/subpackages/profile/feedback/feedback?type=quota_apply').catch(() => {});
   }
 }
 

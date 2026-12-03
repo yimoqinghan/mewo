@@ -1,7 +1,133 @@
 const adapter = require('./adapter');
+const http = require('./request');
 let photoDraft = '';
 const currentUser = () => adapter.storageGet('ym_user', null);
 const key = (name) => `ym_${currentUser() ? currentUser().id : 'guest'}_${name}`;
+
+// 这些是用户业务数据，不再以本地 Storage 作为唯一来源；本地只保留同步前的影子缓存。
+const REMOTE_STATE_KEYS = new Set([
+  'calendar_events',
+  'cat_ledger_entries',
+  'cat_care_records',
+  'trace_records',
+  'cyber_blessing_state',
+  'cyber_total_merit',
+  'custom_breeds',
+  'custom_personality_tags',
+  'feedback_records',
+  'adoption_posts',
+  'translator_history',
+  'home_likes',
+  'welfare_share_code',
+  'creator_skill_ids',
+  'camera_templates',
+  'chat_model',
+  'current_cat',
+  'selected_creator_style'
+]);
+let remoteHydratedUserId = '';
+let remoteHydrationPromise = null;
+const remoteStatePending = new Map();
+const remoteStateInFlight = new Map();
+const remoteStateRetryCount = new Map();
+
+function cloudUserId() {
+  const user = currentUser();
+  return http.hasSession() && user?.id ? String(user.id) : '';
+}
+
+function queueRemoteState(stateKey, value, options = {}) {
+  if (!REMOTE_STATE_KEYS.has(stateKey)) return;
+  const userId = cloudUserId();
+  if (!userId) return;
+  const queueKey = `${userId}:${stateKey}`;
+  if (!options.retry) remoteStateRetryCount.delete(queueKey);
+  remoteStatePending.set(queueKey, { userId, stateKey, value });
+  if (remoteStateInFlight.has(queueKey)) return;
+
+  let failed = false;
+  const task = (async () => {
+    if (remoteHydrationPromise) await remoteHydrationPromise.catch(() => {});
+    const pending = remoteStatePending.get(queueKey);
+    if (!pending || pending.userId !== userId) return;
+    await http.request({
+      path: `/v1/user-state/${encodeURIComponent(stateKey)}`,
+      method: 'PUT',
+      data: { value: pending.value }
+    });
+    if (remoteStatePending.get(queueKey) === pending) remoteStatePending.delete(queueKey);
+  })()
+    .catch(() => {
+      failed = true;
+      remoteStateRetryCount.set(queueKey, (remoteStateRetryCount.get(queueKey) || 0) + 1);
+    })
+    .finally(() => {
+      remoteStateInFlight.delete(queueKey);
+      const latest = remoteStatePending.get(queueKey);
+      if (!latest) {
+        remoteStateRetryCount.delete(queueKey);
+        return;
+      }
+      if (!failed) {
+        // 本次 PUT 成功但期间有更新的写入，立即继续同步最新值，防止高频写入丢失
+        remoteStateRetryCount.delete(queueKey);
+        queueRemoteState(stateKey, latest.value);
+        return;
+      }
+      const retryCount = remoteStateRetryCount.get(queueKey) || 0;
+      if (retryCount > 0 && retryCount < 3) {
+        setTimeout(() => {
+          const next = remoteStatePending.get(queueKey);
+          if (next && !remoteStateInFlight.has(queueKey)) {
+            queueRemoteState(stateKey, next.value, { retry: true });
+          }
+        }, 1200 * retryCount);
+      } else {
+        remoteStateRetryCount.delete(queueKey);
+      }
+    });
+  remoteStateInFlight.set(queueKey, task);
+}
+
+async function hydrateRemoteState() {
+  const userId = cloudUserId();
+  if (!userId) return { synced: false, reason: 'not-logged-in' };
+  if (remoteHydratedUserId === userId) return { synced: true, cached: true };
+  if (remoteHydrationPromise) return remoteHydrationPromise;
+
+  remoteHydrationPromise = (async () => {
+    const result = await http.request({ path: '/v1/user-state' });
+    const states = result?.states && typeof result.states === 'object' ? result.states : {};
+    const migratedFlagKey = key('remote_state_migrated_v1');
+    const alreadyMigrated = Boolean(adapter.storageGet(migratedFlagKey, false));
+
+    for (const stateKey of REMOTE_STATE_KEYS) {
+      const localKey = key(stateKey);
+      if (Object.prototype.hasOwnProperty.call(states, stateKey)) {
+        adapter.storageSet(localKey, states[stateKey]);
+        continue;
+      }
+      const localValue = adapter.storageGet(localKey, null);
+      if (!alreadyMigrated && localValue !== null && localValue !== undefined) {
+        // 仅在首次升级迁移时把旧本地数据补传云端
+        await http.request({
+          path: `/v1/user-state/${encodeURIComponent(stateKey)}`,
+          method: 'PUT',
+          data: { value: localValue }
+        }).catch(() => {});
+      } else if (alreadyMigrated && localValue !== null && localValue !== undefined) {
+        // 已完成过首次迁移且服务端已无该 key，说明在其他端已被删除，清理本地过期影子缓存
+        adapter.storageRemove(localKey);
+      }
+    }
+    adapter.storageSet(migratedFlagKey, true);
+    remoteHydratedUserId = userId;
+    return { synced: true, migrated: !alreadyMigrated };
+  })().finally(() => {
+    remoteHydrationPromise = null;
+  });
+  return remoteHydrationPromise;
+}
 const getDateKey = (date = new Date()) => {
   const pad = value => String(value).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -57,43 +183,96 @@ function generateRandomNickname() {
 
 function write(name, value) {
   if (!adapter.storageSet(key(name), value)) throw new Error('设备存储空间不足，请清理后重试');
+  queueRemoteState(name, value);
 }
 module.exports = {
   getUser: currentUser,
-  setUser(user) { if (!adapter.storageSet('ym_user', user)) throw new Error('登录信息保存失败'); },
-  clearUser() { adapter.storageRemove('ym_user'); photoDraft = ''; },
+  setUser(user) {
+    if (!adapter.storageSet('ym_user', user)) throw new Error('登录信息保存失败');
+    if (remoteHydratedUserId !== user?.id) remoteHydratedUserId = '';
+  },
+  clearUser() {
+    const userId = currentUser()?.id ? String(currentUser().id) : '';
+    adapter.storageRemove('ym_user');
+    remoteHydratedUserId = '';
+    photoDraft = '';
+    if (userId) {
+      for (const queueKey of remoteStatePending.keys()) {
+        if (queueKey.startsWith(`${userId}:`)) remoteStatePending.delete(queueKey);
+      }
+      for (const queueKey of remoteStateRetryCount.keys()) {
+        if (queueKey.startsWith(`${userId}:`)) remoteStateRetryCount.delete(queueKey);
+      }
+    }
+  },
+  hydrateRemoteState,
+  getUserState(stateKey, fallback) {
+    return adapter.storageGet(key(String(stateKey || '')), fallback);
+  },
+  saveUserState(stateKey, value) {
+    write(String(stateKey || ''), value);
+    return value;
+  },
+  removeUserState(stateKey) {
+    const cleanKey = String(stateKey || '');
+    adapter.storageRemove(key(cleanKey));
+    const userId = cloudUserId();
+    if (userId && REMOTE_STATE_KEYS.has(cleanKey)) {
+      const queueKey = `${userId}:${cleanKey}`;
+      remoteStatePending.delete(queueKey);
+      remoteStateRetryCount.delete(queueKey);
+      const inFlight = remoteStateInFlight.get(queueKey);
+      const runDelete = () => http.request({ path: `/v1/user-state/${encodeURIComponent(cleanKey)}`, method: 'DELETE' }).catch(() => {});
+      if (inFlight) {
+        void inFlight.catch(() => {}).then(runDelete);
+      } else {
+        void runDelete();
+      }
+    }
+  },
   generateRandomNickname,
   getUserProfile() {
     const saved = adapter.storageGet(key('user_profile'), null);
+    const user = currentUser();
+    const fallbackCity = String(saved?.city || user?.city || '').trim().replace(/市$/, '').slice(0, 16);
     if (saved && typeof saved === 'object' && saved.nickname) {
       return {
         nickname: String(saved.nickname || '').trim(),
         avatar: String(saved.avatar || '').trim(),
-        signature: String(saved.signature || '').trim()
+        signature: String(saved.signature || '').trim(),
+        city: fallbackCity
       };
     }
-    const user = currentUser();
     const rawName = String(user?.displayName || '').trim();
     const isGeneric = !rawName || rawName === '言喵用户' || rawName === '微信用户';
     const initial = {
       nickname: isGeneric ? generateRandomNickname() : rawName,
       avatar: String(user?.avatarUrl || saved?.avatar || '').trim(),
-      signature: String(saved?.signature || '').trim()
+      signature: String(saved?.signature || '').trim(),
+      city: fallbackCity
     };
     try { write('user_profile', initial); } catch (error) { /* 忽略存储异常 */ }
     return initial;
   },
   saveUserProfile(patch = {}) {
     const prev = module.exports.getUserProfile();
+    const rawCity = patch.city !== undefined ? patch.city : prev.city;
     const next = {
       nickname: String(patch.nickname !== undefined ? patch.nickname : prev.nickname).trim() || generateRandomNickname(),
       avatar: String(patch.avatar !== undefined ? patch.avatar : prev.avatar).trim(),
-      signature: String(patch.signature !== undefined ? patch.signature : prev.signature).trim().slice(0, 40)
+      signature: String(patch.signature !== undefined ? patch.signature : prev.signature).trim().slice(0, 40),
+      city: String(rawCity || '').trim().replace(/市$/, '').slice(0, 16)
     };
     write('user_profile', next);
     const user = currentUser();
     if (user && typeof user === 'object') {
-      adapter.storageSet('ym_user', { ...user, displayName: next.nickname, avatarUrl: next.avatar || user.avatarUrl || '' });
+      adapter.storageSet('ym_user', {
+        ...user,
+        displayName: next.nickname,
+        avatarUrl: next.avatar || user.avatarUrl || '',
+        signature: next.signature,
+        city: next.city || user.city || ''
+      });
     }
     return next;
   },
@@ -158,13 +337,24 @@ module.exports = {
     return next;
   },
   getAdoptionPosts() {
-    const list = adapter.storageGet('ym_community_adoption_posts', []);
+    const localKey = key('adoption_posts');
+    let list = adapter.storageGet(localKey, null);
+    if (list === null || list === undefined) {
+      const legacy = adapter.storageGet('ym_community_adoption_posts', []);
+      if (Array.isArray(legacy) && legacy.length) {
+        list = legacy;
+        adapter.storageSet(localKey, list);
+        queueRemoteState('adoption_posts', list);
+      }
+    }
     return Array.isArray(list) ? list : [];
   },
   saveAdoptionPosts(posts) {
-    if (!adapter.storageSet('ym_community_adoption_posts', Array.isArray(posts) ? posts : [])) {
+    const next = Array.isArray(posts) ? posts : [];
+    if (!adapter.storageSet(key('adoption_posts'), next)) {
       throw new Error('保存领养信息失败');
     }
+    queueRemoteState('adoption_posts', next);
   },
   addAdoptionPost(post) {
     const list = module.exports.getAdoptionPosts();
@@ -228,7 +418,7 @@ module.exports = {
     const existing = adapter.storageGet(storageKey, '');
     if (existing) return existing;
     const code = `ym-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    if (!adapter.storageSet(storageKey, code)) throw new Error('分享码保存失败，请稍后重试');
+    write('welfare_share_code', code);
     return code;
   },
   claimWelfareReferral(referralCode, amount = 30) {

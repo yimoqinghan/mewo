@@ -1,0 +1,192 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.paw-skeleton {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sk-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.sk-block {
+  border-radius: 20rpx;
+  background: #eaf0fa;
+}
+
+.sk-pill-wide {
+  flex: 1;
+  height: 76rpx;
+  border-radius: 999rpx;
+}
+
+.sk-pill-sm {
+  width: 120rpx;
+  height: 76rpx;
+  border-radius: 999rpx;
+}
+
+.sk-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 22rpx;
+  padding: 32rpx 28rpx 34rpx;
+  border-radius: 44rpx;
+  background: rgba(255, 255, 255, 0.88);
+  border: 2rpx solid rgba(255, 255, 255, 0.96);
+  box-shadow: 0 14rpx 36rpx rgba(37, 87, 214, 0.06);
+}
+
+.sk-badge {
+  align-self: flex-start;
+  width: 220rpx;
+  height: 40rpx;
+  border-radius: 999rpx;
+}
+
+.sk-circle {
+  width: 190rpx;
+  height: 190rpx;
+  margin: 44rpx 0 34rpx;
+  border-radius: 50%;
+  background: #e6eefb;
+}
+
+.sk-title {
+  width: 340rpx;
+  height: 38rpx;
+  border-radius: 12rpx;
+}
+
+.sk-sub {
+  width: 420rpx;
+  height: 24rpx;
+  margin-top: 16rpx;
+  border-radius: 10rpx;
+}
+
+.sk-aux-row {
+  display: flex;
+  gap: 12rpx;
+  width: 100%;
+  margin-top: 34rpx;
+}
+
+.sk-aux {
+  flex: 1;
+  height: 68rpx;
+  border-radius: 999rpx;
+}
+
+.sk-cta {
+  width: 100%;
+  height: 88rpx;
+  margin-top: 28rpx;
+  border-radius: 999rpx;
+}
+
+.sk-banner {
+  width: 100%;
+  height: 280rpx;
+  margin-bottom: 28rpx;
+  border-radius: 28rpx;
+}
+
+.sk-line {
+  width: 100%;
+  height: 28rpx;
+  margin-top: 18rpx;
+}
+
+.sk-line--short {
+  width: 68%;
+  align-self: flex-start;
+}
+
+/* 柔和流光扫过动效 */
+.shimmer {
+  background: linear-gradient(90deg, #ecf1fa 25%, #f7faff 50%, #ecf1fa 75%);
+  background-size: 200% 100%;
+  animation: skShimmer 1.4s ease-in-out infinite;
+}
+
+/* 居中呼吸喵爪浮标 */
+.sk-paw-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.sk-paw-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 26rpx 36rpx;
+  border-radius: 32rpx;
+  background: rgba(255, 255, 255, 0.92);
+  border: 2rpx solid rgba(255, 255, 255, 0.98);
+  box-shadow: 0 16rpx 38rpx rgba(32, 36, 60, 0.1);
+}
+
+.sk-paw {
+  position: relative;
+  width: 72rpx;
+  height: 66rpx;
+  animation: skPawBreath 1.35s ease-in-out infinite;
+}
+
+.sk-paw__toe,
+.sk-paw__pad {
+  position: absolute;
+  background: linear-gradient(145deg, #f4a8da 0%, #c6a6ff 52%, #7bb2ff 100%);
+  box-shadow:
+    inset 0 2rpx 4rpx rgba(255, 255, 255, 0.65),
+    0 6rpx 14rpx rgba(164, 146, 236, 0.24);
+}
+
+.sk-paw__toe {
+  width: 16rpx;
+  height: 20rpx;
+  border-radius: 50%;
+}
+
+.sk-paw__toe--1 { left: 4rpx; top: 15rpx; transform: rotate(-22deg); }
+.sk-paw__toe--2 { left: 20rpx; top: 3rpx; transform: rotate(-8deg); }
+.sk-paw__toe--3 { right: 20rpx; top: 3rpx; transform: rotate(8deg); }
+.sk-paw__toe--4 { right: 4rpx; top: 15rpx; transform: rotate(22deg); }
+
+.sk-paw__pad {
+  left: 50%;
+  bottom: 4rpx;
+  width: 38rpx;
+  height: 30rpx;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 44% 44% / 58% 58% 42% 42%;
+}
+
+.sk-paw-tip {
+  margin-top: 14rpx;
+  color: #5c647d;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+@keyframes skShimmer {
+  0% { background-position: 180% 0; }
+  100% { background-position: -180% 0; }
+}
+
+@keyframes skPawBreath {
+  0%, 100% { opacity: 0.55; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.06); }
+}

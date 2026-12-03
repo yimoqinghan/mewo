@@ -28,6 +28,7 @@ import shareRoutes from './modules/shares/routes.js';
 import directoryRoutes from './modules/directory/routes.js';
 import notificationRoutes from './modules/notifications/routes.js';
 import adoptionRoutes from './modules/adoptions/routes.js';
+import userStateRoutes from './modules/user-state/routes.js';
 import adminPlugin from './admin/index.js';
 import { registerDevStorageRoutes, registerDevAuthRoutes } from './modules/dev/routes.js';
 
@@ -180,6 +181,7 @@ export async function buildApp() {
   await app.register(directoryRoutes, { prefix: '/v1/directory' });
   await app.register(notificationRoutes, { prefix: '/v1/notifications' });
   await app.register(adoptionRoutes, { prefix: '/v1/adoptions' });
+  await app.register(userStateRoutes, { prefix: '/v1/user-state' });
 
   // 后台管理平台 API（独立 ADMIN_JWT_SECRET 鉴权）
   await app.register(adminPlugin, { prefix: '/admin/v1' });

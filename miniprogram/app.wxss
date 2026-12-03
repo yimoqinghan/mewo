@@ -185,8 +185,17 @@ button:active {
   height: 20rpx;
 }
 
+.ui-chevron--xs {
+  width: 18rpx;
+  height: 18rpx;
+}
+
 .ui-chevron--up {
   transform: rotate(180deg);
+}
+
+.ui-chevron--right {
+  transform: rotate(-90deg);
 }
 
 /* 全局统一小喵脚印选中状态图标（纯矢量 SVG，清晰圆润） */

@@ -51,10 +51,46 @@
   opacity: 0.78;
 }
 
+/*
+ * 四张 PNG 的透明画布和主体占比不同，统一图片盒子会让喵棚/布袋偏大、房子/相册偏小。
+ * 这里仅做视觉归一化，不改动源图，保证默认态和选中态的可见主体高度一致。
+ */
+.bottom-nav__icon--home {
+  transform: scale(1.06);
+}
+
+.bottom-nav__icon--plaza {
+  transform: scale(0.93);
+}
+
+.bottom-nav__icon--works {
+  transform: scale(1.07);
+}
+
+.bottom-nav__icon--mine {
+  transform: scale(0.94);
+}
+
 .bottom-nav__item--active .bottom-nav__icon {
   opacity: 1;
   transform: scale(1.1) translateY(-2rpx);
   filter: drop-shadow(0 6rpx 10rpx rgba(120, 180, 251, 0.34));
+}
+
+.bottom-nav__item--active .bottom-nav__icon--home {
+  transform: scale(1.166) translateY(-2rpx);
+}
+
+.bottom-nav__item--active .bottom-nav__icon--plaza {
+  transform: scale(1.023) translateY(-2rpx);
+}
+
+.bottom-nav__item--active .bottom-nav__icon--works {
+  transform: scale(1.177) translateY(-2rpx);
+}
+
+.bottom-nav__item--active .bottom-nav__icon--mine {
+  transform: scale(1.034) translateY(-2rpx);
 }
 
 /* C 位主推「喵视频」突出悬浮大圆钮（无文字纯图标大圆球） */

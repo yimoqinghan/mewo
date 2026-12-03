@@ -7,8 +7,7 @@ const { asset } = require('../../utils/assets');
 const { getActiveCats } = require('../../utils/cat-archive');
 const { decorateCat } = require('../../utils/cat-profile');
 
-const LIKE_STORAGE_KEY = 'ym_home_cat_likes';
-const ONBOARD_KEY = 'yanmiao_onboard_v1_done';
+const ONBOARD_KEY = 'yanmiao_onboard_v2_done';
 const ONBOARD_REPLAY_KEY = 'yanmiao_onboard_force_replay';
 
 function buildOnboardSteps(hasCats) {
@@ -22,7 +21,7 @@ function buildOnboardSteps(hasCats) {
       title: '先创建你的第一只 3D 小喵',
       desc: '点这里上传一张主子照片，立即建立专属档案并一键生成可换装、会眨眼的 3D 立体小喵形象！',
       actionLabel: '立即创建 3D 喵',
-      actionUrl: '/pages/cat-edit/cat-edit'
+      actionUrl: '/subpackages/profile/cat-edit/cat-edit'
     });
   }
   list.push(
@@ -40,9 +39,9 @@ function buildOnboardSteps(hasCats) {
       selector: '.hero-right-row',
       pad: 6,
       radius: 22,
-      badge: '🧰 工具箱 & 玩法',
-      title: '养猫护理工具与快捷玩法',
-      desc: '「工具箱」收纳疫苗、驱虫、体重、记账等 9 项健康工具；「玩法」可一键直达 AI 生图、贴纸与视频。'
+      badge: '🧰 工具箱 & 快创',
+      title: '养猫护理工具与快捷创作',
+      desc: '「工具箱」收纳疫苗、驱虫、体重、记账等 9 项健康工具；「快创」可一键直达 AI 生图、贴纸与视频。'
     },
     {
       selector: '.home-planet-orb',
@@ -65,8 +64,8 @@ function buildOnboardSteps(hasCats) {
       pad: 6,
       radius: 22,
       badge: '🧭 喵玩法库',
-      title: '全部 18+ 项玩法一键展开',
-      desc: '点这里随时打开全部玩法抽屉，还能进入「新手地图」查看完整图文指南与探索进度。'
+      title: '全部特色玩法一键展开',
+      desc: '点这里随时打开全部玩法抽屉，AI 喵画、表情动图、AI 喵影、喵大仙与爱心领养一网打尽。'
     },
     {
       componentId: '#homeBottomNav',
@@ -101,48 +100,44 @@ const pageAssets = {
   quickChat: asset('submodule-icons-v2/presence-chat.webp'),
   quickWorks: asset('submodule-icons-v2/create-works.webp'),
   quickFortune: asset('submodule-icons-v2/play-fortune.webp'),
+  quickTranslator: asset('submodule-icons-v2/content-cat-translator.webp'),
   quickToolbox: asset('module-entries/play.webp'),
   meowPlanetIcon: asset('directory/meow-planet-blackcat.png')
 };
 
 const MORE_MENU_ITEMS = [
-  { key: 'ai', title: 'AI 创意生图', subtitle: '给小猫咪生成异形/漫画大片', badge: '✦', tone: 'ink' },
-  { key: 'emoji', title: '贴纸与动图', subtitle: '制作专属表情包与 GIF', badge: '☺', tone: 'cream' },
-  { key: 'video', title: '喵视频短片', subtitle: '上滑刷短片或一键成片', badge: '▶', tone: 'rose' },
+  { key: 'ai', title: 'AI 喵画', subtitle: '给小猫咪生成多种风格美图', badge: '✦', tone: 'ink' },
+  { key: 'emoji', title: '表情动图', subtitle: '制作循环动图与聊天表情', badge: '☺', tone: 'cream' },
+  { key: 'video-create', title: 'AI 喵影', subtitle: '照片一键生成 5 秒电影短片', badge: '▶', tone: 'rose' },
   { key: 'share', title: '分享此刻', subtitle: '让更多人看到它的可爱', badge: '↗', tone: 'sky' }
 ];
 
 const CARE_TOOLBOX_ITEMS = [
-  { key: 'vaccine', title: '疫苗接种', sub: '免疫护盾', glyph: '💉', tone: 'mint', icon: asset('care-tools/vaccine.png') },
-  { key: 'cat-ledger', title: '开销记录', sub: '喵咪账本', glyph: '👛', tone: 'blue', icon: asset('care-tools/expense.png') },
-  { key: 'weight', title: '体重记录', sub: '趋势曲线', glyph: '⚖️', tone: 'amber', icon: asset('care-tools/weight.png') },
-  { key: 'medicine', title: '吃药记录', sub: '药盒打卡', glyph: '💊', tone: 'lilac', icon: asset('care-tools/medicine.png') },
-  { key: 'deworm', title: '驱虫记录', sub: '防护周期', glyph: '🛡️', tone: 'coral', icon: asset('care-tools/deworm.png') },
-  { key: 'groom', title: '洗护记录', sub: '香香SPA', glyph: '🫧', tone: 'sky', icon: asset('care-tools/groom.png') },
-  { key: 'calendar', title: '日历视图', sub: '日程总览', glyph: '📅', tone: 'violet', icon: asset('care-tools/calendar.png') },
-  { key: 'growth', title: '成长记录', sub: '拍立得墙', glyph: '📸', tone: 'rose', icon: asset('care-tools/growth.png') },
-  { key: 'body', title: '体型记录', sub: 'BCS评估', glyph: '📏', tone: 'peach', icon: asset('care-tools/body.png') }
+  { key: 'vaccine', title: '疫苗接种', sub: '免疫护盾', glyph: '💉', tone: 'mint', icon: asset('care-tools-v2/vaccine.webp') },
+  { key: 'cat-ledger', title: '开销记录', sub: '喵咪账本', glyph: '👛', tone: 'blue', icon: asset('care-tools-v2/expense.webp') },
+  { key: 'weight', title: '体重记录', sub: '趋势曲线', glyph: '⚖️', tone: 'amber', icon: asset('care-tools-v2/weight.webp') },
+  { key: 'medicine', title: '吃药记录', sub: '药盒打卡', glyph: '💊', tone: 'lilac', icon: asset('care-tools-v2/medicine.webp') },
+  { key: 'deworm', title: '驱虫记录', sub: '防护周期', glyph: '🛡️', tone: 'coral', icon: asset('care-tools-v2/deworm.webp') },
+  { key: 'groom', title: '洗护记录', sub: '香香SPA', glyph: '🫧', tone: 'sky', icon: asset('care-tools-v2/groom.webp') },
+  { key: 'calendar', title: '日历视图', sub: '日程总览', glyph: '📅', tone: 'violet', icon: asset('care-tools-v2/calendar.webp') },
+  { key: 'growth', title: '成长记录', sub: '拍立得墙', glyph: '📸', tone: 'rose', icon: asset('care-tools-v2/growth.webp') },
+  { key: 'body', title: '体型记录', sub: 'BCS评估', glyph: '📏', tone: 'peach', icon: asset('care-tools-v2/body.webp') }
 ];
 
 const TOOLBOX_ITEMS = [
   { key: 'camera', title: '喵喵相机', icon: asset('submodule-icons-v2/create-camera.webp') },
-  { key: 'ai', title: 'AI 漫画', icon: asset('submodule-icons-v2/create-comic.webp') },
-  { key: 'emoji', title: '喵表情', icon: asset('submodule-icons-v2/create-emoji.webp') },
-  { key: 'gif', title: 'GIF 动图', icon: asset('submodule-icons-v2/create-gif.webp') },
-  { key: 'video', title: '喵视频', icon: asset('submodule-icons-v2/create-video.webp') },
+  { key: 'ai', title: 'AI 喵画', icon: asset('submodule-icons-v2/create-comic.webp') },
+  { key: 'emoji', title: '表情动图', icon: asset('submodule-icons-v2/create-emoji.webp') },
+  { key: 'video-create', title: 'AI 喵影', icon: asset('submodule-icons-v2/create-ai-video.webp') },
   { key: 'cat-directory', title: '喵星球', icon: asset('directory/meow-planet-blackcat.png') },
-  { key: 'plaza', title: '喵广场', icon: asset('submodule-icons-v2/create-works.webp') },
   { key: 'notices', title: '喵互助', icon: asset('submodule-icons-v2/play-shop.webp') },
   { key: 'bonds', title: '亲密关系', icon: asset('submodule-icons-v2/presence-chat.webp') },
-  { key: 'calendar', title: '喵日历', icon: asset('submodule-icons-v2/presence-calendar.webp') },
   { key: 'cat-ledger', title: '喵记账', icon: asset('welfare/cat-coin.webp') },
   { key: 'cat-translator', title: '猫咪翻译', icon: asset('submodule-icons-v2/content-cat-translator.webp') },
   { key: 'trace-map', title: '喵迹地图', icon: asset('design-webp/ui/stray-cat-trace-marker-generated.png') },
-  { key: 'fortune', title: '喵老仙', icon: asset('submodule-icons-v2/play-fortune.webp') },
+  { key: 'fortune', title: '喵大仙', icon: asset('submodule-icons-v2/play-fortune.webp') },
   { key: 'cyber-blessing', title: '赛博祈福', icon: asset('design-webp/ui/cyber-blessing/wood-fish-generated.png') },
-  { key: 'adoption', title: '爱心领养', icon: asset('design-webp/cat-home-cool-stand.webp') },
-  { key: 'welfare', title: '每日福利', icon: asset('submodule-icons-v2/play-shop.webp') },
-  { key: 'guide', title: '新手地图', icon: asset('design-webp/official-logo.webp') }
+  { key: 'adoption', title: '爱心领养', icon: asset('design-webp/cat-home-cool-stand.webp') }
 ];
 
 const PET_REPLIES = [
@@ -316,6 +311,11 @@ Page({
     adapter.navigateTo('/subpackages/companion/fortune/fortune').catch(() => {});
   },
 
+  openCatTranslator() {
+    if (!requireLogin({ toastText: '请先登录后使用猫咪翻译' })) return;
+    adapter.navigateTo('/subpackages/companion/cat-translator/cat-translator').catch(() => {});
+  },
+
   openLogin() {
     api.openLogin ? api.openLogin() : adapter.navigateTo('/pages/login/login').catch(() => {});
   },
@@ -399,7 +399,7 @@ Page({
   },
 
   getLikeMap() {
-    const map = adapter.storageGet(LIKE_STORAGE_KEY, {});
+    const map = storage.getUserState('home_likes', {});
     return map && typeof map === 'object' ? map : {};
   },
 
@@ -413,7 +413,7 @@ Page({
     const map = this.getLikeMap();
     const next = Math.max(0, Number(map[key]) || 0) + 1;
     map[key] = next;
-    adapter.storageSet(LIKE_STORAGE_KEY, map);
+    storage.saveUserState('home_likes', map);
 
     // 抖音直播间连点飘心粒子 + 连击计数
     const now = Date.now();
@@ -552,7 +552,7 @@ Page({
     if (!requireLogin()) return;
     const id = this.data.currentCat?.id;
     if (!id) return this.openAddCat();
-    adapter.navigateTo(`/pages/cat-profile/cat-profile?id=${encodeURIComponent(id)}`);
+    adapter.navigateTo(`/subpackages/profile/cat-profile/cat-profile?id=${encodeURIComponent(id)}`);
   },
 
   onStatusBadgeTap() {
@@ -565,7 +565,7 @@ Page({
 
   openAddCat() {
     if (!requireLogin()) return;
-    adapter.navigateTo('/pages/cat-edit/cat-edit');
+    adapter.navigateTo('/subpackages/profile/cat-edit/cat-edit');
   },
 
   toggleMoreMenu() {
@@ -592,8 +592,8 @@ Page({
     const key = event.currentTarget.dataset.key;
     this.setData({ showMoreMenu: false });
     if (key === 'ai') return this.safeNavigate('/subpackages/creation/create/create');
-    if (key === 'emoji') return this.safeNavigate('/subpackages/creation/special-create/special-create?type=emoji');
-    if (key === 'video') return this.safeNavigate('/subpackages/creation/video-feed/video-feed', { animationType: 'none', animationDuration: 0 });
+    if (key === 'emoji') return this.safeNavigate('/subpackages/creation/special-create/special-create?type=gif');
+    if (key === 'video-create') return this.safeNavigate('/subpackages/creation/special-create/special-create?type=gif&video=1');
     if (key === 'share') this.openHomeShare();
   },
 
@@ -656,21 +656,17 @@ Page({
     this.setData({ showToolbox: false });
     if (key === 'camera') return this.safeNavigate('/subpackages/creation/capture/capture?target=create');
     if (key === 'ai') return this.safeNavigate('/subpackages/creation/create/create');
-    if (key === 'emoji' || key === 'gif') return this.safeNavigate(`/subpackages/creation/special-create/special-create?type=${key}`);
-    if (key === 'video') return this.safeNavigate('/subpackages/creation/video-feed/video-feed', { animationType: 'none', animationDuration: 0 });
+    if (key === 'emoji') return this.safeNavigate('/subpackages/creation/special-create/special-create?type=gif');
+    if (key === 'video-create') return this.safeNavigate('/subpackages/creation/special-create/special-create?type=gif&video=1');
     if (key === 'cat-directory') return this.safeNavigate('/subpackages/community/cat-directory/cat-directory');
-    if (key === 'plaza') return this.safeNavigate('/subpackages/community/plaza/plaza');
     if (key === 'notices') return this.safeNavigate('/subpackages/community/notices/notices');
     if (key === 'bonds') return this.safeNavigate('/subpackages/community/bonds/bonds');
-    if (key === 'calendar') return this.safeNavigate('/subpackages/companion/calendar/calendar');
     if (key === 'cat-ledger') return this.safeNavigate('/subpackages/companion/cat-ledger/cat-ledger');
     if (key === 'cat-translator') return this.safeNavigate('/subpackages/companion/cat-translator/cat-translator');
     if (key === 'trace-map') return this.safeNavigate('/subpackages/companion/trace-map/trace-map');
     if (key === 'fortune') return this.safeNavigate('/subpackages/companion/fortune/fortune');
     if (key === 'cyber-blessing') return this.safeNavigate('/subpackages/companion/cyber-blessing/cyber-blessing');
     if (key === 'adoption') return this.safeNavigate('/subpackages/companion/adoption/adoption');
-    if (key === 'welfare') return this.safeNavigate('/pages/welfare/welfare');
-    if (key === 'guide') return this.safeNavigate('/subpackages/companion/guide/guide');
   },
 
   startSpotlightStep(stepIndex) {
@@ -734,19 +730,15 @@ Page({
   async checkAndStartOnboarding() {
     if (this._checkingOnboarding) return;
     const cachedUser = storage.getUser ? storage.getUser() : null;
-    if (cachedUser?.onboardingCompleted) {
-      adapter.storageSet(ONBOARD_KEY, true);
-      return;
-    }
     this._checkingOnboarding = true;
     try {
       const me = api.getMe ? await api.getMe().catch(() => null) : null;
       const done = Boolean(me?.user?.onboardingCompleted);
+      if (cachedUser && storage.saveUser && Boolean(cachedUser.onboardingCompleted) !== done) {
+        storage.saveUser({ ...cachedUser, onboardingCompleted: done });
+      }
       if (done) {
         adapter.storageSet(ONBOARD_KEY, true);
-        if (cachedUser && storage.saveUser) {
-          storage.saveUser({ ...cachedUser, onboardingCompleted: true });
-        }
         return;
       }
       if (!isLoggedIn() || this.data.showOnboarding || adapter.storageGet(ONBOARD_KEY, false)) return;
@@ -837,7 +829,7 @@ Page({
     const cats = getActiveCats(storage.getCats());
     if (!cats.length) {
       adapter.showToast('先创建喵档案，才能和喵聊天');
-      return this.safeNavigate('/pages/cat-edit/cat-edit');
+      return this.safeNavigate('/subpackages/profile/cat-edit/cat-edit');
     }
     return this.safeNavigate('/subpackages/companion/chat/chat');
   },
@@ -862,7 +854,7 @@ Page({
   },
 
   goNavCats() {
-    adapter.reLaunch('/pages/cats/cats').catch(() => {});
+    adapter.reLaunch('/subpackages/profile/cats/cats').catch(() => {});
   },
 
   goNavWorks() {

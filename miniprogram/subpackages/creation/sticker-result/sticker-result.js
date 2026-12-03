@@ -1,6 +1,7 @@
 const api = require('../../../services/api');
 const adapter = require('../../../utils/adapter');
 const { asset } = require('../../../utils/assets');
+const { isGifWork, getWorkTagLabel } = require('../utils/work-category');
 
 function detectIsIOS() {
   try {
@@ -38,10 +39,9 @@ Page({
       const data = await api.getWork(this.workId);
       if (!data.work?.cover?.url) throw new Error('贴纸图片暂时无法读取，请稍后重试');
       const url = data.work.cover.url;
-      const isGif = data.work.outputMime === 'image/gif'
-        || data.work.templateKey === 'special-gif'
-        || /\.gif(\?|$)/i.test(String(url || ''));
-      this.setData({ loading: false, work: { ...data.work, isGif }, error: '' });
+      const isGif = isGifWork(data.work, url);
+      const categoryLabel = getWorkTagLabel(data.work, url);
+      this.setData({ loading: false, work: { ...data.work, isGif, categoryLabel }, error: '' });
     } catch (error) { this.setData({ loading: false, error: error.message || '贴纸加载失败' }); }
   },
   async saveWork() {
@@ -62,9 +62,7 @@ Page({
     this.setData({ saving: true });
     try {
       const url = this.data.work.cover.url;
-      const isGif = this.data.work.outputMime === 'image/gif'
-        || this.data.work.templateKey === 'special-gif'
-        || /\.gif(\?|$)/i.test(String(url || ''));
+      const isGif = isGifWork(this.data.work, url);
       await adapter.downloadImageToAlbum(url, isGif ? 'gif' : 'png');
       adapter.showToast(isGif ? 'GIF 动图已保存到相册' : '已保存到相册', 'success');
     } catch (error) {

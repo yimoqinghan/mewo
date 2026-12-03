@@ -273,6 +273,41 @@ function writeBase64File(data, extension = 'png') {
   });
 }
 
+/** 把 ArrayBuffer（如本地合成的 WAV 音频）写入小程序用户目录。 */
+function writeArrayBufferFile(buffer, extension = 'wav') {
+  const userDataPath = host.env?.USER_DATA_PATH;
+  const fileManager = host.getFileSystemManager?.();
+  if (!userDataPath || !fileManager?.writeFile) {
+    return Promise.reject(Object.assign(new Error('当前版本暂不支持写入临时文件'), { code: 'NOT_SUPPORTED' }));
+  }
+  if (!buffer || !buffer.byteLength) {
+    return Promise.reject(Object.assign(new Error('文件数据为空'), { code: 'FILE_EMPTY' }));
+  }
+  const safeExtension = String(extension || 'wav').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'wav';
+  const filePath = `${userDataPath}/yanmiao-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExtension}`;
+  return new Promise((resolve, reject) => {
+    fileManager.writeFile({
+      filePath,
+      data: buffer,
+      success: () => resolve(filePath),
+      fail: reject
+    });
+  });
+}
+
+/** 清理小程序用户目录下的临时文件，忽略不存在错误。 */
+function removeFile(filePath) {
+  const fileManager = host.getFileSystemManager?.();
+  if (!filePath || !fileManager?.unlink) return Promise.resolve();
+  return new Promise((resolve) => {
+    fileManager.unlink({
+      filePath,
+      success: () => resolve(),
+      fail: () => resolve()
+    });
+  });
+}
+
 function showToast(title, icon) {
   host.showToast({ title, icon: icon || 'none' });
 }
@@ -297,6 +332,8 @@ module.exports = {
   readFileAsArrayBuffer,
   readFileAsText,
   writeBase64File,
+  writeArrayBufferFile,
+  removeFile,
   showToast
 };
 
@@ -309,11 +346,19 @@ function invoke(method, options) {
     host[method]({ ...(options || {}), success: resolve, fail: reject });
   });
 }
+// 兼容历史主包路径迁入 subpackages/profile 后的旧路由与服务端下发 targetUrl
+const LEGACY_PROFILE_ROUTE_RE = /^(\/?)pages\/(cats|cat-edit|cat-profile|addresses|feedback|welfare)\//;
+function resolveRouteUrl(url) {
+  if (typeof url !== 'string' || !url) return url;
+  return url.replace(LEGACY_PROFILE_ROUTE_RE, '$1subpackages/profile/$2/');
+}
+
 Object.assign(module.exports, {
-  navigateTo: (url, options = {}) => invoke('navigateTo', { url, ...options }),
-  redirectTo: (url, options = {}) => invoke('redirectTo', { url, ...options }),
+  resolveRouteUrl,
+  navigateTo: (url, options = {}) => invoke('navigateTo', { url: resolveRouteUrl(url), ...options }),
+  redirectTo: (url, options = {}) => invoke('redirectTo', { url: resolveRouteUrl(url), ...options }),
   navigateBack: (options = {}) => invoke('navigateBack', { delta: 1, ...options }),
-  reLaunch: (url) => invoke('reLaunch', { url }),
+  reLaunch: (url) => invoke('reLaunch', { url: resolveRouteUrl(url) }),
   previewImage: (url) => invoke('previewImage', { current: url, urls: [url] }),
   getImageInfo: (src) => invoke('getImageInfo', { src }),
   canvasToTempFilePath: (options = {}) => invoke('canvasToTempFilePath', options),

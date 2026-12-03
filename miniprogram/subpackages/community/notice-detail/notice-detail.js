@@ -16,7 +16,20 @@ Page({
     commentText: '',
     sending: false,
     coinIcon: asset('welfare/cat-coin.webp'),
-    defaultAvatar: asset('design-webp/cat-home.webp')
+    defaultAvatar: asset('design-webp/cat-home.webp'),
+    modal: {
+      show: false,
+      action: '',
+      payload: null,
+      title: '',
+      content: '',
+      highlight: '',
+      iconUrl: '',
+      tone: 'navy',
+      confirmText: '确认',
+      cancelText: '取消',
+      loading: false
+    }
   },
 
   onLoad(options) {
@@ -100,51 +113,78 @@ Page({
     }
   },
 
-  async onAwardComment(event) {
+  onAwardComment(event) {
     const userId = event.currentTarget.dataset.userId;
     const nickname = event.currentTarget.dataset.nickname || '这位铲屎官';
     const reward = Number(this.data.notice?.rewardCoins || 0);
-    const modal = await adapter.showModal({
-      title: reward > 0 ? '采纳并发放悬赏喵币？' : '确认完成该互助？',
-      content: reward > 0
-        ? `确认将冻结托管的 ${reward} 喵币发放给「${nickname}」并完成任务吗？`
-        : `确认标记该互助已完成（感谢「${nickname}」的帮助）吗？`,
-      confirmText: reward > 0 ? '确认发放' : '确认完成',
-      cancelText: '取消'
-    }).catch(() => ({ confirm: false }));
-    if (!modal?.confirm) return;
-
-    try {
-      await api.completeNotice(this.data.noticeId, userId);
-      adapter.showToast(reward > 0 ? `已发放 ${reward} 喵币悬赏 🎉` : '已标记完成', 'success');
-      this.loadDetail();
-    } catch (error) {
-      adapter.showToast(error?.message || '操作失败');
-    }
+    this.setData({
+      modal: {
+        show: true,
+        action: 'award',
+        payload: { userId, reward },
+        title: reward > 0 ? '采纳并发放悬赏喵币' : '确认完成该互助',
+        content: reward > 0
+          ? `将冻结托管的 ${reward} 喵币发放给「${nickname}」并完成任务？`
+          : `确认标记该互助已完成，感谢「${nickname}」的帮助？`,
+        highlight: reward > 0 ? `悬赏 ${reward} 喵币` : '',
+        iconUrl: reward > 0 ? this.data.coinIcon : '',
+        tone: reward > 0 ? 'gold' : 'navy',
+        confirmText: reward > 0 ? '确认发放' : '确认完成',
+        cancelText: '取消',
+        loading: false
+      }
+    });
   },
 
-  async onCloseNotice() {
+  onCloseNotice() {
     const reward = Number(this.data.notice?.rewardCoins || 0);
-    const modal = await adapter.showModal({
-      title: reward > 0 ? '结束任务并释放冻结喵币？' : '结束这条互助公告？',
-      content: reward > 0
-        ? `结束后，冻结托管的 ${reward} 喵币将立即全额退回你的可用余额，任务将不再接受悬赏结算。`
-        : '结束后该互助将标记为「已结束」。',
-      confirmText: reward > 0 ? '结束并释放' : '确认结束',
-      cancelText: '再等等'
-    }).catch(() => ({ confirm: false }));
-    if (!modal?.confirm) return;
+    this.setData({
+      modal: {
+        show: true,
+        action: 'close',
+        payload: { reward },
+        title: reward > 0 ? '结束任务并释放喵币' : '结束这条互助公告',
+        content: reward > 0
+          ? `结束后，冻结托管的 ${reward} 喵币将全额退回你的可用余额，任务不再接受悬赏结算。`
+          : '结束后该互助将标记为「已结束」。',
+        highlight: reward > 0 ? `退回 ${reward} 喵币` : '',
+        iconUrl: reward > 0 ? this.data.coinIcon : '',
+        tone: 'navy',
+        confirmText: reward > 0 ? '结束并释放' : '确认结束',
+        cancelText: '再等等',
+        loading: false
+      }
+    });
+  },
 
+  onModalCancel() {
+    this.setData({ 'modal.show': false });
+  },
+
+  async onModalConfirm() {
+    const { action, payload, loading } = this.data.modal || {};
+    if (!action || loading) return;
+    this.setData({ 'modal.loading': true });
     try {
-      const res = await api.closeNotice(this.data.noticeId);
-      adapter.showToast(
-        res?.refundedCoins > 0
-          ? `任务已结束，${res.refundedCoins} 喵币已释放回余额`
-          : '任务已结束',
-        'success'
-      );
-      this.loadDetail();
+      if (action === 'award') {
+        const reward = Number(payload?.reward || 0);
+        await api.completeNotice(this.data.noticeId, payload?.userId);
+        this.setData({ 'modal.show': false, 'modal.loading': false });
+        adapter.showToast(reward > 0 ? `已发放 ${reward} 喵币悬赏 🎉` : '已标记完成', 'success');
+        this.loadDetail();
+      } else if (action === 'close') {
+        const res = await api.closeNotice(this.data.noticeId);
+        this.setData({ 'modal.show': false, 'modal.loading': false });
+        adapter.showToast(
+          res?.refundedCoins > 0
+            ? `任务已结束，${res.refundedCoins} 喵币已释放回余额`
+            : '任务已结束',
+          'success'
+        );
+        this.loadDetail();
+      }
     } catch (error) {
+      this.setData({ 'modal.loading': false });
       adapter.showToast(error?.message || '操作失败');
     }
   }

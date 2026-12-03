@@ -2,6 +2,7 @@
   "navigationBarTitleText": "猫咪亲密关系",
   "navigationStyle": "custom",
   "usingComponents": {
-    "page-header": "/components/page-header/page-header"
+    "page-header": "/components/page-header/page-header",
+    "paw-image": "/components/paw-image/paw-image"
   }
 }

@@ -1,5 +1,8 @@
 {
   "navigationStyle": "custom",
   "navigationBarFit": "float",
-  "disableScroll": true
+  "disableScroll": true,
+  "usingComponents": {
+    "paw-image": "/components/paw-image/paw-image"
+  }
 }

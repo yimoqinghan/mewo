@@ -20,12 +20,10 @@
       <view class="mine-hero-bar__copy">
         <view class="mine-hero-bar__name-row">
           <text class="mine-hero-bar__name">{{userProfile.nickname || '言喵铲屎官'}}</text>
+          <text class="mine-hero-bar__city">📍 {{userProfile.city || '设置城市'}}</text>
           <text class="mine-hero-bar__edit-icon">✎</text>
         </view>
-        <view class="mine-hero-bar__sub-row">
-          <text class="mine-hero-bar__city">📍 {{userProfile.city || '设置城市'}}</text>
-          <text class="mine-hero-bar__desc">{{userProfile.signature || '点击设置个人签名，和猫一起把日子过可爱'}}</text>
-        </view>
+        <text class="mine-hero-bar__desc">{{userProfile.signature || '点击设置个人签名，和猫一起把日子过可爱'}}</text>
       </view>
     </view>
     <view class="mine-hero-bar__right">
@@ -33,8 +31,6 @@
         <image class="mine-hero-bar__coin-img" src="{{coinIcon}}" mode="aspectFit" />
         <text>{{welfare.coins}}</text>
       </view>
-      <button wx:if="{{!loggedIn}}" class="mine-hero-bar__auth" catchtap="login">登录</button>
-      <button wx:else class="mine-hero-bar__auth mine-hero-bar__auth--ghost" catchtap="openAccountMenu">切换账号</button>
     </view>
   </view>
 
@@ -43,9 +39,9 @@
     <view class="my-cats-card__head">
       <view>
         <text class="my-cats-card__title">吾家喵</text>
-        <text class="my-cats-card__sub">轻点切换主角 · 长按可删除</text>
+        <text class="my-cats-card__sub">{{cats.length ? '轻点切换主角 · 长按可删除' : '建立专属档案，解锁 3D 立体形象与 AI 大片'}}</text>
       </view>
-      <button class="my-cats-card__add" catchtap="addCat">＋ 添加猫咪</button>
+      <button wx:if="{{cats.length}}" class="my-cats-card__add" catchtap="addCat">＋ 添加猫咪</button>
     </view>
 
     <block wx:if="{{cats.length}}">
@@ -170,8 +166,17 @@
       </view>
     </block>
 
-    <view wx:else class="my-cats-empty" catchtap="addCat">
-      <text>点击右上角，添加你的第一只吾家喵</text>
+    <view wx:else class="my-cats-empty-card" catchtap="addCat">
+      <view class="my-cats-empty-card__visual">
+        <image class="my-cats-empty-card__img" src="{{defaultCatAvatar}}" mode="aspectFit" />
+      </view>
+      <view class="my-cats-empty-card__body">
+        <text class="my-cats-empty-card__title">迎接你的第一只吾家喵</text>
+        <text class="my-cats-empty-card__desc">上传一张照片，生成会眨眼的 3D 小喵</text>
+        <view class="my-cats-empty-card__cta">
+          <text>＋ 立即添加猫咪</text>
+        </view>
+      </view>
     </view>
   </view>
 
@@ -211,33 +216,21 @@
     </view>
   </view>
 
-  <!-- 4. 极简磨砂设置组 -->
+  <!-- 4. 极简功能入口（系统项已收纳至设置抽屉） -->
   <view class="settings-list">
     <view class="setting-row" bindtap="openGuide">
+      <view class="setting-row__badge setting-row__badge--sky">🗺️</view>
       <view class="setting-row__copy">
-        <text class="setting-row__title">🗺️ 新手地图 · 全功能图文指南</text>
-        <text class="setting-row__desc">6 大核心站点图文速览 · 一键直达与重看新手引导</text>
+        <text class="setting-row__title">新手地图 · 全功能图文指南</text>
+        <text class="setting-row__desc">6 大核心站点图文速览 · 一键直达与重看引导</text>
       </view>
       <text class="setting-row__arrow">›</text>
     </view>
-    <view class="setting-row">
+    <view class="setting-row" bindtap="openSettingsSheet">
+      <view class="setting-row__badge setting-row__badge--navy">⚙️</view>
       <view class="setting-row__copy">
-        <text class="setting-row__title">界面点击音效</text>
-        <text class="setting-row__desc">清脆键盘质感点击音 · 自动遵循手机静音键</text>
-      </view>
-      <switch checked="{{soundEnabled}}" color="#6b88e8" bindchange="onToggleSound" />
-    </view>
-    <view class="setting-row" bindtap="openAddresses">
-      <view class="setting-row__copy">
-        <text class="setting-row__title">收货地址管理</text>
-        <text class="setting-row__desc">用于周边文创寄送 · 支持地图定位与智能粘贴识别</text>
-      </view>
-      <text class="setting-row__arrow">›</text>
-    </view>
-    <view class="setting-row" wx:for="{{sections}}" wx:key="key" data-key="{{item.key}}" bindtap="onSectionTap">
-      <view class="setting-row__copy">
-        <text class="setting-row__title">{{item.title}}</text>
-        <text class="setting-row__desc">{{item.desc}}</text>
+        <text class="setting-row__title">设置与账号</text>
+        <text class="setting-row__desc">点击音效、收货地址、隐私与账号切换</text>
       </view>
       <text class="setting-row__arrow">›</text>
     </view>
@@ -246,6 +239,49 @@
   <!-- 5. 底部轻盈安心注脚 -->
   <view class="mine-privacy-foot">
     <text class="mine-privacy-foot__text">✦ 照片、档案与作品默认仅你可见，主动分享才会离开言喵的小窝</text>
+  </view>
+
+  <!-- 统一设置与账号管理半屏抽屉 -->
+  <view wx:if="{{showSettingsSheet}}" class="profile-sheet-mask" catchtap="closeSettingsSheet">
+    <view class="profile-sheet settings-sheet" catchtap="stopTap">
+      <view class="profile-sheet__head">
+        <text class="profile-sheet__cancel" catchtap="closeSettingsSheet">关闭</text>
+        <text class="profile-sheet__title">设置</text>
+        <text class="settings-sheet__spacer">关闭</text>
+      </view>
+
+      <view class="settings-sheet__group">
+        <view class="settings-sheet__row">
+          <view class="setting-row__copy">
+            <text class="setting-row__title">界面点击音效</text>
+            <text class="setting-row__desc">清脆键盘质感点击音 · 自动遵循手机静音键</text>
+          </view>
+          <switch checked="{{soundEnabled}}" color="#6b88e8" bindchange="onToggleSound" />
+        </view>
+        <view class="settings-sheet__row" catchtap="openAddressesFromSettings">
+          <view class="setting-row__copy">
+            <text class="setting-row__title">收货地址管理</text>
+            <text class="setting-row__desc">用于周边文创寄送 · 支持地图定位与智能粘贴识别</text>
+          </view>
+          <text class="setting-row__arrow">›</text>
+        </view>
+      </view>
+
+      <view class="settings-sheet__group">
+        <view class="settings-sheet__row" wx:for="{{sections}}" wx:key="key" data-key="{{item.key}}" catchtap="onSectionTapFromSettings">
+          <view class="setting-row__copy">
+            <text class="setting-row__title">{{item.title}}</text>
+            <text class="setting-row__desc">{{item.desc}}</text>
+          </view>
+          <text class="setting-row__arrow">›</text>
+        </view>
+      </view>
+
+      <view class="settings-sheet__account-actions">
+        <view class="settings-sheet__btn" catchtap="switchAccountFromSettings">切换账号</view>
+        <view class="settings-sheet__btn settings-sheet__btn--danger" catchtap="logoutFromSettings">退出登录</view>
+      </view>
+    </view>
   </view>
 
   <!-- 个人信息编辑半屏抽屉 -->
@@ -284,15 +320,14 @@
       <view class="profile-sheet__field">
         <view class="profile-sheet__label-row">
           <text class="profile-sheet__label">所在城市（将作为猫咪在喵星球的城市）</text>
-          <text class="profile-sheet__random" catchtap="locateProfileCity">{{locatingCity ? '定位中…' : '📡 自动定位'}}</text>
+          <text class="profile-sheet__random" catchtap="locateProfileCity">{{locatingCity ? '定位中…' : '📡 快速定位'}}</text>
         </view>
-        <input
-          class="profile-sheet__input"
-          maxlength="16"
-          placeholder="输入城市名（如：上海），未填写则显示未知"
-          value="{{editProfile.city}}"
-          bindinput="onProfileCityInput"
-        />
+        <picker mode="region" level="city" value="{{regionPickerValue}}" bindchange="onProfileRegionChange">
+          <view class="profile-sheet__city-picker">
+            <text class="profile-sheet__city-val {{editProfile.city ? '' : 'is-placeholder'}}">{{editProfile.city ? '📍 ' + editProfile.city : '点击选择全国城市'}}</text>
+            <text class="profile-sheet__city-arrow">全部城市 ›</text>
+          </view>
+        </picker>
         <view class="profile-sheet__cities">
           <text
             wx:for="{{hotCities}}"

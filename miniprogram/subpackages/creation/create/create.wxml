@@ -3,9 +3,9 @@
   <view class="ai-content">
     <view class="studio-header">
       <view>
-        <text class="studio-kicker">言喵 · 灵感画室</text>
-        <text class="studio-title">让它闯进奇幻大片里 ✦</text>
-        <text class="studio-subtitle">选张喵照挑个风格，一秒解锁专属异形漫画</text>
+        <text class="studio-kicker">言喵 · AI 喵画</text>
+        <text class="studio-title">给主子画一张奇幻美图 ✦</text>
+        <text class="studio-subtitle">选张喵照挑个风格，解锁波普贴纸、绘本与水墨等多元画风</text>
       </view>
       <image src="{{assets.menuCat}}" mode="aspectFit" />
     </view>
@@ -48,12 +48,15 @@
           <text class="section-title">创作模板</text>
           <text class="section-desc">选好风格后，AI 会自动补全场景与构图</text>
         </view>
-        <button class="manage-button" bindtap="openStyleTemplates">全部模板 ›</button>
+        <view class="manage-button" bindtap="openStyleTemplates">
+          <text>全部模板</text>
+          <view class="ui-chevron ui-chevron--xs ui-chevron--right manage-button__chevron"></view>
+        </view>
       </view>
 
       <!-- 已选模板缩略图卡片 -->
       <view wx:if="{{activeSkill}}" class="selected-tpl-banner" bindtap="openStyleTemplates">
-        <image class="selected-tpl-banner__thumb" src="{{activeSkill.example}}" mode="aspectFill" />
+        <paw-image class="selected-tpl-banner__thumb" src="{{activeSkill.example}}" mode="aspectFill" paw-size="sm" />
         <view class="selected-tpl-banner__copy">
           <view class="selected-tpl-banner__name-row">
             <view class="ui-paw-icon ui-paw-icon--sm selected-tpl-banner__paw"></view>
@@ -61,7 +64,10 @@
           </view>
           <text class="selected-tpl-banner__desc">{{activeSkill.desc}}</text>
         </view>
-        <text class="selected-tpl-banner__switch">更换 ›</text>
+        <view class="selected-tpl-banner__switch">
+          <text>更换</text>
+          <view class="ui-chevron ui-chevron--xs ui-chevron--right selected-tpl-banner__chevron"></view>
+        </view>
       </view>
     </view>
 

@@ -1,7 +1,7 @@
 const adapter = require('../../../utils/adapter');
 const storage = require('../../../utils/storage');
 const { asset } = require('../../../utils/assets');
-const { getSpecialSkills } = require('../../../services/special-creations');
+const { getSpecialSkills } = require('../services/special-creations');
 
 Page({
   data: {
@@ -24,8 +24,8 @@ Page({
     this.setData({
       type,
       videoMode,
-      title: videoMode ? '喵视频模板' : (type === 'emoji' ? '表情模板' : 'GIF 模板'),
-      subtitle: videoMode ? '选一个喵的故事方向，返回后生成真实短视频。' : (type === 'emoji' ? '每张示例图都对应一个具体表情玩法，点击可放大查看。' : '每张示例动图都对应一个具体动作玩法，点击可放大查看。'),
+      title: videoMode ? 'AI 喵影模板' : (type === 'emoji' ? '表情模板' : '循环动图模板'),
+      subtitle: videoMode ? '选一个 5 秒电影短片风格，返回后一键成片。' : (type === 'emoji' ? '每张示例图都对应一个具体表情玩法，点击可放大查看。' : '每张示例动图都对应一个具体动作玩法，点击可放大查看。'),
       skills: [],
       selectedSkillId: options?.selected || '',
       previewingVideoId: '',
@@ -55,6 +55,11 @@ Page({
   toggleVideoPreview(event) {
     const skillId = event.currentTarget.dataset.id;
     if (!skillId) return;
+    const skill = this.data.skills.find((item) => item.id === skillId);
+    if (skill && !skill.stream && (skill.poster || skill.example)) {
+      adapter.previewImage(skill.poster || skill.example).catch(() => {});
+      return;
+    }
     this.setData({ previewingVideoId: this.data.previewingVideoId === skillId ? '' : skillId });
   },
 

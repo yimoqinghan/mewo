@@ -1,0 +1,123 @@
+:host {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.paw-image {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.paw-image.is-width-fix {
+  height: auto;
+}
+
+.paw-image__placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.paw-image__loader {
+  position: relative;
+  width: 72rpx;
+  height: 66rpx;
+  animation: pawImageBreath 1.45s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.paw-image__loader--sm {
+  transform: scale(0.56);
+  animation-name: pawImageBreathSm;
+}
+
+.paw-image__loader--lg {
+  transform: scale(1.12);
+  animation-name: pawImageBreathLg;
+}
+
+.paw-image__toe,
+.paw-image__pad {
+  position: absolute;
+  background: linear-gradient(145deg, #f4a8da 0%, #c6a6ff 52%, #7bb2ff 100%);
+  box-shadow:
+    inset 0 2rpx 4rpx rgba(255, 255, 255, 0.65),
+    0 6rpx 14rpx rgba(164, 146, 236, 0.24);
+}
+
+.paw-image__toe {
+  width: 16rpx;
+  height: 20rpx;
+  border-radius: 50%;
+}
+
+.paw-image__toe--1 { left: 4rpx; top: 15rpx; transform: rotate(-22deg); }
+.paw-image__toe--2 { left: 20rpx; top: 3rpx; transform: rotate(-8deg); }
+.paw-image__toe--3 { right: 20rpx; top: 3rpx; transform: rotate(8deg); }
+.paw-image__toe--4 { right: 4rpx; top: 15rpx; transform: rotate(22deg); }
+
+.paw-image__pad {
+  left: 50%;
+  bottom: 4rpx;
+  width: 38rpx;
+  height: 30rpx;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 44% 44% / 58% 58% 42% 42%;
+}
+
+.paw-image__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.paw-image.is-width-fix .paw-image__img {
+  height: auto;
+}
+
+.paw-image__img.is-loaded {
+  opacity: 1;
+}
+
+@keyframes pawImageBreath {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.94;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes pawImageBreathSm {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.5);
+  }
+  50% {
+    opacity: 0.94;
+    transform: scale(0.58);
+  }
+}
+
+@keyframes pawImageBreathLg {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1.02);
+  }
+  50% {
+    opacity: 0.94;
+    transform: scale(1.16);
+  }
+}

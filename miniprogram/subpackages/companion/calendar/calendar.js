@@ -1,7 +1,7 @@
 const adapter = require('../../../utils/adapter');
 const storage = require('../../../utils/storage');
 const { asset } = require('../../../utils/assets');
-const { dateKey, getMonthGrid, shiftMonth, sortEvents } = require('../../../utils/calendar');
+const { dateKey, getMonthGrid, shiftMonth, sortEvents } = require('../utils/calendar');
 const { getActiveCats } = require('../../../utils/cat-archive');
 const { decorateCat } = require('../../../utils/cat-profile');
 
@@ -264,7 +264,7 @@ Page({
   },
 
   createCat() {
-    adapter.navigateTo('/pages/cat-edit/cat-edit');
+    adapter.navigateTo('/subpackages/profile/cat-edit/cat-edit');
   },
 
   goBack() {

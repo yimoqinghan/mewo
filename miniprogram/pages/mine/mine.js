@@ -19,21 +19,36 @@ function formatMineCat(cat) {
   return { ...decorated, displayVisual, is3dVisual };
 }
 
+const PROFILE_CITY_REGIONS = {
+  上海: ['上海市', '上海市'],
+  北京: ['北京市', '北京市'],
+  深圳: ['广东省', '深圳市'],
+  广州: ['广东省', '广州市'],
+  杭州: ['浙江省', '杭州市'],
+  成都: ['四川省', '成都市'],
+  南京: ['江苏省', '南京市'],
+  武汉: ['湖北省', '武汉市'],
+  西安: ['陕西省', '西安市']
+};
+
 Page({
   data: {
     user: null,
     userProfile: {
       nickname: '',
       avatar: '',
-      signature: ''
+      signature: '',
+      city: ''
     },
     showProfileEditor: false,
+    showSettingsSheet: false,
     editProfile: {
       nickname: '',
       avatar: '',
       signature: '',
       city: ''
     },
+    regionPickerValue: ['上海市', '上海市'],
     hotCities: ['上海', '北京', '深圳', '广州', '杭州', '成都', '南京', '武汉'],
     locatingCity: false,
     loggedIn: isLoggedIn(),
@@ -83,6 +98,11 @@ Page({
       Promise.all([
         api.syncCats().catch(() => {}),
         api.syncWelfare ? api.syncWelfare().catch(() => {}) : Promise.resolve(),
+        api.listWorks
+          ? api.listWorks({ saved: true, limit: 100 }).then((res) => {
+              if (Array.isArray(res?.items)) storage.saveWorks(res.items);
+            }).catch(() => {})
+          : Promise.resolve(),
         api.listDirectoryCats
           ? api.listDirectoryCats({ limit: 1 }).then((res) => {
               const city = res?.summary?.myCity || '';
@@ -190,7 +210,7 @@ Page({
   addCat() {
     if (!requireLogin()) return;
     this.exitCatEditMode();
-    adapter.navigateTo('/pages/cat-edit/cat-edit');
+    adapter.navigateTo('/subpackages/profile/cat-edit/cat-edit');
   },
 
   onCatVisualLoad(event) {
@@ -220,7 +240,7 @@ Page({
     storage.setCurrentCatId(catId);
     const app = getApp();
     if (app?.globalData) app.globalData.currentCatId = catId;
-    adapter.navigateTo(`/pages/cat-edit/cat-edit?id=${encodeURIComponent(catId)}&regen3d=1`);
+    adapter.navigateTo(`/subpackages/profile/cat-edit/cat-edit?id=${encodeURIComponent(catId)}&regen3d=1`);
   },
 
   enterCatEditMode(event) {
@@ -319,7 +339,7 @@ Page({
     const catId = event.currentTarget.dataset.id;
     if (!catId) return;
     if (catId === this.data.currentCatId) {
-      adapter.navigateTo(`/pages/cat-profile/cat-profile?id=${encodeURIComponent(catId)}`);
+      adapter.navigateTo(`/subpackages/profile/cat-profile/cat-profile?id=${encodeURIComponent(catId)}`);
       return;
     }
     const index = Math.max(0, this.data.cats.findIndex((c) => c.id === catId));
@@ -349,9 +369,9 @@ Page({
 
   openCurrentProfile() {
     if (this.data.currentCatId) {
-      adapter.navigateTo(`/pages/cat-profile/cat-profile?id=${encodeURIComponent(this.data.currentCatId)}`);
+      adapter.navigateTo(`/subpackages/profile/cat-profile/cat-profile?id=${encodeURIComponent(this.data.currentCatId)}`);
     } else {
-      adapter.navigateTo('/pages/cats/cats');
+      adapter.navigateTo('/subpackages/profile/cats/cats');
     }
   },
 
@@ -384,12 +404,12 @@ Page({
   openFeedback(event) {
     if (!requireLogin()) return;
     const type = event.currentTarget.dataset.type || 'feedback';
-    adapter.navigateTo(`/pages/feedback/feedback?type=${type}`);
+    adapter.navigateTo(`/subpackages/profile/feedback/feedback?type=${type}`);
   },
 
   openWelfare() {
     if (!requireLogin()) return;
-    adapter.navigateTo('/pages/welfare/welfare');
+    adapter.navigateTo('/subpackages/profile/welfare/welfare');
   },
 
   openAdoption() {
@@ -399,7 +419,7 @@ Page({
 
   openAddresses() {
     if (!requireLogin()) return;
-    adapter.navigateTo('/pages/addresses/addresses');
+    adapter.navigateTo('/subpackages/profile/addresses/addresses');
   },
 
   openBonds() {
@@ -437,13 +457,15 @@ Page({
     if (!requireLogin()) return;
     this.exitCatEditMode();
     const profile = this.data.userProfile || storage.getUserProfile();
+    const city = profile.city || '';
     this.setData({
       showProfileEditor: true,
+      regionPickerValue: PROFILE_CITY_REGIONS[city] || this.data.regionPickerValue,
       editProfile: {
         nickname: profile.nickname || '',
         avatar: profile.avatar || '',
         signature: profile.signature || '',
-        city: profile.city || ''
+        city
       }
     });
   },
@@ -477,13 +499,32 @@ Page({
     this.setData({ 'editProfile.signature': String(event.detail?.value || '').slice(0, 40) });
   },
 
-  onProfileCityInput(event) {
-    this.setData({ 'editProfile.city': String(event.detail?.value || '').slice(0, 16) });
+  onProfileRegionChange(event) {
+    const raw = Array.isArray(event.detail?.value) ? event.detail.value : [];
+    const province = String(raw[0] || '').trim();
+    const city = String(raw[1] || '').trim();
+    let picked = city;
+    if (!picked || /^(市辖区|县|省直辖县级行政区划|自治区直辖县级行政区划)$/i.test(picked)) {
+      picked = province;
+    }
+    picked = picked.replace(/(市|特别行政区)$/g, '').trim().slice(0, 16);
+    if (!picked) return;
+    sound.tap();
+    this.setData({
+      regionPickerValue: raw.length ? raw : this.data.regionPickerValue,
+      'editProfile.city': picked
+    });
   },
 
   pickProfileHotCity(event) {
     const city = event.currentTarget.dataset.city || '';
-    if (city) this.setData({ 'editProfile.city': city });
+    if (city) {
+      sound.tap();
+      this.setData({
+        regionPickerValue: PROFILE_CITY_REGIONS[city] || this.data.regionPickerValue,
+        'editProfile.city': city
+      });
+    }
   },
 
   async trySilentLocateCity() {
@@ -520,7 +561,7 @@ Page({
         }
       }
     } catch (error) {
-      adapter.showToast('未获得定位授权，可手动输入或点选城市');
+      adapter.showToast('未获得定位授权，请点选全部城市或热门城市');
     } finally {
       this.setData({ locatingCity: false });
     }
@@ -533,16 +574,13 @@ Page({
   async saveProfileEditor() {
     const { nickname, avatar, signature, city } = this.data.editProfile;
     const finalNickname = String(nickname || '').trim() || storage.generateRandomNickname();
+    const finalSignature = String(signature || '').trim().slice(0, 40);
     const finalCity = String(city || '').trim().replace(/市$/, '').slice(0, 16);
-    const saved = storage.saveUserProfile({
-      nickname: finalNickname,
-      avatar: avatar || '',
-      signature: String(signature || '').trim(),
-      city: finalCity
-    });
     if (api.isLoggedIn() && finalCity && api.saveUserCity) {
       await api.saveUserCity({ city: finalCity }).catch(() => {});
     }
+
+    let savedUser = null;
     if (api.isLoggedIn() && api.updateMe) {
       const isLocalTemp = /^(https?:\/\/tmp\/|wxfile:\/\/|ttfile:\/\/|file:\/\/)/i.test(avatar || '');
       let remoteAvatarUrl = /^https?:\/\//i.test(avatar || '') && !isLocalTemp ? avatar : undefined;
@@ -555,23 +593,40 @@ Page({
           else if (uploaded?.url) remoteAvatarUrl = uploaded.url;
         } catch (e) { /* 上传失败不影响昵称保存 */ }
       }
-      const meRes = await api.updateMe({
-        displayName: finalNickname,
-        ...(avatarAssetId ? { avatarAssetId } : remoteAvatarUrl ? { avatarUrl: remoteAvatarUrl } : {})
-      }).catch(() => null);
-      if (meRes?.user) {
-        storage.setUser(meRes.user);
-        if (meRes.user.avatarUrl) {
-          storage.saveUserProfile({ ...saved, avatar: meRes.user.avatarUrl });
-        }
-        if (storage.saveLastLoginAccount) {
-          storage.saveLastLoginAccount({
-            id: meRes.user.id || '',
-            nickname: meRes.user.displayName || finalNickname,
-            avatarUrl: meRes.user.avatarUrl || ''
-          });
-        }
+      let meRes;
+      try {
+        meRes = await api.updateMe({
+          displayName: finalNickname,
+          signature: finalSignature,
+          ...(avatarAssetId ? { avatarAssetId } : remoteAvatarUrl ? { avatarUrl: remoteAvatarUrl } : {})
+        });
+      } catch (error) {
+        adapter.showToast(error.message || '个人资料保存失败，请稍后重试');
+        return;
       }
+      if (!meRes?.user) {
+        adapter.showToast('个人资料保存失败，请稍后重试');
+        return;
+      }
+      savedUser = meRes.user;
+      storage.setUser(savedUser);
+    }
+
+    const saved = storage.saveUserProfile({
+      nickname: savedUser?.displayName || finalNickname,
+      avatar: savedUser?.avatarUrl || avatar || '',
+      signature: savedUser?.signature ?? finalSignature,
+      city: finalCity
+    });
+    if (savedUser?.avatarUrl) {
+      storage.saveUserProfile({ ...saved, avatar: savedUser.avatarUrl });
+    }
+    if (savedUser && storage.saveLastLoginAccount) {
+      storage.saveLastLoginAccount({
+        id: savedUser.id || '',
+        nickname: savedUser.displayName || finalNickname,
+        avatarUrl: savedUser.avatarUrl || ''
+      });
     }
     this.setData({
       user: storage.getUser(),
@@ -579,6 +634,39 @@ Page({
       showProfileEditor: false
     });
     adapter.showToast('个人资料已更新', 'success');
+  },
+
+  openSettingsSheet() {
+    sound.tap();
+    this.exitCatEditMode();
+    this.setData({ showSettingsSheet: true });
+  },
+
+  closeSettingsSheet() {
+    this.setData({ showSettingsSheet: false });
+  },
+
+  openAddressesFromSettings() {
+    this.setData({ showSettingsSheet: false });
+    this.openAddresses();
+  },
+
+  onSectionTapFromSettings(event) {
+    const key = event.currentTarget.dataset.key;
+    if (key === 'works') {
+      this.setData({ showSettingsSheet: false });
+    }
+    this.onSectionTap(event);
+  },
+
+  switchAccountFromSettings() {
+    this.setData({ showSettingsSheet: false });
+    this.switchAccount();
+  },
+
+  logoutFromSettings() {
+    this.setData({ showSettingsSheet: false });
+    this.logout();
   },
 
   openAccountMenu() {

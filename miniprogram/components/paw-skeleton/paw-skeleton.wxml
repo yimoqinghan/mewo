@@ -1,0 +1,44 @@
+<view class="paw-skeleton">
+  <!-- 骨架占位结构 -->
+  <block wx:if="{{variant === 'translator'}}">
+    <view class="sk-row">
+      <view class="sk-block sk-pill-wide shimmer"></view>
+      <view class="sk-block sk-pill-sm shimmer"></view>
+    </view>
+    <view class="sk-stage">
+      <view class="sk-block sk-badge shimmer"></view>
+      <view class="sk-circle shimmer"></view>
+      <view class="sk-block sk-title shimmer"></view>
+      <view class="sk-block sk-sub shimmer"></view>
+      <view class="sk-aux-row">
+        <view class="sk-block sk-aux shimmer"></view>
+        <view class="sk-block sk-aux shimmer"></view>
+        <view class="sk-block sk-aux shimmer"></view>
+      </view>
+      <view class="sk-block sk-cta shimmer"></view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="sk-stage">
+      <view class="sk-block sk-banner shimmer"></view>
+      <view class="sk-block sk-title shimmer"></view>
+      <view class="sk-block sk-line shimmer"></view>
+      <view class="sk-block sk-line sk-line--short shimmer"></view>
+    </view>
+  </block>
+
+  <!-- 居中呼吸喵爪 Loading 浮标 -->
+  <view class="sk-paw-overlay">
+    <view class="sk-paw-card">
+      <view class="sk-paw">
+        <view class="sk-paw__toe sk-paw__toe--1"></view>
+        <view class="sk-paw__toe sk-paw__toe--2"></view>
+        <view class="sk-paw__toe sk-paw__toe--3"></view>
+        <view class="sk-paw__toe sk-paw__toe--4"></view>
+        <view class="sk-paw__pad"></view>
+      </view>
+      <text wx:if="{{tip}}" class="sk-paw-tip">{{tip}}</text>
+    </view>
+  </view>
+</view>

@@ -34,12 +34,14 @@
           data-url="{{post.images[0].url}}"
           bindtap="previewImages"
         />
-        <image
+        <paw-image
           wx:else
           class="detail-single__img"
           src="{{post.images[0].url}}"
           mode="{{post.images[0].isGif || post.coverIsGif ? 'aspectFit' : 'aspectFill'}}"
-          show-menu-by-longpress="true"
+          paw-size="lg"
+          lazy-load="{{false}}"
+          show-menu-by-longpress="{{true}}"
           data-url="{{post.images[0].url}}"
           bindtap="previewImages"
         />
@@ -48,11 +50,13 @@
       <block wx:else>
         <swiper class="detail-swiper" indicator-dots="{{post.images.length > 1}}" indicator-active-color="#ff8566" bindchange="onSwiperChange">
           <swiper-item wx:for="{{post.images}}" wx:key="assetId">
-            <image
+            <paw-image
               class="detail-swiper__img"
               src="{{item.url}}"
               mode="{{item.isGif ? 'aspectFit' : 'aspectFill'}}"
-              show-menu-by-longpress="true"
+              paw-size="lg"
+              lazy-load="{{false}}"
+              show-menu-by-longpress="{{true}}"
               data-url="{{item.url}}"
               bindtap="previewImages"
             />
@@ -66,9 +70,7 @@
     <view wx:if="{{post.postType === 'goodie' && post.goodieMeta}}" class="goodie-detail-card">
       <view class="goodie-detail-card__top">
         <text class="goodie-detail-card__by">🛍️ 铲屎官亲测好物</text>
-        <text class="goodie-detail-card__verdict {{post.goodieMeta.verdict === '谨慎避坑' ? 'is-warn' : (post.goodieMeta.verdict === '无限回购' ? 'is-buy' : 'is-love')}}">
-          {{post.goodieMeta.verdict === '谨慎避坑' ? '⚠️ ' : (post.goodieMeta.verdict === '无限回购' ? '♾️ ' : '✨ ')}}{{post.goodieMeta.verdict || '强烈安利'}}
-        </text>
+        <view class="goodie-detail-card__verdict {{post.goodieMeta.verdict === '谨慎避坑' ? 'is-warn' : (post.goodieMeta.verdict === '无限回购' ? 'is-buy' : 'is-love')}}">{{post.goodieMeta.verdict === '谨慎避坑' ? '⚠️ ' : (post.goodieMeta.verdict === '无限回购' ? '♾️ ' : '✨ ')}}{{post.goodieMeta.verdict || '强烈安利'}}</view>
       </view>
       <view class="goodie-detail-card__main">
         <text class="goodie-detail-card__name">{{post.goodieMeta.name}}</text>

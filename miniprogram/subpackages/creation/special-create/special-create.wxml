@@ -2,21 +2,52 @@
   <page-header title="{{title}}" subtitle="{{subtitle}}" />
   <view wx:if="{{availabilityNote}}" class="availability-note">{{availabilityNote}}</view>
 
-  <!-- 紧凑单行毛玻璃工具栏（与喵创作保持统一风格） -->
-  <view class="studio-toolbar">
-    <view class="mode-segment">
-      <view class="mode-segment__item {{creationMode === 'template' ? 'is-active' : ''}}" data-mode="template" bindtap="selectCreationMode">热门玩法</view>
-      <view class="mode-segment__item {{creationMode === 'custom' ? 'is-active' : ''}}" data-mode="custom" bindtap="selectCreationMode">自定义</view>
+  <!-- 顶部单一极简 3 选 1 形态分段条（循环动图 / 动图表情 / 静态表情） -->
+  <view wx:if="{{!videoMode}}" class="output-segment">
+    <view
+      class="output-segment__item {{outputPreset === 'gif' ? 'is-active' : ''}}"
+      data-preset="gif"
+      bindtap="selectOutputPreset"
+    >
+      <text>循环动图</text>
     </view>
+    <view
+      class="output-segment__item {{outputPreset === 'emoji-animated' ? 'is-active' : ''}}"
+      data-preset="emoji-animated"
+      bindtap="selectOutputPreset"
+    >
+      <text>动图表情</text>
+    </view>
+    <view
+      class="output-segment__item {{outputPreset === 'emoji-static' ? 'is-active' : ''}}"
+      data-preset="emoji-static"
+      bindtap="selectOutputPreset"
+    >
+      <text>静态表情</text>
+    </view>
+  </view>
 
-    <!-- 表情页右侧直接切换静态/动图，其他页展示当前猫咪小徽章 -->
-    <view wx:if="{{type === 'emoji'}}" class="emoji-format-pill">
-      <text class="emoji-format-pill__item {{emojiMode === 'static' ? 'is-on' : ''}}" data-mode="static" bindtap="selectEmojiMode">静态</text>
-      <text class="emoji-format-pill__item {{emojiMode === 'animated' ? 'is-on' : ''}}" data-mode="animated" bindtap="selectEmojiMode">动图</text>
+  <!-- 顶部极简短视频参数行（与非视频模式顶部分段条同位：默认竖屏 9:16 · 5秒，右侧轻胶囊切模型） -->
+  <view wx:if="{{videoMode}}" class="video-meta-bar">
+    <view class="video-meta-bar__left">
+      <text class="video-meta-bar__label">视频模型</text>
+      <text class="video-meta-bar__spec">竖屏 9:16 · 5秒</text>
     </view>
-    <view wx:elif="{{currentCat}}" class="cat-mini-pill">
-      <view class="ui-paw-icon ui-paw-icon--sm cat-mini-pill__paw"></view>
-      <text>{{currentCat.name}}</text>
+    <picker
+      wx:if="{{selectableVideoModels.length > 0}}"
+      mode="selector"
+      range="{{selectableVideoModels}}"
+      range-key="label"
+      value="{{selectedVideoModelIndex}}"
+      bindchange="onVideoModelPickerChange"
+    >
+      <view class="video-meta-bar__picker">
+        <text class="video-meta-bar__val">{{selectedVideoModel ? selectedVideoModel.label : '自动匹配'}}</text>
+        <view class="ui-chevron ui-chevron--xs video-meta-bar__chevron"></view>
+      </view>
+    </picker>
+    <view wx:else class="video-meta-bar__picker video-meta-bar__picker--muted">
+      <text class="video-meta-bar__val">自动匹配</text>
     </view>
   </view>
 
@@ -47,86 +78,138 @@
     </view>
   </view>
 
-  <!-- 视频模型与时长控制（仅视频模式显示） -->
-  <view wx:if="{{videoMode}}" class="video-control-card">
-    <view class="video-control-card__head">
-      <view><text class="section-title">选择视频模型</text><text class="section-hint">接入视频排行前 5，照片和模型密钥都由服务端保护</text></view>
-    </view>
-    <scroll-view class="video-model-scroll" scroll-x enhanced show-scrollbar="{{false}}" bounces="{{false}}">
-      <view class="video-model-list">
-        <view wx:for="{{videoModels}}" wx:key="id" class="video-model-chip {{selectedVideoModelId === item.id ? 'video-model-chip--active' : ''}} {{item.requiresVideoInput ? 'video-model-chip--disabled' : ''}}" data-id="{{item.id}}" bindtap="selectVideoModel">
-          <view wx:if="{{selectedVideoModelId === item.id}}" class="ratio-pill__paw ui-paw-badge ui-paw-badge--sm" aria-label="已选中">
-            <view class="ui-paw-icon ui-paw-icon--sm"></view>
-          </view>
-          <text class="video-model-chip__rank">{{index + 1}}</text>
-          <text class="video-model-chip__name">{{item.label}}</text>
-          <text class="video-model-chip__tag">{{item.requiresVideoInput ? '视频增强' : '照片生视频'}}</text>
-        </view>
-      </view>
-    </scroll-view>
-    <view class="video-duration-row">
-      <text class="video-duration-label">目标时长</text>
-      <view class="video-duration-list">
-        <view wx:for="{{durationOptions}}" wx:key="*this" class="video-duration-chip {{duration === item ? 'video-duration-chip--active' : ''}}" data-duration="{{item}}" bindtap="selectDuration">
-          <view wx:if="{{duration === item}}" class="ratio-pill__paw ui-paw-badge ui-paw-badge--sm" aria-label="已选中">
-            <view class="ui-paw-icon ui-paw-icon--sm"></view>
-          </view>
-          <text>{{item}}秒</text>
-        </view>
-      </view>
-    </view>
-    <text class="video-duration-note">{{durationNote}}</text>
-  </view>
-
-  <!-- 创作模板卡片（与喵创作统一：已选模板缩略图 + 横向快切条） -->
-  <view wx:if="{{creationMode === 'template'}}" class="template-entry-card">
+  <!-- 创作模板卡片（融合「自由创作」首卡 + 横向可视模板画廊） -->
+  <view class="template-entry-card">
     <view class="template-entry-card__head" bindtap="openTemplatePicker">
       <view class="template-entry-card__heading">
         <text class="section-title">创作模板</text>
-        <text class="template-entry-card__subhead">选一个喜欢的玩法，AI 自动补全动作</text>
+        <text class="template-entry-card__subhead">{{creationMode === 'custom' ? '已切至自由创作，可在下方自由输入动作与画面' : '选一个热门模板，或点首卡自由创作'}}</text>
       </view>
       <view class="template-entry-card__meta">
-        <text class="template-all-link">全部 {{skills.length}} 个 ›</text>
+        <view class="template-all-link">
+          <text>全部 {{skills.length}} 个</text>
+          <view class="ui-chevron ui-chevron--xs ui-chevron--right template-link-chevron"></view>
+        </view>
       </view>
     </view>
 
-    <!-- 已选模板缩略图横幅 -->
-    <view wx:if="{{selectedSkill}}" class="selected-tpl-banner" bindtap="openTemplatePicker">
-      <image
-        wx:if="{{videoMode ? selectedSkill.poster : selectedSkill.example}}"
-        class="selected-tpl-banner__thumb"
-        src="{{videoMode ? selectedSkill.poster : selectedSkill.example}}"
-        mode="aspectFill"
-      />
-      <view class="selected-tpl-banner__copy">
-        <view class="selected-tpl-banner__name-row">
-          <view class="ui-paw-icon ui-paw-icon--sm selected-tpl-banner__paw"></view>
-          <text class="selected-tpl-banner__name">{{selectedSkill.name}}</text>
+    <!-- 横向可视模板画廊：第 1 格为「自由创作」预设，右侧紧跟热门模板直选 -->
+    <scroll-view
+      class="tpl-rail"
+      scroll-x
+      enhanced
+      show-scrollbar="{{false}}"
+      bounces="{{false}}"
+      scroll-into-view="{{tplScrollIntoView}}"
+      scroll-with-animation="{{true}}"
+    >
+      <view class="tpl-rail__list">
+        <view
+          id="tpl-card-custom"
+          class="tpl-card tpl-card--custom {{creationMode === 'custom' ? 'is-active' : ''}}"
+          bindtap="selectCustomCreation"
+        >
+          <view class="tpl-card__media tpl-card__media--custom">
+            <view wx:if="{{creationMode === 'custom'}}" class="tpl-card__paw ui-paw-badge ui-paw-badge--sm" aria-label="已选中">
+              <view class="ui-paw-icon ui-paw-icon--sm"></view>
+            </view>
+            <text class="tpl-card__spark">✦</text>
+            <text class="tpl-card__custom-tag">自定义</text>
+          </view>
+          <text class="tpl-card__name">自由创作</text>
         </view>
-        <text class="selected-tpl-banner__desc">{{selectedSkill.desc}}</text>
+
+        <view
+          wx:for="{{skills}}"
+          wx:key="id"
+          id="tpl-card-{{item.id}}"
+          class="tpl-card {{creationMode === 'template' && selectedSkillId === item.id ? 'is-active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="selectSkill"
+        >
+          <view class="tpl-card__media">
+            <paw-image
+              wx:if="{{videoMode ? item.poster : item.example}}"
+              class="tpl-card__img"
+              src="{{videoMode ? item.poster : item.example}}"
+              mode="aspectFill"
+              paw-size="sm"
+            />
+            <view wx:if="{{creationMode === 'template' && selectedSkillId === item.id}}" class="tpl-card__paw ui-paw-badge ui-paw-badge--sm" aria-label="已选中">
+              <view class="ui-paw-icon ui-paw-icon--sm"></view>
+            </view>
+          </view>
+          <text class="tpl-card__name">{{item.name}}</text>
+        </view>
       </view>
-      <text class="selected-tpl-banner__switch">更换 ›</text>
+    </scroll-view>
+
+    <!-- 当前所选模板/自由创作轻量摘要条 -->
+    <view wx:if="{{creationMode === 'template' && selectedSkill}}" class="tpl-active-note">
+      <view class="ui-paw-icon ui-paw-icon--sm tpl-active-note__paw"></view>
+      <text class="tpl-active-note__name">{{selectedSkill.name}}</text>
+      <text class="tpl-active-note__sep">·</text>
+      <text class="tpl-active-note__desc">{{selectedSkill.desc}}</text>
+    </view>
+    <view wx:elif="{{creationMode === 'custom'}}" class="tpl-active-note tpl-active-note--custom">
+      <text class="tpl-active-note__spark">✦</text>
+      <text class="tpl-active-note__desc">自由发挥：在下方输入框描述猫咪动作与画面即可生成</text>
     </view>
   </view>
 
-  <!-- 配文 / 自定义剧情输入卡片 -->
-  <view wx:if="{{creationMode === 'custom' || type === 'emoji'}}" class="caption-card">
+  <!-- 自由创作动作与画面描述（仅自由创作模式展示，自适应高度） -->
+  <view wx:if="{{creationMode === 'custom'}}" class="caption-card">
     <view class="caption-card__head">
       <view>
-        <text class="section-title">{{videoMode ? '描述喵的动作和剧情' : (type === 'emoji' ? '给表情配一句话' : '描述动作和小剧情')}}</text>
-        <text class="section-hint">{{videoMode ? '例如：喵背包出门，回头挥爪，再对镜头眨眼' : (type === 'emoji' ? '这句话会出现在表情画面里' : '例如：先看镜头，再拿起小包出门，最后回头眨眼')}}</text>
+        <text class="section-title">{{videoMode ? '描述喵的动作和剧情' : '描述动作与画面'}}</text>
+        <text class="section-hint">{{videoMode ? '例如：喵背包出门，回头挥爪，再对镜头眨眼' : '例如：戴着墨镜开心挥爪，背景飘落星星'}}</text>
       </view>
-      <text class="caption-required" wx:if="{{type === 'emoji'}}">必填</text>
+      <text class="caption-required">必填</text>
     </view>
-    <textarea class="caption-input" value="{{caption}}" maxlength="40" placeholder="{{type === 'emoji' ? '例如：好耶！今天也要可爱营业' : '例如：喵一下，尾巴摇起来'}}" bindinput="onCaptionInput" />
+    <view class="caption-input-box">
+      <textarea
+        class="caption-input"
+        value="{{customPrompt}}"
+        maxlength="120"
+        auto-height
+        placeholder="{{videoMode ? '描述猫咪在短视频里的动作和镜头变化' : '描述猫咪的动作、表情或小剧情'}}"
+        bindinput="onCustomPromptInput"
+      />
+    </view>
     <view class="caption-footer">
-      <text>{{captionCount}} / 40</text>
-      <button wx:if="{{type === 'emoji' && creationMode === 'template'}}" bindtap="useSkillText">用模板配文</button>
+      <text>{{customPromptCount}} / 120</text>
     </view>
   </view>
 
-  <!-- 通用可视化画幅比例选择器（表情 / GIF / 喵视频全支持） -->
-  <view class="ratio-bar-card">
+  <!-- 画面文字（循环动图 / 动图表情 / 静态表情均支持可选开关，输入框自适应高度） -->
+  <view wx:if="{{!videoMode}}" class="caption-card {{includeText ? '' : 'caption-card--collapsed'}}">
+    <view class="caption-card__head caption-card__head--switch">
+      <view class="caption-card__heading">
+        <text class="section-title">画面加入文字</text>
+        <text class="section-hint">{{includeText ? '生成时会将下方文字清晰融入画面' : '可选，开启后可在表情或动图中加字'}}</text>
+      </view>
+      <switch class="caption-switch" color="#5b9bf8" checked="{{includeText}}" bindchange="toggleIncludeText" />
+    </view>
+    <block wx:if="{{includeText}}">
+      <view class="caption-input-box caption-input-box--sm">
+        <textarea
+          class="caption-input"
+          value="{{caption}}"
+          maxlength="40"
+          auto-height
+          placeholder="输入想出现在画面里的文字，如：好耶！今天也要可爱营业"
+          bindinput="onCaptionInput"
+        />
+      </view>
+      <view class="caption-footer">
+        <text>{{captionCount}} / 40</text>
+        <button wx:if="{{type === 'emoji' && creationMode === 'template'}}" bindtap="useSkillText">用模板配文</button>
+      </view>
+    </block>
+  </view>
+
+  <!-- 通用可视化画幅比例选择器（仅表情 / 循环动图显示，短视频固定默认 9:16） -->
+  <view wx:if="{{!videoMode}}" class="ratio-bar-card">
     <view class="ratio-bar-head">
       <text class="section-title">画面比例</text>
       <text class="ratio-bar-cur">{{aspectRatio}}</text>
@@ -168,7 +251,7 @@
     </view>
     <view class="preview-stage">
       <video wx:if="{{resultPath && videoMode}}" class="generated-video" src="{{resultMedia.hlsUrl || resultPath}}" controls="{{true}}" autoplay="{{false}}" loop="{{true}}" object-fit="contain" show-center-play-btn="{{true}}" />
-      <image wx:elif="{{resultPath}}" class="generated-media {{type === 'gif' || emojiMode === 'animated' ? 'generated-media--gif' : ''}}" src="{{resultPath}}" mode="aspectFit" bindtap="previewResult" show-menu-by-longpress="true" />
+      <paw-image wx:elif="{{resultPath}}" class="generated-media {{type === 'gif' || emojiMode === 'animated' ? 'generated-media--gif' : ''}}" src="{{resultPath}}" mode="aspectFit" paw-size="lg" lazy-load="{{false}}" bindtap="previewResult" show-menu-by-longpress="{{true}}" />
       <text wx:if="{{videoMode}}" class="gif-loop-mark">视频</text>
       <text wx:elif="{{type === 'gif' || emojiMode === 'animated'}}" class="gif-loop-mark">动图</text>
     </view>
@@ -185,7 +268,7 @@
   </view>
 
   <view wx:if="{{error}}" class="error-text">{{error}}</view>
-  <button wx:if="{{phase !== 'success'}}" class="generate-button" bindtap="generate" disabled="{{phase === 'generating' || !modelReady}}">{{phase === 'generating' ? statusText : (!modelReady ? '暂时无法生成' : (videoMode ? '生成喵视频' : (type === 'gif' ? '生成动图' : (emojiMode === 'animated' ? '生成动图表情' : '生成表情'))))}}</button>
+  <button wx:if="{{phase !== 'success'}}" class="generate-button" bindtap="generate" disabled="{{phase === 'generating' || !modelReady}}">{{phase === 'generating' ? statusText : (!modelReady ? '暂时无法生成' : (videoMode ? '生成 AI 喵影' : (type === 'gif' ? '生成循环动图' : (emojiMode === 'animated' ? '生成动图表情' : '生成静态表情'))))}}</button>
   <button wx:else class="generate-button generate-button--retry" bindtap="retry">重新创作</button>
   <text class="privacy-note">照片和作品默认只对你可见</text>
 </view>

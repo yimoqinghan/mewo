@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "猫咪档案",
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "page-header": "/components/page-header/page-header",
+    "share-sheet": "/components/share-sheet/share-sheet",
+    "paw-image": "/components/paw-image/paw-image"
+  }
+}

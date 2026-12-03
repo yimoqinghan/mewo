@@ -3,6 +3,7 @@
   "navigationStyle": "custom",
   "usingComponents": {
     "bottom-nav": "/components/bottom-nav/bottom-nav",
-    "share-sheet": "/components/share-sheet/share-sheet"
+    "share-sheet": "/components/share-sheet/share-sheet",
+    "paw-image": "/components/paw-image/paw-image"
   }
 }

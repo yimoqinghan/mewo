@@ -107,6 +107,8 @@ Page({
     previewMode: false,
     showSettings: false,
     processing: false,
+    savingAlbum: false,
+    savedToAlbum: false,
     photoPath: '',
     photoBakedOverlay: false,
     canvasWidth: 351,
@@ -336,7 +338,7 @@ Page({
     if (!path || !this.pageAlive) return;
     this.rawPhotoPath = path;
     this.rawPhotoMirror = Boolean(options.mirror);
-    this.setData({ photoPath: path, photoBakedOverlay: false, previewMode: true, processing: true, error: '' });
+    this.setData({ photoPath: path, photoBakedOverlay: false, previewMode: true, processing: true, savedToAlbum: false, error: '' });
     let processedPath = path;
     let bakedOverlay = false;
     try {
@@ -491,22 +493,48 @@ Page({
   },
 
   retakePhoto() {
-    if (this.data.processing) return;
+    if (this.data.processing || this.data.savingAlbum) return;
     this.rawPhotoPath = '';
     this.rawPhotoMirror = false;
-    this.setData({ photoPath: '', photoBakedOverlay: false, previewMode: false, cameraReady: false, error: '' }, () => {
+    this.setData({ photoPath: '', photoBakedOverlay: false, previewMode: false, cameraReady: false, savedToAlbum: false, savingAlbum: false, error: '' }, () => {
       this.cameraContext = adapter.createCameraContext('capture-camera');
     });
   },
 
-  confirmPhoto() {
-    if (!this.data.photoPath || this.data.processing) return;
+  async saveCapturedPhoto() {
+    if (!this.data.photoPath || this.data.processing || this.data.savingAlbum) return;
+    this.setData({ savingAlbum: true, error: '' });
+    try {
+      await adapter.downloadImageToAlbum(this.data.photoPath, 'jpg');
+      if (this.pageAlive) {
+        this.setData({ savedToAlbum: true });
+        adapter.showToast('已保存到手机相册', 'success');
+      }
+    } catch (error) {
+      if (!adapter.isCancel(error) && this.pageAlive) {
+        this.setData({ error: error?.message || '保存失败，请检查相册权限后重试。' });
+      }
+    } finally {
+      if (this.pageAlive) this.setData({ savingAlbum: false });
+    }
+  },
+
+  proceedToCreation(targetUrl) {
+    if (!this.data.photoPath || this.data.processing || this.data.savingAlbum) return;
     storage.setPhotoDraft(this.data.photoPath);
     if (api.isLoggedIn && api.isLoggedIn() && api.claimWelfareTask) {
       api.claimWelfareTask('create').catch(() => {});
     } else {
       try { storage.claimWelfareTask('create', '开启一次创作', 30); } catch (rewardError) { /* 喵币记录失败不影响创作 */ }
     }
-    adapter.redirectTo('/subpackages/creation/create/create').catch(() => adapter.navigateTo('/subpackages/creation/create/create'));
+    adapter.redirectTo(targetUrl).catch(() => adapter.navigateTo(targetUrl));
+  },
+
+  confirmPhoto() {
+    this.proceedToCreation('/subpackages/creation/create/create');
+  },
+
+  goToEmojiCreate() {
+    this.proceedToCreation('/subpackages/creation/special-create/special-create?type=gif');
   }
 });

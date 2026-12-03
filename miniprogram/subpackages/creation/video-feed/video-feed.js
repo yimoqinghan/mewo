@@ -1,7 +1,11 @@
 const adapter = require('../../../utils/adapter');
 const api = require('../../../services/api');
 const { asset } = require('../../../utils/assets');
-const { getSpecialSkills } = require('../../../services/special-creations');
+const { getSpecialSkills } = require('../services/special-creations');
+
+function isPlayableVideoUrl(url) {
+  return /\.(mp4|m3u8)(\?|$)/i.test(String(url || '').trim());
+}
 
 function normalizeVideo(item, source = 'work') {
   return {
@@ -11,8 +15,8 @@ function normalizeVideo(item, source = 'work') {
     // 线上视频优先使用 HLS，弱网下播放器只拉当前 ts；下载/分享继续使用 media.url。
     url: item.media?.hlsUrl || item.stream || item.media?.url || item.cover?.url || item.url || item.example || '',
     downloadUrl: item.media?.downloadUrl || item.media?.url || item.cover?.url || item.example || item.url || '',
-    // HLS 首帧还未到达时也要有可见画面，避免视频页在路由切换期间露出黑屏。
-    poster: item.poster || item.cover?.poster || asset('design-webp/cat-home.webp'),
+    // 优先使用视频真实第一帧封面，不再兜底展示默认黑猫图导致切入时闪一下黑猫。
+    poster: item.media?.posterUrl || item.cover?.posterUrl || item.poster || item.cover?.poster || '',
     liked: false,
     source,
     catName: (item.cats || []).map((cat) => cat.name).join('、') || '言喵示例'
@@ -96,14 +100,16 @@ Page({
 
   async loadVideos() {
     const examples = getSpecialSkills('gif', 'short-video')
-      .filter((item) => item.example)
+      .filter((item) => isPlayableVideoUrl(item.stream) || isPlayableVideoUrl(item.example))
       .map((item) => normalizeVideo(item, 'example'));
     let works = [];
     if (api.isLoggedIn()) {
       try {
-        const result = await api.listWorks({ saved: false, limit: 20 });
+        const result = typeof api.listPublicVideos === 'function'
+          ? await api.listPublicVideos(30)
+          : await api.listWorks({ saved: false, limit: 20 });
         works = (result.items || [])
-          .filter((item) => item.outputMime === 'video/mp4' && (item.media?.hlsUrl || item.media?.url || item.cover?.url))
+          .filter((item) => item.outputMime === 'video/mp4' && item.visibility === 'public' && (item.media?.hlsUrl || item.media?.url || item.cover?.url))
           .map((item) => normalizeVideo(item, 'work'));
       } catch {
         // 示例视频仍可播放，网络失败不阻塞沉浸播放器。
@@ -112,7 +118,10 @@ Page({
     const ordered = this.data.startWorkId
       ? [...works.filter((item) => item.id === `work-${this.data.startWorkId}`), ...works.filter((item) => item.id !== `work-${this.data.startWorkId}`), ...examples]
       : [...works, ...examples];
-    const videos = ordered.filter((item, index, list) => item.url && list.findIndex((candidate) => candidate.url === item.url) === index);
+    const videos = ordered.filter(
+      (item, index, list) =>
+        isPlayableVideoUrl(item.url) && list.findIndex((candidate) => candidate.url === item.url) === index
+    );
     this.setData({ videos, loading: false, currentIndex: 0, isPlaying: true, error: videos.length ? '' : '暂时还没有可播放的喵视频' }, () => this.playCurrent());
   },
 
@@ -141,7 +150,7 @@ Page({
   },
 
   openCreateSame() {
-    adapter.navigateTo('/subpackages/creation/special-create/special-create?type=video');
+    adapter.navigateTo('/subpackages/creation/special-create/special-create?type=gif&video=1');
   },
 
   onPlayerTap(event) {

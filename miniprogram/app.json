@@ -1,16 +1,21 @@
 {
   "pages": [
     "pages/index/index",
-    "pages/cats/cats",
-    "pages/cat-edit/cat-edit",
-    "pages/cat-profile/cat-profile",
     "pages/mine/mine",
-    "pages/addresses/addresses",
-    "pages/feedback/feedback",
-    "pages/welfare/welfare",
     "pages/login/login"
   ],
   "subpackages": [
+    {
+      "root": "subpackages/profile",
+      "pages": [
+        "cats/cats",
+        "cat-edit/cat-edit",
+        "cat-profile/cat-profile",
+        "addresses/addresses",
+        "feedback/feedback",
+        "welfare/welfare"
+      ]
+    },
     {
       "root": "subpackages/creation",
       "pages": [
@@ -75,10 +80,15 @@
     "chooseLocation",
     "chooseAddress"
   ],
+  "lazyCodeLoading": "requiredComponents",
   "preloadRule": {
     "pages/index/index": {
       "network": "all",
-      "packages": ["subpackages/creation"]
+      "packages": ["subpackages/companion", "subpackages/creation", "subpackages/community"]
+    },
+    "pages/mine/mine": {
+      "network": "all",
+      "packages": ["subpackages/profile"]
     }
   },
   "sitemapLocation": "sitemap.json"

@@ -129,6 +129,7 @@ async function processJob(job) {
           refImageUrls,
           skillPrompt: job.params?.skillPrompt,
           text: job.params?.text,
+          includeText: job.params?.includeText,
           mediaMode: job.params?.mediaMode
         });
         providerName = job.template_key === 'special-gif' ? 'media' : config.ai.provider;

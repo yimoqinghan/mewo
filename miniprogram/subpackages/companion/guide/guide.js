@@ -5,7 +5,7 @@ const { asset } = require('../../../utils/assets');
 const { getActiveCats } = require('../../../utils/cat-archive');
 
 const VISITED_KEY = 'yanmiao_guide_visited_stations';
-const ONBOARD_KEY = 'yanmiao_onboard_v1_done';
+const ONBOARD_KEY = 'yanmiao_onboard_v2_done';
 
 function buildStations() {
   return [
@@ -19,7 +19,7 @@ function buildStations() {
       desc: '为家里的每一只主子建立专属身份：生成 3D 立体立牌并随时换装，记录性格、前世今生与按月归档的真实生活照，还能生成高颜值猫咪名片分享给好友。',
       highlights: ['多猫自由切换', '3D 立牌换装', '按月生活照相册', '专属名片分享'],
       cta: '去看看我的猫',
-      url: '/pages/cats/cats'
+      url: '/subpackages/profile/cats/cats'
     },
     {
       id: 'create',
@@ -98,11 +98,11 @@ function buildPlayGroups() {
       title: '🎨 AI 创作宇宙',
       sub: '拍一张照片，解锁多种创意形态',
       items: [
-        { key: 'camera', title: '喵喵相机', desc: '实时拍照/选图直达创作', icon: asset('submodule-icons-v2/create-camera.webp'), url: '/subpackages/creation/capture/capture?target=create' },
-        { key: 'ai', title: 'AI 创意大片', desc: '漫画/奇幻/异形贴纸生成', icon: asset('submodule-icons-v2/create-comic.webp'), url: '/subpackages/creation/create/create' },
-        { key: 'emoji', title: '喵表情包', desc: '静态或动图带配文表情', icon: asset('submodule-icons-v2/create-emoji.webp'), url: '/subpackages/creation/special-create/special-create?type=emoji' },
-        { key: 'gif', title: '循环 GIF 动图', desc: '生成自然循环小猫动图', icon: asset('submodule-icons-v2/create-gif.webp'), url: '/subpackages/creation/special-create/special-create?type=gif' },
-        { key: 'video', title: '沉浸喵视频', desc: '上滑刷短片 / 一键成片', icon: asset('submodule-icons-v2/create-video.webp'), url: '/subpackages/creation/video-feed/video-feed' },
+        { key: 'camera', title: '喵喵相机', desc: '滤镜美颜实拍，存相册或直达创作', icon: asset('submodule-icons-v2/create-camera.webp'), url: '/subpackages/creation/capture/capture?target=create' },
+        { key: 'ai', title: 'AI 喵画', desc: '波普贴纸/绘本/水墨等多元画风', icon: asset('submodule-icons-v2/create-comic.webp'), url: '/subpackages/creation/create/create' },
+        { key: 'emoji', title: '表情动图', desc: '循环动图与聊天配文表情', icon: asset('submodule-icons-v2/create-emoji.webp'), url: '/subpackages/creation/special-create/special-create?type=gif' },
+        { key: 'video-create', title: 'AI 喵影', desc: '照片一键生成 5 秒电影短片', icon: asset('submodule-icons-v2/create-ai-video.webp'), url: '/subpackages/creation/special-create/special-create?type=gif&video=1' },
+        { key: 'video', title: '沉浸喵视频', desc: '上滑刷全服热门喵视频流', icon: asset('submodule-icons-v2/create-video.webp'), url: '/subpackages/creation/video-feed/video-feed' },
         { key: 'works', title: '喵作集', desc: '私密管理作品与一键发广场', icon: asset('submodule-icons-v2/create-works.webp'), url: '/subpackages/creation/works/works' }
       ]
     },
@@ -111,12 +111,12 @@ function buildPlayGroups() {
       title: '🐾 陪伴与养猫工具',
       sub: '懂它情绪，守护健康成长每一天',
       items: [
-        { key: 'cats', title: '猫咪档案室', desc: '多猫 3D 换装与生活照相册', icon: asset('design-webp/cat-home-cool-stand.webp'), url: '/pages/cats/cats' },
+        { key: 'cats', title: '猫咪档案室', desc: '多猫 3D 换装与生活照相册', icon: asset('design-webp/cat-home-cool-stand.webp'), url: '/subpackages/profile/cats/cats' },
         { key: 'chat', title: '和喵聊聊', desc: '基于专属猫格拟人对话', icon: asset('submodule-icons-v2/presence-chat.webp'), url: '/subpackages/companion/chat/chat' },
         { key: 'translator', title: '猫咪翻译', desc: '拍视频/录音读懂它的情绪', icon: asset('submodule-icons-v2/content-cat-translator.webp'), url: '/subpackages/companion/cat-translator/cat-translator' },
         { key: 'calendar', title: '喵日历', desc: '疫苗/驱虫/洗护日程提醒', icon: asset('submodule-icons-v2/presence-calendar.webp'), url: '/subpackages/companion/calendar/calendar' },
-        { key: 'ledger', title: '喵记账', desc: '养猫月度开销分类账本', icon: asset('care-tools/expense.png'), url: '/subpackages/companion/cat-ledger/cat-ledger' },
-        { key: 'care', title: '健康记录', desc: '疫苗/体重/吃药/体型评估', icon: asset('care-tools/vaccine.png'), url: '/subpackages/companion/care-tool/care-tool?tool=vaccine' }
+        { key: 'ledger', title: '喵记账', desc: '养猫月度开销分类账本', icon: asset('care-tools-v2/expense.webp'), url: '/subpackages/companion/cat-ledger/cat-ledger' },
+        { key: 'care', title: '健康记录', desc: '疫苗/体重/吃药/体型评估', icon: asset('care-tools-v2/vaccine.webp'), url: '/subpackages/companion/care-tool/care-tool?tool=vaccine' }
       ]
     },
     {
@@ -139,7 +139,7 @@ function buildPlayGroups() {
         { key: 'fortune', title: '喵大仙求签', desc: '每日运势与猫咪吉签', icon: asset('submodule-icons-v2/play-fortune.webp'), url: '/subpackages/companion/fortune/fortune' },
         { key: 'blessing', title: '赛博祈福', desc: '电子木鱼为小喵攒福气', icon: asset('design-webp/ui/cyber-blessing/wood-fish-generated.png'), url: '/subpackages/companion/cyber-blessing/cyber-blessing' },
         { key: 'trace', title: '喵迹地图', desc: '记录身边偶遇的小流浪喵', icon: asset('design-webp/ui/stray-cat-trace-marker-generated.png'), url: '/subpackages/companion/trace-map/trace-map' },
-        { key: 'welfare', title: '每日福利', desc: '签到领喵币解锁更多玩法', icon: asset('welfare/cat-coin.webp'), url: '/pages/welfare/welfare' },
+        { key: 'welfare', title: '每日福利', desc: '签到领喵币解锁更多玩法', icon: asset('welfare/cat-coin.webp'), url: '/subpackages/profile/welfare/welfare' },
         { key: 'messages', title: '统一消息中心', desc: '赞评/好感/互助与领养喜报', icon: asset('design-webp/official-logo.webp'), url: '/subpackages/community/messages/messages' }
       ]
     }

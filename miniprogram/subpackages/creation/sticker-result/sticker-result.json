@@ -3,6 +3,7 @@
   "navigationBarBackgroundColor": "#B8D7FF",
   "navigationBarTextStyle": "black",
   "usingComponents": {
-    "share-sheet": "/components/share-sheet/share-sheet"
+    "share-sheet": "/components/share-sheet/share-sheet",
+    "paw-image": "/components/paw-image/paw-image"
   }
 }

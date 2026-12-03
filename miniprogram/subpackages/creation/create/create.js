@@ -3,8 +3,17 @@ const storage = require('../../../utils/storage');
 const adapter = require('../../../utils/adapter');
 const { promptQuotaApply } = require('../../../utils/quota-guide');
 const { asset } = require('../../../utils/assets');
-const { CREATOR_STYLES, getEnabledStyleIds, withEnabled } = require('../../../utils/creator-styles');
+const { CREATOR_STYLES, getEnabledStyleIds, withEnabled } = require('../utils/creator-styles');
 const SELECTED_STYLE_KEY = 'ym_selected_creator_style';
+const SELECTED_STYLE_STATE_KEY = 'selected_creator_style';
+
+function getSelectedStyle() {
+  const saved = storage.getUserState(SELECTED_STYLE_STATE_KEY, '');
+  if (saved) return saved;
+  const legacy = adapter.storageGet(SELECTED_STYLE_KEY, '');
+  if (legacy) storage.saveUserState(SELECTED_STYLE_STATE_KEY, legacy);
+  return legacy;
+}
 
 function findSkill(skills, id) {
   return (skills || []).find((item) => item.id === id) || (skills || [])[0] || null;
@@ -33,7 +42,7 @@ Page({
     const enabledSkillIds = storage.getCreatorSkillIds();
     const selectedSkillIds = getEnabledStyleIds(enabledSkillIds);
     const skills = withEnabled(selectedSkillIds);
-    const savedSkillId = adapter.storageGet(SELECTED_STYLE_KEY, '') || 'sticker-pop';
+    const savedSkillId = getSelectedStyle() || 'sticker-pop';
     const activeSkill = findSkill(skills, savedSkillId);
     const activeSkillId = activeSkill ? activeSkill.id : 'sticker-pop';
     this.visible = true;
@@ -45,7 +54,7 @@ Page({
     this.visible = true;
     const enabledSkillIds = getEnabledStyleIds(storage.getCreatorSkillIds());
     const skills = withEnabled(enabledSkillIds);
-    const savedSkillId = adapter.storageGet(SELECTED_STYLE_KEY, '') || this.data.activeSkillId || 'sticker-pop';
+    const savedSkillId = getSelectedStyle() || this.data.activeSkillId || 'sticker-pop';
     const activeSkill = findSkill(skills, savedSkillId);
     this.setData({ enabledSkillIds, skills, activeSkillId: activeSkill ? activeSkill.id : 'sticker-pop', activeSkill });
     const loggedIn = api.isLoggedIn();
@@ -144,7 +153,7 @@ Page({
     const id = event.currentTarget.dataset.skill || '';
     const activeSkill = findSkill(this.data.skills, id);
     if (!activeSkill) return;
-    adapter.storageSet(SELECTED_STYLE_KEY, activeSkill.id);
+    storage.saveUserState(SELECTED_STYLE_STATE_KEY, activeSkill.id);
     this.setData({ activeSkillId: activeSkill.id, activeSkill, error: '' });
   },
   openStyleTemplates() {

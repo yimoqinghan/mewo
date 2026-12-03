@@ -1431,12 +1431,17 @@ page {
 }
 
 .app-card__badge {
-  padding: 4rpx 12rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 6rpx 14rpx;
   border-radius: 999rpx;
   background: #f2f4fa;
   color: #6f7896;
   font-size: 18rpx;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .app-card__badge.is-selected {

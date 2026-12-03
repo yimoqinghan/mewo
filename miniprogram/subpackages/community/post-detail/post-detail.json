@@ -2,6 +2,7 @@
   "navigationBarTitleText": "作品详情",
   "navigationStyle": "custom",
   "usingComponents": {
-    "share-sheet": "/components/share-sheet/share-sheet"
+    "share-sheet": "/components/share-sheet/share-sheet",
+    "paw-image": "/components/paw-image/paw-image"
   }
 }

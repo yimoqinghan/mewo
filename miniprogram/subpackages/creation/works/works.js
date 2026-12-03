@@ -3,15 +3,57 @@ const api = require('../../../services/api');
 const adapter = require('../../../utils/adapter');
 const sound = require('../../../utils/sound');
 const { asset } = require('../../../utils/assets');
+const {
+  WORK_CATEGORIES,
+  isVideoWork,
+  isGifWork,
+  getWorkCategoryId,
+  getWorkTagLabel
+} = require('../utils/work-category');
 
-const CATEGORY_META = [
-  { id: 'all', label: '全部' },
-  { id: 'emoji', label: '表情' },
-  { id: 'gif', label: 'GIF' },
-  { id: 'video', label: '视频' },
-  { id: 'shape', label: '异形' },
-  { id: 'ai', label: 'AI 生成' },
-  { id: 'other', label: '其他' }
+const CATEGORY_META = WORK_CATEGORIES;
+
+const CREATE_OPTIONS = [
+  {
+    key: 'ai',
+    categoryId: 'ai',
+    title: 'AI 喵画',
+    desc: '波普、绘本、水墨等多元风格美图',
+    badge: '热门',
+    tone: 'sky',
+    icon: asset('submodule-icons-v2/create-comic.webp'),
+    url: '/subpackages/creation/create/create'
+  },
+  {
+    key: 'emoji-gif',
+    categoryId: 'emoji-gif',
+    title: '表情动图',
+    desc: '循环动图、动图表情与聊天静态表情',
+    badge: '斗图',
+    tone: 'cream',
+    icon: asset('submodule-icons-v2/create-emoji.webp'),
+    url: '/subpackages/creation/special-create/special-create?type=gif'
+  },
+  {
+    key: 'video',
+    categoryId: 'video',
+    title: 'AI 喵影',
+    desc: '上传照片一键生成 5 秒电影级短片',
+    badge: '电影感',
+    tone: 'rose',
+    icon: asset('submodule-icons-v2/create-ai-video.webp'),
+    url: '/subpackages/creation/special-create/special-create?type=gif&video=1'
+  },
+  {
+    key: 'capture',
+    categoryId: '',
+    title: '现拍一张',
+    desc: '打开萌宠滤镜相机，拍完直接去创作',
+    badge: '相机',
+    tone: 'lilac',
+    icon: asset('submodule-icons-v2/create-camera.webp'),
+    url: '/subpackages/creation/capture/capture'
+  }
 ];
 
 function formatWorkTime(value) {
@@ -38,32 +80,24 @@ function splitMasonryColumns(items = []) {
   return { leftWorks: left, rightWorks: right };
 }
 
-function getCategoryId(work) {
-  const key = String(work.templateKey || work.type || '').toLowerCase();
-  if (work.outputMime === 'video/mp4' || key.includes('video')) return 'video';
-  if (work.outputMime === 'image/gif') return 'gif';
-  if (key === 'special-emoji' || key.includes('emoji')) return 'emoji';
-  if (key === 'special-gif' || key.includes('gif')) return 'gif';
-  if (key === 'pet-sticker' || key === 'shape' || key.includes('shape')) return 'shape';
-  if (key === 'ai-image' || key.includes('image') || key.includes('comic') || key.includes('dress')) return 'ai';
-  return 'other';
-}
-
 function decorateWork(work) {
-  const categoryId = getCategoryId(work);
-  const category = CATEGORY_META.find((item) => item.id === categoryId);
   const inPlaza = Boolean(work.inPlaza || work.plazaPost?.status === 'published');
   const image = work.cover?.url || work.image || asset('design-webp/cat-home.webp');
-  const isGif = work.outputMime === 'image/gif' || categoryId === 'gif' || /\.gif(\?|$)/i.test(String(image || ''));
+  const isVideo = isVideoWork(work);
+  const isGif = !isVideo && isGifWork(work, image);
+  const categoryId = getWorkCategoryId(work, image);
+  const categoryLabel = getWorkTagLabel(work, image);
   return {
     ...work,
     categoryId,
-    categoryLabel: isGif && categoryId === 'emoji' ? '动图表情' : (category ? category.label : '其他'),
+    categoryLabel,
     inPlaza,
     image,
-    posterUrl: work.cover?.posterUrl || '',
+    posterUrl: work.media?.posterUrl || work.cover?.posterUrl || '',
+    videoUrl: work.media?.hlsUrl || work.media?.url || work.cover?.url || '',
+    downloadVideoUrl: work.media?.downloadUrl || work.media?.url || work.cover?.url || '',
     previewVideoUrl: work.cover?.previewVideoUrl || '',
-    isVideo: work.outputMime === 'video/mp4',
+    isVideo,
     isGif,
     imageReady: isGif || Boolean(work.imageReady),
     imageError: Boolean(work.imageError),
@@ -96,6 +130,10 @@ Page({
       }
     })(),
     playingGifMap: {},
+    showCreateSheet: false,
+    previewVideo: null,
+    savingVideo: false,
+    createOptions: CREATE_OPTIONS,
     assets: { menuCat: asset('design-webp/cat-menu-perched.webp') }
   },
 
@@ -158,6 +196,9 @@ Page({
 
   onHide() {
     this.disconnectGifObserver();
+    if (this.data.showCreateSheet) {
+      this.setData({ showCreateSheet: false });
+    }
   },
 
   onUnload() {
@@ -172,7 +213,7 @@ Page({
   selectVisibility(event) {
     sound.soft();
     const next = event.currentTarget.dataset.vis || 'all';
-    this.updateFilter(this.data.works, this.data.selectedCategory, next);
+    this.updateFilter(this.data.works, 'all', next);
   },
 
   async togglePlaza(event) {
@@ -185,10 +226,6 @@ Page({
     }
     const work = this.data.works.find((item) => item.id === id);
     if (!work) return;
-    if (work.isVideo) {
-      adapter.showToast('视频类喵作暂不支持直接发布到广场');
-      return;
-    }
     const targetPublished = !work.inPlaza;
     this.setData({ togglingId: id });
     try {
@@ -206,7 +243,12 @@ Page({
       ));
       storage.saveWorks(nextWorks);
       this.updateFilter(nextWorks, this.data.selectedCategory, this.data.visibilityFilter);
-      adapter.showToast(nextInPlaza ? '已发布到喵广场' : '已取消发布，仅自己可见', 'success');
+      adapter.showToast(
+        nextInPlaza
+          ? (work.isVideo ? '已发布到喵视频' : '已发布到喵广场')
+          : '已取消发布，仅自己可见',
+        'success'
+      );
     } catch (error) {
       adapter.showToast(error?.message || '操作失败，请稍后重试');
     } finally {
@@ -218,8 +260,53 @@ Page({
     const id = event.currentTarget.dataset.id;
     const work = this.data.works.find((item) => item.id === id);
     if (id) sound.tap();
-    if (id && work?.isVideo) return adapter.navigateTo(`/subpackages/creation/video-feed/video-feed?workId=${encodeURIComponent(id)}`, { animationType: 'none', animationDuration: 0 });
+    if (id && work?.isVideo) {
+      const url = work.videoUrl || work.media?.hlsUrl || work.media?.url || work.image;
+      if (!url) {
+        adapter.showToast('视频地址不可用，请刷新重试');
+        return;
+      }
+      this.setData({
+        previewVideo: {
+          id: work.id,
+          title: work.templateName || 'AI 喵影',
+          catName: work.catName || '小猫咪',
+          url,
+          downloadUrl: work.downloadVideoUrl || url,
+          poster: work.posterUrl || ''
+        }
+      });
+      return;
+    }
     if (id) adapter.navigateTo(`/subpackages/creation/sticker-result/sticker-result?id=${encodeURIComponent(id)}`);
+  },
+
+  closeVideoPreview() {
+    const ctx = adapter.createVideoContext('worksPreviewVideo');
+    ctx?.pause?.();
+    this.setData({ previewVideo: null, savingVideo: false });
+  },
+
+  async savePreviewVideo() {
+    const target = this.data.previewVideo;
+    if (!target?.downloadUrl || this.data.savingVideo) return;
+    this.setData({ savingVideo: true });
+    try {
+      if (typeof adapter.saveVideoToPhotosAlbum === 'function') {
+        const localPath = await adapter.downloadFile(target.downloadUrl, { extension: 'mp4' });
+        await adapter.saveVideoToPhotosAlbum(localPath);
+        adapter.showToast('视频已保存到相册', 'success');
+      } else {
+        await adapter.downloadFile(target.downloadUrl, { extension: 'mp4' });
+        adapter.showToast('视频已下载', 'success');
+      }
+    } catch (error) {
+      if (!adapter.isCancel(error)) {
+        adapter.showToast(error?.message || '保存失败，请重试');
+      }
+    } finally {
+      this.setData({ savingVideo: false });
+    }
   },
 
   updateWorkImageState(event, state) {
@@ -330,6 +417,24 @@ Page({
 
   goCreate() {
     if (!api.isLoggedIn()) return api.openLogin();
-    adapter.navigateTo('/subpackages/creation/create/create');
-  }
+    sound.tap();
+    this.setData({ showCreateSheet: true });
+  },
+
+  closeCreateSheet() {
+    if (!this.data.showCreateSheet) return;
+    sound.soft();
+    this.setData({ showCreateSheet: false });
+  },
+
+  selectCreateOption(event) {
+    const key = event.currentTarget.dataset.key;
+    const option = CREATE_OPTIONS.find((item) => item.key === key);
+    if (!option) return;
+    sound.tap();
+    this.setData({ showCreateSheet: false });
+    adapter.navigateTo(option.url);
+  },
+
+  stopTap() {}
 });

@@ -6,7 +6,7 @@ const { asset } = require('../../../utils/assets');
 const env = require('../../../config/env');
 const { isPublicStaticPath, remoteExtension, shouldDownloadSource } = require('../../../utils/media-source');
 const { decorateCat } = require('../../../utils/cat-profile');
-const { getSpecialSkills, getDefaultExpressionText } = require('../../../services/special-creations');
+const { getSpecialSkills, getDefaultExpressionText } = require('../services/special-creations');
 const { getActiveCats } = require('../../../utils/cat-archive');
 
 const ASPECT_RATIOS = [
@@ -17,18 +17,31 @@ const ASPECT_RATIOS = [
   { id: '16:9', name: '16:9', desc: '横屏封面', box: 'l169' }
 ];
 
+const MAX_VIDEO_DURATION = 5;
+
 function getDurationNote(duration, model) {
-  const target = Number(duration) || 3;
+  const target = Math.min(MAX_VIDEO_DURATION, Math.max(1, Number(duration) || MAX_VIDEO_DURATION));
   const min = Number(model?.minDuration || 0);
-  return min > target ? `当前模型最低 ${min} 秒，会按 ${min} 秒提交。` : `目标时长 ${target} 秒，最终以模型返回为准。`;
+  return min > target
+    ? `当前模型最低 ${min} 秒，最高 ${MAX_VIDEO_DURATION} 秒，会按 ${Math.min(MAX_VIDEO_DURATION, min)} 秒提交。`
+    : `短视频最高支持 ${MAX_VIDEO_DURATION} 秒，本次目标时长 ${target} 秒。`;
+}
+
+function getPresetSubtitle(videoMode, preset) {
+  if (videoMode) return '照片一键生成最高 5 秒电影级猫咪短片。';
+  if (preset === 'emoji-animated') return '会动的猫咪表情包，群聊斗图更有氛围。';
+  if (preset === 'gif') return '2 秒循环萌宠小剧场，一拍就动起来。';
+  return '高清猫咪聊天表情，可选加字更有戏。';
 }
 
 Page({
   data: {
     type: 'gif',
+    outputPreset: 'gif',
     videoMode: false,
-    title: 'GIF 动起来',
-    subtitle: '让喵轻轻动一下，就很有戏。',
+    title: '表情动图',
+    subtitle: '2 秒循环萌宠小剧场，一拍就动起来。',
+    tplScrollIntoView: '',
     cats: [],
     currentCat: null,
     catPhotos: [],
@@ -38,19 +51,24 @@ Page({
     selectedSkillId: '',
     selectedSkill: null,
     videoModels: [],
+    selectableVideoModels: [],
     selectedVideoModelId: 'minimax-h3',
     selectedVideoModel: null,
-    durationOptions: [3, 5, 8, 10, 15],
-    duration: 3,
-    durationNote: '默认目标 3 秒；部分模型最低 4 秒，提交时会自动保护。',
+    selectedVideoModelIndex: 0,
+    durationOptions: [4, 5],
+    duration: 5,
+    durationNote: '短视频最高支持 5 秒，本次目标时长 5 秒。',
     aspectRatios: ASPECT_RATIOS,
     aspectRatio: '1:1',
     creationMode: 'template',
     showAllSkills: false,
     visibleSkills: [],
+    includeText: false,
     caption: '',
     captionCount: 0,
     captionTouched: false,
+    customPrompt: '',
+    customPromptCount: 0,
     emojiMode: 'static',
     phase: 'idle',
     statusText: '',
@@ -80,28 +98,39 @@ Page({
     adapter.showShareMenu().catch(() => {});
     const type = options?.type === 'emoji' ? 'emoji' : 'gif';
     const videoMode = options?.video === '1' && type === 'gif';
+    const emojiMode = options?.mode === 'animated' ? 'animated' : 'static';
+    const outputPreset = type === 'gif' ? 'gif' : (emojiMode === 'animated' ? 'emoji-animated' : 'emoji-static');
     const skills = getSpecialSkills(type, videoMode ? 'short-video' : '');
     const defaultSkill = skills[0] || null;
-    const defaultCaption = type === 'emoji' && defaultSkill ? getDefaultExpressionText(defaultSkill) : '';
+    this.initialDraftPath = storage.takePhotoDraft();
     this.setData({
       type,
+      emojiMode,
+      outputPreset,
       videoMode,
-      title: videoMode ? '喵视频' : (type === 'emoji' ? '喵表情' : 'GIF 动起来'),
-      subtitle: videoMode ? '围绕喵的日常与想象，创作一段专属短视频。' : (type === 'emoji' ? '把喵的小情绪做成一张有话要说的表情。' : '让喵轻轻动一下，把想说的话也带上。'),
+      title: videoMode ? 'AI 喵影' : '表情动图',
+      subtitle: getPresetSubtitle(videoMode, outputPreset),
       skills,
       selectedSkillId: defaultSkill ? defaultSkill.id : '',
       selectedSkill: defaultSkill,
+      tplScrollIntoView: '',
       videoModels: [],
+      selectableVideoModels: [],
       selectedVideoModelId: 'minimax-h3',
       selectedVideoModel: null,
-      duration: Number(defaultSkill?.duration) || 3,
-      durationNote: '默认目标 3 秒；部分模型最低 4 秒，提交时会自动保护。',
+      selectedVideoModelIndex: 0,
+      duration: MAX_VIDEO_DURATION,
+      durationNote: `短视频最高支持 ${MAX_VIDEO_DURATION} 秒，本次目标时长 ${Math.min(MAX_VIDEO_DURATION, Number(defaultSkill?.duration) || MAX_VIDEO_DURATION)} 秒。`,
       aspectRatio: videoMode ? '9:16' : '1:1',
       creationMode: 'template',
       showAllSkills: false,
       visibleSkills: [],
-      caption: defaultCaption,
-      captionCount: defaultCaption.length
+      includeText: false,
+      caption: '',
+      captionCount: 0,
+      captionTouched: false,
+      customPrompt: '',
+      customPromptCount: 0
     });
     this.loadModelAvailability(type);
     this.loadCats();
@@ -135,14 +164,24 @@ Page({
     storage.clearPendingSpecialTemplate();
     const selectedSkill = this.data.skills.find((skill) => skill.id === pending.skillId);
     if (!selectedSkill) return;
-    const next = { selectedSkillId: selectedSkill.id, selectedSkill, error: '' };
-    if (this.data.videoMode) next.duration = Number(selectedSkill.duration) || 3;
+    const next = {
+      creationMode: 'template',
+      selectedSkillId: selectedSkill.id,
+      selectedSkill,
+      tplScrollIntoView: `tpl-card-${selectedSkill.id}`,
+      error: ''
+    };
+    if (this.data.videoMode) next.duration = MAX_VIDEO_DURATION;
     if (this.data.videoMode && selectedSkill.model) {
-      next.selectedVideoModelId = selectedSkill.model;
-      next.selectedVideoModel = this.data.videoModels.find((item) => item.id === selectedSkill.model) || this.data.selectedVideoModel;
+      const idx = this.data.selectableVideoModels.findIndex((item) => item.id === selectedSkill.model);
+      if (idx >= 0) {
+        next.selectedVideoModelId = selectedSkill.model;
+        next.selectedVideoModel = this.data.selectableVideoModels[idx];
+        next.selectedVideoModelIndex = idx;
+      }
     }
     if (this.data.videoMode) next.durationNote = getDurationNote(next.duration, next.selectedVideoModel);
-    if (this.data.type === 'emoji' && !this.data.captionTouched) {
+    if (this.data.includeText && this.data.type === 'emoji' && !this.data.captionTouched) {
       const caption = getDefaultExpressionText(selectedSkill);
       next.caption = caption;
       next.captionCount = caption.length;
@@ -155,26 +194,84 @@ Page({
       const config = await api.getConfig();
       if (this.data.videoMode) {
         const videoModels = config.videoModels || [];
+        const selectableVideoModels = videoModels.filter((item) => !item.requiresVideoInput && item.supportsImageReference);
         const preferredVideoModelId = this.data.selectedSkill?.model || this.data.selectedVideoModelId;
-        const selectedVideoModelId = videoModels.some((item) => item.id === preferredVideoModelId)
-          ? preferredVideoModelId
-          : (videoModels.find((item) => item.supportsImageReference)?.id || videoModels[0]?.id || '');
-        const selectedVideoModel = videoModels.find((item) => item.id === selectedVideoModelId) || null;
+        const matchedIdx = selectableVideoModels.findIndex((item) => item.id === preferredVideoModelId);
+        const selectedVideoModelIndex = matchedIdx >= 0 ? matchedIdx : 0;
+        const selectedVideoModel = selectableVideoModels[selectedVideoModelIndex] || null;
+        const selectedVideoModelId = selectedVideoModel?.id || '';
         return this.setData({
           videoModels,
+          selectableVideoModels,
           selectedVideoModelId,
           selectedVideoModel,
-          modelReady: config.features?.specialVideo !== false && Boolean(selectedVideoModel?.supportsImageReference),
+          selectedVideoModelIndex,
+          modelReady: config.features?.specialVideo !== false && Boolean(selectedVideoModel),
           availabilityNote: config.features?.specialVideo === false ? '短视频模型暂时不可用，请稍后再试。' : ''
         });
       }
       const ready = type === 'gif' ? config.features?.specialGif : config.features?.specialEmoji;
+      if (this.data.type !== type) return;
       if (ready === false) {
         this.setData({ modelReady: false, availabilityNote: type === 'gif' ? '动图服务暂时不可用，请稍后再试。' : '表情服务暂时不可用，请稍后再试。' });
+      } else {
+        this.setData({ modelReady: true, availabilityNote: '' });
       }
     } catch {
       // 配置读取失败时保留可提交状态，服务端会返回明确错误。
     }
+  },
+
+  selectOutputPreset(event) {
+    if (this.data.videoMode) return;
+    if (this.data.phase === 'generating') {
+      adapter.showToast('正在生成中，请稍候再切换');
+      return;
+    }
+    const preset = event.currentTarget.dataset.preset;
+    if (!preset || preset === this.data.outputPreset) return;
+    const nextType = preset === 'gif' ? 'gif' : 'emoji';
+    const nextEmojiMode = preset === 'emoji-animated' ? 'animated' : 'static';
+
+    // 静态表情 <-> 动态表情同属 emoji 模板库，秒切且不重置当前选择与输入
+    if (nextType === this.data.type && nextType === 'emoji') {
+      this.setData({
+        outputPreset: preset,
+        emojiMode: nextEmojiMode,
+        subtitle: getPresetSubtitle(false, preset),
+        error: ''
+      });
+      return;
+    }
+
+    const skills = getSpecialSkills(nextType, '');
+    const defaultSkill = skills[0] || null;
+    const defaultCaption = this.data.includeText && nextType === 'emoji' && defaultSkill
+      ? getDefaultExpressionText(defaultSkill)
+      : '';
+    const keepCaption = this.data.captionTouched ? this.data.caption : defaultCaption;
+    this.setData({
+      type: nextType,
+      emojiMode: nextEmojiMode,
+      outputPreset: preset,
+      subtitle: getPresetSubtitle(false, preset),
+      skills,
+      selectedSkillId: defaultSkill ? defaultSkill.id : '',
+      selectedSkill: defaultSkill,
+      tplScrollIntoView: this.data.creationMode === 'custom' ? 'tpl-card-custom' : '',
+      caption: keepCaption,
+      captionCount: keepCaption.length,
+      phase: 'idle',
+      resultPath: '',
+      resultDownloadPath: '',
+      resultMedia: null,
+      resultWorkId: '',
+      saved: false,
+      error: '',
+      modelReady: true,
+      availabilityNote: ''
+    });
+    this.loadModelAvailability(nextType);
   },
 
   onUnload() { this.stopProgressTicker(); clearTimeout(this.generateTimer); },
@@ -196,13 +293,31 @@ Page({
   },
 
   loadCats() {
+    const draftPath = this.initialDraftPath || '';
+    this.initialDraftPath = '';
     const cats = getActiveCats(storage.getCats()).map(decorateCat);
-    if (!cats.length) return this.setData({ cats: [] });
+    if (!cats.length) {
+      return this.setData(
+        draftPath
+          ? { cats: [], sourcePath: draftPath, sourceLabel: '来自喵喵相机的照片', error: '' }
+          : { cats: [] }
+      );
+    }
     const currentId = storage.getCurrentCatId() || cats[0].id;
     const currentCat = cats.find((cat) => cat.id === currentId) || cats[0];
     storage.setCurrentCatId(currentCat.id);
     const catPhotos = currentCat.photos.length ? currentCat.photos : [{ id: 'avatar', path: currentCat.avatar, assetId: currentCat.avatarAssetId, isCover: true }];
-    this.setData({ cats, currentCat, catPhotos, sourcePath: catPhotos[0].path, sourceLabel: `${currentCat.name} 的档案照片`, error: '', resultPath: '', resultDownloadPath: '', resultMedia: null });
+    this.setData({
+      cats,
+      currentCat,
+      catPhotos,
+      sourcePath: draftPath || catPhotos[0].path,
+      sourceLabel: draftPath ? '来自喵喵相机的照片' : `${currentCat.name} 的档案照片`,
+      error: '',
+      resultPath: '',
+      resultDownloadPath: '',
+      resultMedia: null
+    });
   },
 
   async chooseFromAlbum() { await this.chooseNewPhoto(['album']); },
@@ -217,22 +332,42 @@ Page({
     }
   },
 
+  selectCustomCreation() {
+    this.setData({ creationMode: 'custom', error: '' });
+  },
+
   selectSkill(event) {
     const selectedSkill = this.data.skills.find((skill) => skill.id === event.currentTarget.dataset.id);
     if (!selectedSkill) return;
-    const next = { selectedSkillId: selectedSkill.id, selectedSkill, error: '' };
-    if (this.data.videoMode) next.duration = Number(selectedSkill.duration) || 3;
+    const next = { creationMode: 'template', selectedSkillId: selectedSkill.id, selectedSkill, error: '' };
+    if (this.data.videoMode) next.duration = MAX_VIDEO_DURATION;
     if (this.data.videoMode && selectedSkill.model) {
-      next.selectedVideoModelId = selectedSkill.model;
-      next.selectedVideoModel = this.data.videoModels.find((item) => item.id === selectedSkill.model) || this.data.selectedVideoModel;
+      const idx = this.data.selectableVideoModels.findIndex((item) => item.id === selectedSkill.model);
+      if (idx >= 0) {
+        next.selectedVideoModelId = selectedSkill.model;
+        next.selectedVideoModel = this.data.selectableVideoModels[idx];
+        next.selectedVideoModelIndex = idx;
+      }
     }
     if (this.data.videoMode) next.durationNote = getDurationNote(next.duration, next.selectedVideoModel);
-    if (this.data.type === 'emoji' && !this.data.captionTouched) {
+    if (this.data.includeText && this.data.type === 'emoji' && !this.data.captionTouched) {
       const caption = getDefaultExpressionText(selectedSkill);
       next.caption = caption;
       next.captionCount = caption.length;
     }
     this.setData(next);
+  },
+
+  onVideoModelPickerChange(event) {
+    const idx = Number(event?.detail?.value);
+    const selectedVideoModel = this.data.selectableVideoModels[idx];
+    if (!selectedVideoModel) return;
+    this.setData({
+      selectedVideoModelIndex: idx,
+      selectedVideoModelId: selectedVideoModel.id,
+      selectedVideoModel,
+      error: ''
+    });
   },
 
   selectVideoModel(event) {
@@ -246,11 +381,11 @@ Page({
   },
 
   selectDuration(event) {
-    const duration = Number(event.currentTarget.dataset.duration) || 3;
-    const min = Number(this.data.selectedVideoModel?.minDuration || 0);
+    const duration = Math.min(MAX_VIDEO_DURATION, Math.max(1, Number(event.currentTarget.dataset.duration) || MAX_VIDEO_DURATION));
+    const durationNote = getDurationNote(duration, this.data.selectedVideoModel);
     this.setData({
       duration,
-      durationNote: min > duration ? `当前模型最低 ${min} 秒，会按 ${min} 秒提交。` : `目标时长 ${duration} 秒，最终以模型返回为准。`,
+      durationNote,
       error: ''
     });
   },
@@ -278,6 +413,24 @@ Page({
   toggleAllSkills() {
     const showAllSkills = !this.data.showAllSkills;
     this.setData({ showAllSkills, visibleSkills: showAllSkills ? this.data.skills : this.data.skills.slice(0, 6) });
+  },
+
+  toggleIncludeText(event) {
+    const includeText = Boolean(event?.detail?.value);
+    const next = { includeText, error: '' };
+    if (includeText && !this.data.caption.trim() && this.data.type === 'emoji' && this.data.creationMode === 'template' && this.data.selectedSkill) {
+      const preset = getDefaultExpressionText(this.data.selectedSkill);
+      if (preset) {
+        next.caption = preset;
+        next.captionCount = preset.length;
+      }
+    }
+    this.setData(next);
+  },
+
+  onCustomPromptInput(event) {
+    const customPrompt = String(event.detail.value || '');
+    this.setData({ customPrompt, customPromptCount: customPrompt.length, error: '' });
   },
 
   onCaptionInput(event) {
@@ -312,7 +465,11 @@ Page({
     if (this.data.phase === 'generating') return;
     if (!this.data.sourcePath) return this.setData({ error: '先选一张照片，才能开始创作。' });
     if (this.data.creationMode === 'template' && !this.data.selectedSkill) return this.setData({ error: '先去选择一个模板，再开始创作。' });
-    if (this.data.type === 'emoji' && !this.data.caption.trim()) return this.setData({ error: '先写一句表情文字，让它知道这次想表达什么。' });
+    const customPromptText = this.data.creationMode === 'custom' ? this.data.customPrompt.trim() : '';
+    if (this.data.creationMode === 'custom' && !customPromptText) return this.setData({ error: '请先描述想让猫咪做的动作或画面。' });
+    const wantsText = !this.data.videoMode && Boolean(this.data.includeText);
+    const overlayText = wantsText ? this.data.caption.trim() : '';
+    if (wantsText && !overlayText) return this.setData({ error: '已开启画面文字，请填写要加入的文字，或关闭开关。' });
     if (!this.data.modelReady) return this.setData({ error: this.data.availabilityNote || '当前服务暂时不可用。' });
     if (!api.isLoggedIn()) return this.setData({ error: '请先登录，真实模型创作需要账户。' });
 
@@ -356,13 +513,14 @@ Page({
         assetIds: [assetId],
         requestKey: `special-${this.data.type}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         options: {
-          text: this.data.caption.trim(),
+          includeText: wantsText,
+          text: overlayText,
           mediaMode: this.data.type === 'emoji' ? this.data.emojiMode : 'animated',
-          prompt: this.data.creationMode === 'custom' ? this.data.caption.trim() : '',
+          prompt: customPromptText,
           skillId: this.data.creationMode === 'template' ? this.data.selectedSkill.id : '',
           skillPrompt: this.data.creationMode === 'template' ? this.data.selectedSkill.prompt : '',
-          aspectRatio: this.data.aspectRatio || (this.data.videoMode ? '9:16' : '1:1'),
-          duration: this.data.videoMode ? this.data.duration : undefined,
+          aspectRatio: this.data.videoMode ? '9:16' : (this.data.aspectRatio || '1:1'),
+          duration: this.data.videoMode ? MAX_VIDEO_DURATION : undefined,
           model: this.data.videoMode ? this.data.selectedVideoModelId : undefined,
           negativePrompt: '水印、乱码、错误的猫咪肢体、重复主体、过度复杂背景'
         }

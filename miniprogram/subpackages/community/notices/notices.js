@@ -13,6 +13,36 @@ const NOTICE_TYPES = [
 
 const REWARD_PRESETS = [10, 20, 50, 100];
 
+function normalizePickedCity(regionValue = []) {
+  const [province = '', city = ''] = Array.isArray(regionValue) ? regionValue : [];
+  const raw = !city || /^(市辖区|县|省直辖县级行政区划|自治区直辖县级行政区划)$/.test(city)
+    ? province
+    : city;
+  return String(raw || '').replace(/(省|市|特别行政区|自治区)$/g, '').trim();
+}
+
+function formatDateInput(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatTimeInput(date) {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function addDays(date, days) {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+function formatNoticeDate(dateValue) {
+  const [year, month, day] = String(dateValue || '').split('-');
+  return year && month && day ? `${year}年${Number(month)}月${Number(day)}日` : '';
+}
+
 function formatTime(ts) {
   const d = new Date(ts || Date.now());
   return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -39,6 +69,14 @@ Page({
     formContent: '',
     formLocation: '',
     formTimeWindow: '',
+    formRegionValue: ['上海市', '上海市'],
+    formDate: '',
+    formTime: '',
+    draftDate: '',
+    draftTime: '',
+    minDate: '',
+    maxDate: '',
+    showTimePicker: false,
     formCatId: '',
     formImages: [],
     enableReward: false,
@@ -49,7 +87,9 @@ Page({
   },
 
   onLoad() {
+    const today = new Date();
     adapter.setNavigationBarColor({ frontColor: '#242942', backgroundColor: '#FFF5EB' }).catch(() => {});
+    this.setData({ minDate: formatDateInput(today), maxDate: formatDateInput(addDays(today, 365)) });
     this.loadNotices(true);
   },
 
@@ -160,6 +200,12 @@ Page({
       formContent: '',
       formLocation: '',
       formTimeWindow: '',
+      formRegionValue: ['上海市', '上海市'],
+      formDate: '',
+      formTime: '',
+      draftDate: '',
+      draftTime: '',
+      showTimePicker: false,
       formImages: [],
       enableReward: false,
       rewardCoins: ''
@@ -182,6 +228,58 @@ Page({
   onFieldInput(event) {
     const field = event.currentTarget.dataset.field;
     if (field) this.setData({ [field]: event.detail.value || '' });
+  },
+
+  onFormRegionChange(event) {
+    const regionValue = Array.isArray(event.detail?.value) ? event.detail.value : [];
+    const city = normalizePickedCity(regionValue);
+    if (!city) return;
+    this.setData({ formRegionValue: regionValue, formLocation: city });
+  },
+
+  openFormTimePicker() {
+    const now = new Date();
+    this.setData({
+      showTimePicker: true,
+      draftDate: this.data.formDate || formatDateInput(now),
+      draftTime: this.data.formTime || formatTimeInput(now)
+    });
+  },
+
+  closeFormTimePicker() {
+    this.setData({ showTimePicker: false });
+  },
+
+  onFormDateChange(event) {
+    this.setData({ draftDate: event.detail?.value || this.data.draftDate });
+  },
+
+  onFormTimeChange(event) {
+    this.setData({ draftTime: event.detail?.value || this.data.draftTime });
+  },
+
+  confirmFormTime() {
+    const date = this.data.draftDate;
+    const time = this.data.draftTime;
+    if (!date || !time) return adapter.showToast('请选择日期和时间');
+    this.setData({
+      showTimePicker: false,
+      formDate: date,
+      formTime: time,
+      formTimeWindow: `${formatNoticeDate(date)} ${time}`
+    });
+  },
+
+  clearFormTime(event) {
+    event?.stopPropagation?.();
+    this.setData({
+      showTimePicker: false,
+      formDate: '',
+      formTime: '',
+      draftDate: '',
+      draftTime: '',
+      formTimeWindow: ''
+    });
   },
 
   toggleEnableReward(event) {

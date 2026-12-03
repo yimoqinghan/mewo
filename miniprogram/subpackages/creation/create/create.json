@@ -1,7 +1,8 @@
 {
-  "navigationBarTitleText": "喵创作",
+  "navigationBarTitleText": "AI 喵画",
   "navigationBarBackgroundColor": "#B8D7FF",
   "usingComponents": {
-    "generation-loading": "../../../components/generation-loading/generation-loading"
+    "generation-loading": "../components/generation-loading/generation-loading",
+    "paw-image": "/components/paw-image/paw-image"
   }
 }

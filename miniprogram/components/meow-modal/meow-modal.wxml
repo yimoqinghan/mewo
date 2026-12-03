@@ -1,0 +1,20 @@
+<view wx:if="{{show}}" class="mm-mask" bindtap="onCancel">
+  <view class="mm-card" catchtap="noop">
+    <view wx:if="{{iconUrl || highlight}}" class="mm-hero">
+      <image wx:if="{{iconUrl}}" class="mm-hero__icon" src="{{iconUrl}}" mode="aspectFit" />
+      <text wx:if="{{highlight}}" class="mm-hero__pill">{{highlight}}</text>
+    </view>
+
+    <text wx:if="{{title}}" class="mm-title">{{title}}</text>
+    <text wx:if="{{content}}" class="mm-content">{{content}}</text>
+
+    <view class="mm-actions">
+      <view wx:if="{{showCancel}}" class="mm-btn mm-btn--cancel" bindtap="onCancel">
+        <text>{{cancelText}}</text>
+      </view>
+      <view class="mm-btn mm-btn--confirm mm-btn--{{tone}}" bindtap="onConfirm">
+        <text>{{loading ? '处理中…' : confirmText}}</text>
+      </view>
+    </view>
+  </view>
+</view>

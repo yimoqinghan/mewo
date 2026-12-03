@@ -3,6 +3,7 @@
   "navigationBarTextStyle": "black",
   "usingComponents": {
     "page-header": "/components/page-header/page-header",
-    "generation-loading": "../../../components/generation-loading/generation-loading"
+    "generation-loading": "../components/generation-loading/generation-loading",
+    "paw-image": "/components/paw-image/paw-image"
   }
 }

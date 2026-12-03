@@ -4,6 +4,7 @@
   "enablePullDownRefresh": true,
   "backgroundTextStyle": "dark",
   "usingComponents": {
-    "bottom-nav": "/components/bottom-nav/bottom-nav"
+    "bottom-nav": "/components/bottom-nav/bottom-nav",
+    "paw-image": "/components/paw-image/paw-image"
   }
 }

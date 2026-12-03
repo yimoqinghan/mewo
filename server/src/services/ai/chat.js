@@ -38,7 +38,7 @@ export function buildCatSystemPrompt({ cat, persona }) {
   ].join('\n');
 }
 
-export async function chatCompletion({ model, messages, systemPrompt, maxTokens = 900 }) {
+export async function chatCompletion({ model, messages, systemPrompt, maxTokens = 900, timeoutMs = config.ai.timeoutMs }) {
   if (!config.ai.chat.baseUrl || !config.ai.chat.apiKey) {
     throw errors.unsupported('聊天模型服务尚未配置，请先配置 CHAT_BASE_URL 和 CHAT_API_KEY');
   }
@@ -63,7 +63,7 @@ export async function chatCompletion({ model, messages, systemPrompt, maxTokens 
       max_tokens: maxTokens,
       stream: false
     }),
-    timeoutMs: config.ai.timeoutMs
+    timeoutMs: Number(timeoutMs) > 0 ? Number(timeoutMs) : config.ai.timeoutMs
   });
 
   const choice = payload.choices?.[0];

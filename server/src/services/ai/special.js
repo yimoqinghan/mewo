@@ -59,12 +59,14 @@ async function pollMedia(id) {
   throw errors.upstream('GIF 模型生成超时，请稍后重试');
 }
 
-/** 表情和 GIF 都是真实模型生成；表情文字必须作为生成约束传给模型。 */
-export async function generateSpecial({ type, prompt, refImageUrls, skillPrompt, text, mediaMode = 'static' }) {
-  const expressionText = String(text || '').trim() || (type === 'emoji' ? '好耶！' : '');
+/** 表情和 GIF 都是真实模型生成；由用户开关决定是否加入文字，并将明确指令传给模型。 */
+export async function generateSpecial({ type, prompt, refImageUrls, skillPrompt, text, includeText, mediaMode = 'static' }) {
+  const trimmedText = String(text || '').trim();
+  const shouldAddText = includeText === false ? false : Boolean(trimmedText);
+  const expressionText = shouldAddText ? trimmedText : '';
   const textInstruction = expressionText
-    ? `必须在画面中清晰、完整、可读地添加中文文字「${expressionText}」，文字是表情表达的核心，不能缺失、乱码、被猫咪主体遮挡。`
-    : '';
+    ? `必须在画面中清晰、完整、可读地加入文字「${expressionText}」，字形准确、排版协调，不能缺失、乱码或遮挡猫咪主体。`
+    : '画面中不要添加任何文字、字幕、字母或文字气泡，保持纯净的纯画面表达。';
 
   if (type === 'emoji') {
     const provider = getProvider();

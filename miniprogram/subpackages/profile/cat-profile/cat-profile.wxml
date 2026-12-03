@@ -1,0 +1,369 @@
+<view class="profile-page" wx:if="{{profileReady}}">
+  <page-header title="{{isPublicShare ? '喵档案' : '我的喵档案'}}" />
+
+  <!-- 可视化猫咪名片舞台：形象居中 + 悬浮属性气泡环绕 -->
+  <view class="visual-stage">
+    <view class="visual-stage__topbar">
+      <view class="visual-stage__head">
+        <text class="visual-stage__name">{{cat.name}}</text>
+        <text class="visual-stage__sub">{{cat.breed || '言喵小主角'}} · {{cat.humanProfile.role}}</text>
+      </view>
+      <button wx:if="{{!isPublicShare}}" class="edit-button" bindtap="edit">完整编辑</button>
+      <text wx:else class="shared-badge">分享查看</text>
+    </view>
+
+    <view class="orbit-canvas">
+      <view class="orbit-col orbit-col--left">
+        <!-- 品种 -->
+        <view class="attr-bubble" data-field="breed" bindtap="openQuickEdit">
+          <view class="attr-bubble__head">
+            <text class="attr-bubble__label">品种</text>
+            <text wx:if="{{!isPublicShare}}" class="attr-bubble__pen">✎</text>
+          </view>
+          <text class="attr-bubble__val">{{cat.breed || '点击补充'}}</text>
+        </view>
+
+        <!-- 毛色特征 -->
+        <view class="attr-bubble" data-field="traits" bindtap="openQuickEdit">
+          <view class="attr-bubble__head">
+            <text class="attr-bubble__label">特征</text>
+            <text wx:if="{{!isPublicShare}}" class="attr-bubble__pen">✎</text>
+          </view>
+          <text class="attr-bubble__val">{{primaryTrait}}</text>
+        </view>
+
+        <!-- 体重 -->
+        <view class="attr-bubble" data-field="weight" bindtap="openQuickEdit">
+          <view class="attr-bubble__head">
+            <text class="attr-bubble__label">体重</text>
+            <text wx:if="{{!isPublicShare}}" class="attr-bubble__pen">✎</text>
+          </view>
+          <text class="attr-bubble__val">{{cat.weightText}}</text>
+        </view>
+      </view>
+
+      <view class="orbit-center {{is3dHero ? 'orbit-center--3d' : ''}}" bindtap="previewHero">
+        <view class="orbit-center__halo"></view>
+        <paw-image
+          class="orbit-center__avatar {{is3dHero ? 'orbit-center__avatar--3d' : ''}}"
+          src="{{heroImage}}"
+          mode="{{is3dHero ? 'aspectFit' : 'aspectFill'}}"
+          bg="{{is3dHero ? 'transparent' : 'linear-gradient(155deg, #f7f1ff 0%, #eef5ff 100%)'}}"
+          paw-size="lg"
+          lazy-load="{{false}}"
+          bind:error="onHeroImageError"
+        />
+        <text wx:if="{{is3dHero}}" class="orbit-center__badge">3D 形象</text>
+      </view>
+
+      <view class="orbit-col orbit-col--right">
+        <!-- 性别 -->
+        <view class="attr-bubble" data-field="gender" bindtap="openQuickEdit">
+          <view class="attr-bubble__head">
+            <text class="attr-bubble__label">性别</text>
+            <text wx:if="{{!isPublicShare}}" class="attr-bubble__pen">✎</text>
+          </view>
+          <text class="attr-bubble__val">{{cat.genderText}}</text>
+        </view>
+
+        <!-- 年龄 -->
+        <view class="attr-bubble" data-field="birthday" bindtap="openQuickEdit">
+          <view class="attr-bubble__head">
+            <text class="attr-bubble__label">年龄</text>
+            <text wx:if="{{!isPublicShare}}" class="attr-bubble__pen">✎</text>
+          </view>
+          <text class="attr-bubble__val attr-bubble__val--accent">{{ageText}}</text>
+          <text wx:if="{{humanAgeText}}" class="attr-bubble__sub">{{humanAgeText}}{{lifeStage ? ' · ' + lifeStage : ''}}</text>
+        </view>
+      </view>
+    </view>
+
+    <text wx:if="{{!isPublicShare}}" class="visual-stage__hint">点击任意悬浮标签，即可原地快捷修改</text>
+  </view>
+
+  <!-- 专属 3D 形象生成 / 换装重绘入口（支持跳过后补生成，也支持随时换穿搭） -->
+  <view wx:if="{{!isPublicShare}}" class="regen3d-banner" bindtap="generateOrRedress3d">
+    <view class="regen3d-banner__copy">
+      <text class="regen3d-banner__title">{{cat.avatar3d ? '✦ 给它换套新穿搭 / 重绘 3D 形象' : '✦ 还没生成专属 3D 形象'}}</text>
+      <text class="regen3d-banner__sub">{{cat.avatar3d ? '挑选新风格、服装与随身道具，焕新主页形象' : '用它的照片一键定制站立 3D 潮玩形象'}}</text>
+    </view>
+    <text class="regen3d-banner__cta">{{cat.avatar3d ? '去换装 ›' : '立即生成 ›'}}</text>
+  </view>
+
+  <!-- 快捷操作双按钮：分享此刻 + 生成喵卡片 -->
+  <view wx:if="{{!isPublicShare}}" class="profile-actions">
+    <button class="profile-action-btn profile-action-btn--share" bindtap="openShareSheet">分享此刻</button>
+    <button class="profile-action-btn profile-action-btn--card" bindtap="createCard">生成喵卡片</button>
+  </view>
+
+  <!-- 真实生活照 Bento 橱窗（与 3D 形象差异化，突出真实日常） -->
+  <view wx:if="{{!isPublicShare || lifePhotos.length}}" class="life-showcase">
+    <view class="life-showcase__head">
+      <view class="life-showcase__title-wrap">
+        <text class="section-title">真实生活照</text>
+        <text wx:if="{{lifePhotoCount > 0}}" class="life-showcase__count">{{lifePhotoCount}} 张</text>
+      </view>
+      <view class="life-showcase__actions">
+        <text wx:if="{{lifePhotoCount > 0 && !isPublicShare}}" class="life-showcase__all" bindtap="openLifeAlbum">全部 ›</text>
+        <text wx:if="{{!isPublicShare}}" class="life-showcase__add" bindtap="uploadLifePhotos">{{uploadingLifePhotos ? '上传中…' : '＋ 传生活照'}}</text>
+      </view>
+    </view>
+
+    <!-- 空态引导上传 -->
+    <view wx:if="{{!lifePhotos.length}}" class="life-empty" bindtap="uploadLifePhotos">
+      <text class="life-empty__icon">📷</text>
+      <view class="life-empty__copy">
+        <text class="life-empty__title">上传它的真实生活照</text>
+        <text class="life-empty__sub">留住睡颜、干饭、踩奶等真实瞬间，档案和喵星球都能看到</text>
+      </view>
+      <text class="life-empty__cta">去上传</text>
+    </view>
+
+    <!-- 1 张：宽画幅电影感展示 -->
+    <view wx:elif="{{lifePhotos.length === 1}}" class="life-bento life-bento--1">
+      <paw-image class="life-bento__single" src="{{lifePhotos[0].url}}" mode="aspectFill" data-url="{{lifePhotos[0].url}}" bindtap="previewLifePhoto" />
+    </view>
+
+    <!-- 2 张：双列平衡拼贴 -->
+    <view wx:elif="{{lifePhotos.length === 2}}" class="life-bento life-bento--2">
+      <paw-image
+        wx:for="{{lifePhotos}}"
+        wx:key="id"
+        class="life-bento__half"
+        src="{{item.url}}"
+        mode="aspectFill"
+        data-url="{{item.url}}"
+        bindtap="previewLifePhoto"
+      />
+    </view>
+
+    <!-- 3 张及以上：左大右小 Editorial Bento 拼贴，多出张数叠层引导进完整相册 -->
+    <view wx:else class="life-bento life-bento--3">
+      <view class="life-bento__hero" data-url="{{lifePhotos[0].url}}" bindtap="previewLifePhoto">
+        <paw-image class="life-bento__img" src="{{lifePhotos[0].url}}" mode="aspectFill" />
+        <text class="life-bento__tag">真实日常</text>
+      </view>
+      <view class="life-bento__side">
+        <view class="life-bento__small" data-url="{{lifePhotos[1].url}}" bindtap="previewLifePhoto">
+          <paw-image class="life-bento__img" src="{{lifePhotos[1].url}}" mode="aspectFill" />
+        </view>
+        <view
+          class="life-bento__small"
+          data-url="{{lifePhotos[2].url}}"
+          bindtap="{{lifePhotoCount > 3 && !isPublicShare ? 'openLifeAlbum' : 'previewLifePhoto'}}"
+        >
+          <paw-image class="life-bento__img" src="{{lifePhotos[2].url}}" mode="aspectFill" />
+          <view wx:if="{{lifePhotoCount > 3}}" class="life-bento__more">
+            <text class="life-bento__more-num">+{{lifePhotoCount - 3}}</text>
+            <text class="life-bento__more-txt">{{isPublicShare ? '更多生活照' : '查看全部'}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="photo-strip">
+    <view class="section-head">
+      <text class="section-title">它的样子</text>
+      <text class="section-count">{{photos.length}} 张照片</text>
+    </view>
+    <scroll-view scroll-x class="photo-scroll">
+      <view
+        wx:for="{{photos}}"
+        wx:key="id"
+        class="profile-photo {{item.isCover ? 'profile-photo--cover' : ''}} {{item.is3d ? 'profile-photo--3d' : ''}} {{item.isCurrentHome3d ? 'profile-photo--active3d' : ''}}"
+        data-index="{{index}}"
+        bindtap="previewPhoto"
+      >
+        <paw-image style="width: 100%; height: 100%;" src="{{item.path}}" mode="{{item.is3d ? 'aspectFit' : 'aspectFill'}}" bg="{{item.is3d ? 'transparent' : 'linear-gradient(155deg, #f7f1ff 0%, #eef5ff 100%)'}}" paw-size="sm" />
+        <text wx:if="{{item.is3d}}" class="profile-photo__tag3d">3D</text>
+        <text wx:if="{{item.isCurrentHome3d}}" class="profile-photo__status">首页展示中</text>
+        <view
+          wx:elif="{{item.is3d && !isPublicShare}}"
+          class="profile-photo__set-home"
+          data-index="{{index}}"
+          catchtap="use3dPhotoAsHome"
+        >设为主页</view>
+        <text wx:elif="{{item.isCover}}" class="profile-photo__cover">封面</text>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view class="info-card {{!isPublicShare ? 'info-card--editable' : ''}}" data-field="personality" bindtap="openQuickEdit">
+    <view class="card-title-row">
+      <text class="card-title">它的猫格</text>
+      <text wx:if="{{!isPublicShare}}" class="card-edit-pill">✎ 编辑</text>
+    </view>
+    <view wx:if="{{traitList.length}}" class="tag-row">
+      <text wx:for="{{traitList}}" wx:key="*this" class="trait-tag">{{item}}</text>
+    </view>
+    <text class="personality">{{cat.personality || '还没有写下它的性格，点击补充吧。'}}</text>
+  </view>
+
+  <view class="info-card persona-card {{!isPublicShare ? 'info-card--editable' : ''}}" data-field="persona" bindtap="openQuickEdit">
+    <view class="card-title-row">
+      <text class="card-title">拟人化设定</text>
+      <view class="card-title-right">
+        <text class="persona-stamp">角色底座</text>
+        <text wx:if="{{!isPublicShare}}" class="card-edit-pill">✎ 编辑</text>
+      </view>
+    </view>
+    <view class="persona-line"><text>身份</text><text>{{cat.humanProfile.role}}</text></view>
+    <view class="persona-line"><text>说话</text><text>{{cat.humanProfile.speechStyle}}</text></view>
+    <view class="persona-line"><text>口头禅</text><text>“{{cat.humanProfile.catchphrase}}”</text></view>
+  </view>
+
+  <view class="info-card likes-card {{!isPublicShare ? 'info-card--editable' : ''}}" data-field="preferences" bindtap="openQuickEdit">
+    <view class="card-title-row">
+      <view class="likes-card__title-wrap">
+        <text class="card-title">偏好小档案</text>
+        <text class="likes-card__heart">♡</text>
+      </view>
+      <text wx:if="{{!isPublicShare}}" class="card-edit-pill">✎ 编辑</text>
+    </view>
+    <view class="likes-line">
+      <text class="likes-line__label likes-line__label--love">喜欢</text>
+      <text class="likes-line__val {{cat.likes && cat.likes.length ? '' : 'is-empty'}}">{{likesText}}</text>
+    </view>
+    <view class="likes-line">
+      <text class="likes-line__label likes-line__label--avoid">不喜欢</text>
+      <text class="likes-line__val {{cat.dislikes && cat.dislikes.length ? '' : 'is-empty'}}">{{dislikesText}}</text>
+    </view>
+  </view>
+
+  <!-- 原地快捷编辑半屏抽屉 -->
+  <view wx:if="{{quickEditField}}" class="quick-mask" catchtap="closeQuickEdit">
+    <view class="quick-sheet" catchtap="stopTap">
+      <view class="quick-sheet__handle"></view>
+      <view class="quick-sheet__head">
+        <text class="quick-sheet__cancel" bindtap="closeQuickEdit">取消</text>
+        <text class="quick-sheet__title">{{quickEditTitle}}</text>
+        <text wx:if="{{quickEditField === 'weight' || quickEditField === 'birthday' || quickEditField === 'traits' || quickEditField === 'personality' || quickEditField === 'persona' || quickEditField === 'preferences'}}" class="quick-sheet__confirm" bindtap="confirmQuickEdit">确定</text>
+        <text wx:else class="quick-sheet__spacer"></text>
+      </view>
+
+      <!-- 体重原地编辑 -->
+      <view wx:if="{{quickEditField === 'weight'}}" class="quick-body">
+        <view class="quick-weight-row">
+          <input class="quick-weight-input" type="digit" focus placeholder="例如 4.5" value="{{quickEditValue}}" bindinput="onQuickInput" />
+          <text class="quick-weight-unit">kg</text>
+        </view>
+        <text class="quick-tip">猫咪合理体重范围 0.1 ~ 20 kg</text>
+      </view>
+
+      <!-- 品种原地选择 -->
+      <view wx:elif="{{quickEditField === 'breed'}}" class="quick-body">
+        <input class="quick-search" placeholder="输入汉字搜索猫咪品种" value="{{breedKeyword}}" bindinput="onBreedSearch" />
+        <scroll-view scroll-y class="quick-breed-list">
+          <view
+            wx:for="{{filteredBreeds}}"
+            wx:key="*this"
+            class="quick-breed-item {{cat.breed === item ? 'quick-breed-item--active' : ''}}"
+            data-breed="{{item}}"
+            bindtap="pickQuickBreed"
+          >
+            <text>{{item}}</text>
+            <view wx:if="{{cat.breed === item}}" class="quick-breed-check"><view class="ui-paw-icon ui-paw-icon--sm"></view></view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <!-- 性别原地切换 -->
+      <view wx:elif="{{quickEditField === 'gender'}}" class="quick-body">
+        <view class="quick-gender-grid">
+          <view class="quick-gender-card {{cat.gender === 'male' ? 'quick-gender-card--active' : ''}}" data-gender="male" bindtap="pickQuickGender">
+            <text class="quick-gender-sym quick-gender-sym--m">♂</text>
+            <text>小王子</text>
+          </view>
+          <view class="quick-gender-card {{cat.gender === 'female' ? 'quick-gender-card--active' : ''}}" data-gender="female" bindtap="pickQuickGender">
+            <text class="quick-gender-sym quick-gender-sym--f">♀</text>
+            <text>小公主</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 出生日期原地选择 -->
+      <view wx:elif="{{quickEditField === 'birthday'}}" class="quick-body">
+        <picker mode="date" value="{{quickEditValue}}" start="2000-01-01" end="{{todayDate}}" bindchange="onQuickBirthdayChange">
+          <view class="quick-date-box">
+            <text>{{quickEditValue || '点击选择出生日期'}}</text>
+            <view class="ui-chevron ui-chevron--sm quick-date-arrow"></view>
+          </view>
+        </picker>
+        <text class="quick-tip">{{quickBirthdayPreview ? '换算结果：' + quickBirthdayPreview : '按国际猫科标准自动换算猫龄与人类年龄'}}</text>
+        <text class="quick-tip">换算公式（AAHA/ISFM）：1 岁 ≈ 人类 15 岁，2 岁 ≈ 24 岁，2 岁后每年 +4 岁</text>
+      </view>
+
+      <!-- 特征原地编辑 -->
+      <view wx:elif="{{quickEditField === 'traits'}}" class="quick-body">
+        <input class="quick-text-input" focus placeholder="例如：暖橘虎斑、大绿眼、白手套" value="{{quickEditValue}}" bindinput="onQuickInput" />
+        <text class="quick-tip">多个特征可用顿号「、」或空格分隔</text>
+      </view>
+
+      <!-- 猫格性格原地编辑 -->
+      <view wx:elif="{{quickEditField === 'personality'}}" class="quick-body">
+        <view class="quick-chip-grid">
+          <text
+            wx:for="{{personalityPresets}}"
+            wx:key="*this"
+            class="quick-chip {{quickPersonalityMap[item] ? 'is-active' : ''}}"
+            data-tag="{{item}}"
+            bindtap="toggleQuickPersonalityTag"
+          >{{item}}</text>
+        </view>
+        <textarea
+          class="quick-textarea"
+          placeholder="点击上方标签快选，或直接输入它的性格描述"
+          value="{{quickEditValue}}"
+          maxlength="200"
+          bindinput="onQuickPersonalityInput"
+        />
+      </view>
+
+      <!-- 拟人化设定原地编辑 -->
+      <view wx:elif="{{quickEditField === 'persona'}}" class="quick-body">
+        <view class="quick-field">
+          <text class="quick-field__label">身份</text>
+          <input class="quick-text-input" placeholder="例如：加菲猫小管家、高冷霸总" maxlength="40" value="{{quickPersonaRole}}" data-key="quickPersonaRole" bindinput="onQuickSubInput" />
+        </view>
+        <view class="quick-field">
+          <text class="quick-field__label">说话风格</text>
+          <input class="quick-text-input" placeholder="例如：黏人精、踩奶大师，偶尔嘴硬" maxlength="80" value="{{quickPersonaSpeech}}" data-key="quickPersonaSpeech" bindinput="onQuickSubInput" />
+        </view>
+        <view class="quick-field">
+          <text class="quick-field__label">口头禅</text>
+          <input class="quick-text-input" placeholder="例如：朕的小鱼干，快呈上来。" maxlength="60" value="{{quickPersonaCatchphrase}}" data-key="quickPersonaCatchphrase" bindinput="onQuickSubInput" />
+        </view>
+      </view>
+
+      <!-- 偏好小档案原地编辑 -->
+      <view wx:elif="{{quickEditField === 'preferences'}}" class="quick-body">
+        <view class="quick-field">
+          <text class="quick-field__label">喜欢</text>
+          <input class="quick-text-input" placeholder="例如：冻干、晒太阳、纸箱、逗猫棒" maxlength="120" value="{{quickLikes}}" data-key="quickLikes" bindinput="onQuickSubInput" />
+        </view>
+        <view class="quick-field">
+          <text class="quick-field__label">不喜欢</text>
+          <input class="quick-text-input" placeholder="例如：洗澡、吹风机、剪指甲" maxlength="120" value="{{quickDislikes}}" data-key="quickDislikes" bindinput="onQuickSubInput" />
+        </view>
+        <text class="quick-tip">多项内容可用顿号「、」或空格分隔</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 分享此刻半屏卡 -->
+  <share-sheet
+    visible="{{showShareSheet}}"
+    title="分享此刻"
+    imageUrl="{{photos[0].path}}"
+    caption="{{shareCaption}}"
+    secondaryText="生成带二维码的喵卡片"
+    bind:close="closeShareSheet"
+    bind:preview="onSharePreview"
+    bind:secondary="createCard"
+  />
+</view>
+<view wx:if="{{!profileReady && error}}" class="profile-error">
+  <text>{{error}}</text>
+  <button bindtap="back">返回</button>
+</view>

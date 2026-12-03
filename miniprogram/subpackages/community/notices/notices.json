@@ -3,6 +3,7 @@
   "navigationStyle": "custom",
   "enablePullDownRefresh": true,
   "usingComponents": {
-    "page-header": "/components/page-header/page-header"
+    "page-header": "/components/page-header/page-header",
+    "paw-image": "/components/paw-image/paw-image"
   }
 }

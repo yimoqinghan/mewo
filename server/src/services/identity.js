@@ -108,6 +108,13 @@ async function bindPhone(client, userId, phone) {
       select $2,daily_limit,case when quota_date=current_date then used_today else 0 end,current_date,paid_credits from user_quota where user_id=$1
       on conflict(user_id)do update set used_today=(case when user_quota.quota_date=current_date then user_quota.used_today else 0 end)+excluded.used_today,quota_date=current_date,paid_credits=user_quota.paid_credits+excluded.paid_credits`,[userId,target]);
     await client.query('delete from user_quota where user_id=$1',[userId]);
+    await client.query(
+      `insert into user_private_state (user_id, state_key, value_json, updated_at)
+       select $2, state_key, value_json, updated_at from user_private_state where user_id = $1
+       on conflict (user_id, state_key) do nothing`,
+      [userId, target]
+    );
+    await client.query('delete from user_private_state where user_id=$1', [userId]);
     await client.query('update refresh_token set revoked_at=now() where user_id=$1',[userId]);
     await client.query("update app_user set status='disabled',updated_at=now() where id=$1",[userId]);
     return target;
@@ -167,6 +174,7 @@ export function publicUser(user) {
   return {
     id: user.id,
     displayName: user.display_name || null,
+    signature: user.signature || '',
     avatarUrl: user.avatar_url || null,
     phoneBound: Boolean(user.phone),
     onboardingCompleted: Boolean(user.onboarding_completed_at),

@@ -1,9 +1,18 @@
 const adapter = require('../../../utils/adapter');
 const storage = require('../../../utils/storage');
-const { withEnabled, getEnabledStyleIds } = require('../../../utils/creator-styles');
+const { withEnabled, getEnabledStyleIds } = require('../utils/creator-styles');
 const { asset } = require('../../../utils/assets');
 
 const SELECTED_STYLE_KEY = 'ym_selected_creator_style';
+const SELECTED_STYLE_STATE_KEY = 'selected_creator_style';
+
+function getSelectedStyle() {
+  const saved = storage.getUserState(SELECTED_STYLE_STATE_KEY, '');
+  if (saved) return saved;
+  const legacy = adapter.storageGet(SELECTED_STYLE_KEY, '');
+  if (legacy) storage.saveUserState(SELECTED_STYLE_STATE_KEY, legacy);
+  return legacy;
+}
 
 Page({
   data: {
@@ -16,7 +25,7 @@ Page({
   },
 
   onLoad(options = {}) {
-    const saved = adapter.storageGet(SELECTED_STYLE_KEY, '');
+    const saved = getSelectedStyle();
     const activeStyleId = options.active || saved || 'sticker-pop';
     this.setData({ activeStyleId });
   },
@@ -28,7 +37,7 @@ Page({
       ...item,
       imageReady: previousReady.get(item.id) === true
     }));
-    const saved = adapter.storageGet(SELECTED_STYLE_KEY, '');
+    const saved = getSelectedStyle();
     this.setData({
       styles,
       activeStyleId: saved || this.data.activeStyleId || (styles[0]?.id || 'sticker-pop')
@@ -42,7 +51,7 @@ Page({
     const enabledIds = new Set(getEnabledStyleIds(storage.getCreatorSkillIds()));
     enabledIds.add(styleId);
     storage.saveCreatorSkillIds([...enabledIds]);
-    adapter.storageSet(SELECTED_STYLE_KEY, styleId);
+    storage.saveUserState(SELECTED_STYLE_STATE_KEY, styleId);
     this.setData({ activeStyleId: styleId });
     adapter.navigateBack().catch(() => adapter.redirectTo('/subpackages/creation/create/create'));
   },

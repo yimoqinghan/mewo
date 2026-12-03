@@ -323,9 +323,7 @@
             <text class="cert-card__no">{{activePost.certificateNo || 'MEOW-LOVE'}}</text>
           </view>
           <text class="cert-card__title">🎉 言喵爱心领养纪念证书</text>
-          <text class="cert-card__desc">
-            感谢「{{activePost.authorName}}」的温柔托付，小喵「{{activePost.catName}}」已于 {{activePost.adoptedDateText || '今天'}} 正式入住「{{activePost.adopterName}}」的温暖新家！
-          </text>
+          <text class="cert-card__desc">感谢「{{activePost.authorName}}」的温柔托付，小喵「{{activePost.catName}}」已于 {{activePost.adoptedDateText || '今天'}} 正式入住「{{activePost.adopterName}}」的温暖新家！</text>
           <view class="cert-card__foot">
             <view class="cert-bless-btn {{activePost.hasBlessed ? 'is-blessed' : ''}}" catchtap="onBlessAdoption">
               <text>{{activePost.hasBlessed ? '💗 已送上祝福' : '🐾 为小喵送祝福'}}（{{activePost.blessingCount}}）</text>
@@ -424,9 +422,7 @@
             <view wx:for="{{activeApplications}}" wx:key="id" class="app-card {{item.status === 'selected' ? 'is-selected' : ''}}">
               <view class="app-card__head">
                 <text class="app-card__name">{{item.applicantName}} · {{item.city || activePost.city}}</text>
-                <text class="app-card__badge {{item.status === 'selected' ? 'is-selected' : ''}}">
-                  {{item.status === 'selected' ? '已选定交接' : '待沟通'}}
-                </text>
+                <view class="app-card__badge {{item.status === 'selected' ? 'is-selected' : ''}}">{{item.status === 'selected' ? '已选定交接' : '待沟通'}}</view>
               </view>
               <view class="app-card__meta">
                 <text wx:if="{{item.housingInfo}}">🏠 {{item.housingInfo}}</text>

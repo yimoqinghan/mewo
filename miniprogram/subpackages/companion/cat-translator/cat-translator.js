@@ -1,22 +1,43 @@
-const storage = require('../../../utils/storage');
 const adapter = require('../../../utils/adapter');
+const storage = require('../../../utils/storage');
 const api = require('../../../services/api');
 const { asset } = require('../../../utils/assets');
-const { getActiveCats } = require('../../../utils/cat-archive');
+const { normalizeVoiceStyle } = require('../../../utils/cat-meow-synth');
 
-const HISTORY_KEY = 'ym_cat_translator_history';
+const REAL_SAMPLE_COUNTS = {
+  affection: 10,
+  food: 6,
+  play: 4,
+  question: 6,
+  warning: 7,
+  comfort: 6
+};
+
+function pickRealSampleAssetUrl(speech, seedText = '') {
+  const style = normalizeVoiceStyle(speech?.voiceStyle, `${seedText} ${speech?.text || ''}`);
+  const count = REAL_SAMPLE_COUNTS[style] || 3;
+  const raw = `${style}|${seedText}|${speech?.text || ''}`;
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < raw.length; i += 1) {
+    h ^= raw.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  const index = (h % count) + 1;
+  return asset(`cat-translator/samples/${style}/${style}-${index}.wav`);
+}
 
 const LIVE_CLUES = [
   '尾巴竖起', '呼噜噜', '踩奶中', '蹭来蹭去',
   '盯着饭碗', '飞机耳', '突然跑酷', '慢眨眼'
 ];
 
-const QUICK_HUMAN_PHRASES = [
-  '过来贴贴抱抱呀',
-  '开饭饭啦，快过来！',
-  '今天怎么这么乖呀',
-  '不可以抓沙发哦',
-  '我出门一会儿，乖乖等我'
+const QUICK_SCENES = [
+  { id: 'cuddle', emoji: '🥰', title: '过来贴贴', vibe: '撒娇呼唤', text: '过来贴贴抱抱呀' },
+  { id: 'food', emoji: '🥫', title: '开饭啦！', vibe: '催饭召唤', text: '开饭饭啦，快过来！' },
+  { id: 'praise', emoji: '✨', title: '怎么这么乖', vibe: '温柔夸夸', text: '今天怎么这么乖呀' },
+  { id: 'warn', emoji: '⚡', title: '不可以哦！', vibe: '低沉制止', text: '不可以抓沙发哦' },
+  { id: 'play', emoji: '🧶', title: '来玩呀！', vibe: '雀跃邀玩', text: '快来一起玩逗猫棒呀！' },
+  { id: 'bye', emoji: '🌙', title: '乖乖等我', vibe: '安抚告别', text: '我出门一会儿，乖乖等我' }
 ];
 
 function isServerCatId(value) {
@@ -107,13 +128,50 @@ function buildSmartLocalResult({ catName = '小猫咪', kind = 'clues', clues = 
 
 function buildLocalCatSpeech(text, catName = '小猫咪') {
   const clean = String(text || '').trim();
-  const isAsk = /[?？]$/.test(clean);
+  const voiceStyle = normalizeVoiceStyle('', clean);
+  const presets = {
+    food: {
+      text: '咪！咪呀～喵呜！喵呜～',
+      toneGuide: '轻快明亮两连音 · 尾音上扬带期待',
+      bodyAction: `轻敲一下饭碗或拿出一颗冻干，笑着唤${catName}过来`,
+      meaning: `已把「${clean || '开饭啦'}」转化为猫咪最敏感的轻快召唤节奏，立刻吸引它跑向饭碗。`
+    },
+    warning: {
+      text: '唔——喵！唔、喵。',
+      toneGuide: '声调偏低平稳 · 短促有力不吼叫',
+      bodyAction: `动作放慢，轻轻把${catName}抱离现场并递上猫抓板转移注意力`,
+      meaning: `已把「${clean || '不可以哦'}」转为低沉克制的提醒音，让它知道界限同时不产生恐惧。`
+    },
+    play: {
+      text: '咪呀！咕噜～咪！喵呜！',
+      toneGuide: '清脆雀跃颤音 · 节奏活泼有弹性',
+      bodyAction: `轻轻晃动逗猫棒或玩具，蹲下向${catName}发出玩耍邀请`,
+      meaning: `已把「${clean || '一起来玩'}」转成充满趣味的轻快颤音，迅速点燃它的互动兴致。`
+    },
+    question: {
+      text: '咪呀？喵呜～？咪？',
+      toneGuide: '短促清亮两三声 · 尾音明显上扬',
+      bodyAction: `歪头轻唤${catName}的名字，配合缓慢眨眼等待它的回应`,
+      meaning: `已把「${clean || '在干嘛呢'}」化作温柔好奇的问候语调，引导它主动回应你。`
+    },
+    comfort: {
+      text: '呼噜噜～呜——喵呜～',
+      toneGuide: '舒缓低柔拉长 · 带有安抚呼噜震动',
+      bodyAction: `放低身姿，对${catName}缓慢眨眼 3 次，轻抚头顶后安静离开`,
+      meaning: `已把「${clean || '乖乖等我'}」转成稳定安心的低柔呼噜韵律，减少它的分离焦虑。`
+    },
+    affection: {
+      text: '喵呜～咕噜噜～咪呀～',
+      toneGuide: '声调轻柔偏高 · 尾音温柔拖长 2 秒',
+      bodyAction: `蹲低身姿，对${catName}缓慢眨眼 2 次并伸出手背示意友好`,
+      meaning: `已把「${clean || '想和你贴贴'}」转化为猫咪更容易感到安心与亲近的柔和语调。`
+    }
+  };
+  const chosen = presets[voiceStyle] || presets.affection;
   return {
     source: 'local',
-    text: isAsk ? '喵呜～？咪呀——喵？' : '喵呜～咕噜噜～咪呀！',
-    toneGuide: isAsk ? '短促清亮两声 · 尾音轻轻上扬' : '声调轻柔偏高 · 尾音温柔拖长 2 秒',
-    bodyAction: `蹲低身姿，对${catName}缓慢眨眼 2 次并伸出手背示意友好`,
-    meaning: `已把「${clean || '想和你贴贴'}」转化为猫咪更容易感到安心与亲近的柔和语调。`,
+    voiceStyle,
+    ...chosen,
     audioUrl: '',
     disclaimer: '猫咪对语调与肢体动作更敏感，配合温柔神态效果更好哦。'
   };
@@ -121,9 +179,8 @@ function buildLocalCatSpeech(text, catName = '小猫咪') {
 
 Page({
   data: {
+    pageReady: false,
     mode: 'cat-to-human', // cat-to-human | human-to-cat
-    catName: '小猫咪',
-    catAvatar: '',
     // 猫→人 状态
     mediaKind: '', // '' | 'image' | 'video' | 'audio'
     imagePath: '',
@@ -131,45 +188,54 @@ Page({
     videoDuration: 0,
     audioPath: '',
     recordingMeow: false,
+    previewingRecording: false,
     clueOptions: LIVE_CLUES,
     selectedClues: [],
     selectedClueMap: {},
+    showNoteInput: false,
     sceneNote: '',
     status: 'idle', // idle | analyzing | success | error
     error: '',
     result: null,
     // 人→猫 状态
-    quickPhrases: QUICK_HUMAN_PHRASES,
+    quickScenes: QUICK_SCENES,
+    activeSceneId: '',
     humanText: '',
     recordingHuman: false,
     speechStatus: 'idle', // idle | creating | success | error
     speechError: '',
     speech: null,
+    lastHumanText: '',
     isPlaying: false,
+    // 独立结果 / 历史浮层
+    showResultSheet: false,
+    resultSheetType: '', // 'cat-to-human' | 'human-to-cat'
+    showHistorySheet: false,
+    // 科技解码等待动效阶段文案
+    loadingTitle: '',
+    loadingStepText: '',
     // 历史记录
     history: [],
     assets: {
-      translator: asset('submodule-icons-v2/content-cat-translator.webp'),
-      meowAudio: asset('cat-translator/meow-demo.wav'),
-      fallbackCat: asset('design-webp/cat-home-cool-stand.webp')
+      meowAudio: asset('cat-translator/meow-demo.wav')
     }
   },
 
   onLoad() {
-    const cats = getActiveCats(storage.getCats());
-    const currentId = storage.getCurrentCatId() || cats[0]?.id;
-    const currentCat = cats.find((cat) => cat.id === currentId) || cats[0];
-    const history = adapter.storageGet(HISTORY_KEY, []);
+    const history = storage.getUserState('translator_history', []);
     this.setData({
-      catName: currentCat?.name || '小猫咪',
-      catAvatar: currentCat?.avatar3d || currentCat?.avatar || this.data.assets.fallbackCat,
       history: Array.isArray(history) ? history.slice(0, 6) : []
     });
+  },
+
+  onReady() {
+    this.setData({ pageReady: true });
   },
 
   switchMode(event) {
     const mode = event.currentTarget.dataset.mode === 'human-to-cat' ? 'human-to-cat' : 'cat-to-human';
     if (mode === this.data.mode) return;
+    this.stopSpeechPlayback();
     this.setData({ mode, error: '', speechError: '' });
   },
 
@@ -183,6 +249,10 @@ Page({
     const nextMap = {};
     nextList.forEach((c) => { nextMap[c] = true; });
     this.setData({ selectedClues: nextList, selectedClueMap: nextMap, error: '' });
+  },
+
+  toggleNoteInput() {
+    this.setData({ showNoteInput: !this.data.showNoteInput });
   },
 
   onNoteInput(event) {
@@ -212,9 +282,9 @@ Page({
   async pickVideo() {
     if (this.data.status === 'analyzing') return;
     try {
-      const file = await adapter.chooseVideo({ sourceType: ['camera', 'album'], maxDuration: 30 });
+      const file = await adapter.chooseVideo({ sourceType: ['camera', 'album'], maxDuration: 15 });
       if (!file?.path) return;
-      if (file.size > 50 * 1024 * 1024) throw new Error('视频不能超过 50MB，请选择较短的视频');
+      if (file.size > 20 * 1024 * 1024) throw new Error('视频不能超过 20MB，请录制 15 秒内的短视频');
       this.setData({
         mediaKind: 'video',
         videoPath: file.path,
@@ -233,11 +303,13 @@ Page({
   async toggleRecordMeow() {
     if (this.data.status === 'analyzing') return;
     if (this.data.recordingMeow) return adapter.stopRecording();
+    this.stopPreviewRecording();
     this.setData({ recordingMeow: true, error: '' });
     try {
       const audioPath = await adapter.recordAudio({ duration: 15, format: 'mp3' });
       this.setData({ recordingMeow: false });
       if (!audioPath) return;
+      // 录完后先进入就绪确认态（支持试听/重录/补线索），由用户主动点击「确认开始翻译」
       this.setData({
         mediaKind: 'audio',
         audioPath,
@@ -248,16 +320,47 @@ Page({
         result: null,
         error: ''
       });
-      // 录完喵声自动立刻开始 AI 翻译，减少一次点击
-      this.analyze();
     } catch (error) {
       this.setData({ recordingMeow: false });
       if (!adapter.isCancel(error)) this.setData({ error: error.message || '录音失败，请重试' });
     }
   },
 
+  stopPreviewRecording() {
+    if (this.previewAudioContext && this.data.previewingRecording) {
+      try {
+        this.previewAudioContext.stop?.();
+      } catch {}
+    }
+    if (this.data.previewingRecording) this.setData({ previewingRecording: false });
+  },
+
+  togglePreviewRecording() {
+    const audioPath = this.data.audioPath;
+    if (!audioPath) return;
+    if (!this.previewAudioContext) {
+      this.previewAudioContext = adapter.createInnerAudioContext();
+      if (!this.previewAudioContext) return adapter.showToast('当前环境暂不支持试听');
+      this.previewAudioContext.onEnded?.(() => this.setData({ previewingRecording: false }));
+      this.previewAudioContext.onStop?.(() => this.setData({ previewingRecording: false }));
+      this.previewAudioContext.onError?.(() => this.setData({ previewingRecording: false }));
+    }
+    if (this.data.previewingRecording) {
+      this.previewAudioContext.stop?.();
+      this.setData({ previewingRecording: false });
+      return;
+    }
+    try {
+      this.previewAudioContext.stop?.();
+    } catch {}
+    this.previewAudioContext.src = audioPath;
+    this.previewAudioContext.play?.();
+    this.setData({ previewingRecording: true });
+  },
+
   clearMedia() {
     if (this.data.status === 'analyzing') return;
+    this.stopPreviewRecording();
     this.setData({
       mediaKind: '',
       imagePath: '',
@@ -270,25 +373,46 @@ Page({
 
   saveHistoryItem(entry) {
     const next = [entry, ...(this.data.history || [])].slice(0, 6);
-    adapter.storageSet(HISTORY_KEY, next);
+    storage.saveUserState('translator_history', next);
     this.setData({ history: next });
   },
 
+  startLoadingTicker(mode) {
+    this.stopLoadingTicker();
+    const steps = mode === 'human-to-cat'
+      ? ['01 · 提炼核心沟通意图', '02 · 匹配情绪猫语声线', '03 · 塑形真实猫叫波形']
+      : ['01 · 采集声纹与基频轮廓', '02 · 解析猫咪情绪频段', '03 · 生成心声译文与建议'];
+    const title = mode === 'human-to-cat' ? '正在生成真猫原声' : 'AI 声纹情绪解码中';
+    let idx = 0;
+    this.setData({ loadingTitle: title, loadingStepText: steps[0] });
+    this._loadingTimer = setInterval(() => {
+      idx = (idx + 1) % steps.length;
+      this.setData({ loadingStepText: steps[idx] });
+    }, 850);
+  },
+
+  stopLoadingTicker() {
+    if (this._loadingTimer) {
+      clearInterval(this._loadingTimer);
+      this._loadingTimer = null;
+    }
+  },
+
   async analyze() {
-    const { mediaKind, imagePath, videoPath, audioPath, selectedClues, sceneNote, catName } = this.data;
+    const { imagePath, videoPath, audioPath, selectedClues, sceneNote } = this.data;
     const hasMedia = Boolean(imagePath || videoPath || audioPath);
     const hasClues = selectedClues.length > 0 || Boolean(sceneNote.trim());
 
     if (!hasMedia && !hasClues) {
-      adapter.showToast('拍张照、录声喵或点几个线索就能翻译');
-      this.setData({ error: '拍张照、录段视频/喵声，或直接点选下方现场线索即可开始 AI 翻译' });
+      adapter.showToast('先录一声喵、拍照或点选线索再翻译');
       return;
     }
     if (this.data.status === 'analyzing') return;
 
+    this.stopPreviewRecording();
+    this.startLoadingTicker('cat-to-human');
     this.setData({ status: 'analyzing', error: '', result: null });
     const kind = imagePath ? 'image' : videoPath ? 'video' : audioPath ? 'audio' : 'clues';
-    const catId = currentServerCatId();
 
     try {
       let result = null;
@@ -296,32 +420,37 @@ Page({
         try {
           if (kind === 'image' && typeof api.uploadImage === 'function' && typeof api.analyzeCatImage === 'function') {
             const assetId = await api.uploadImage(imagePath);
-            const res = await api.analyzeCatImage({ assetId, ...(catId ? { catId } : {}), clues: selectedClues, note: sceneNote });
+            const res = await api.analyzeCatImage({ assetId, clues: selectedClues, note: sceneNote });
             result = res?.result || null;
           } else if (kind === 'video' && typeof api.uploadVideo === 'function' && typeof api.analyzeCatVideo === 'function') {
             const assetId = await api.uploadVideo(videoPath);
-            const res = await api.analyzeCatVideo({ assetId, ...(catId ? { catId } : {}), clues: selectedClues, note: sceneNote });
+            const res = await api.analyzeCatVideo({ assetId, clues: selectedClues, note: sceneNote });
             result = res?.result || null;
           } else if (kind === 'audio' && typeof api.uploadAudio === 'function' && typeof api.analyzeCatAudio === 'function') {
             const assetId = await api.uploadAudio(audioPath);
-            const res = await api.analyzeCatAudio({ assetId, ...(catId ? { catId } : {}), clues: selectedClues, note: sceneNote });
+            const res = await api.analyzeCatAudio({ assetId, clues: selectedClues, note: sceneNote });
             result = res?.result || null;
           } else if (kind === 'clues' && typeof api.analyzeCatClues === 'function') {
-            const res = await api.analyzeCatClues({ ...(catId ? { catId } : {}), clues: selectedClues, note: sceneNote });
+            const res = await api.analyzeCatClues({ clues: selectedClues, note: sceneNote });
             result = res?.result || null;
           }
         } catch (err) {
-          // 远端接口尚未部署新参数或网络波动时，平滑回退到本地智能行为学解读
           result = null;
         }
       }
 
       if (!result) {
-        await new Promise((r) => setTimeout(r, 900));
-        result = buildSmartLocalResult({ catName, kind, clues: selectedClues, note: sceneNote });
+        await new Promise((r) => setTimeout(r, 750));
+        result = buildSmartLocalResult({ catName: '小猫咪', kind, clues: selectedClues, note: sceneNote });
       }
 
-      this.setData({ status: 'success', result });
+      this.stopLoadingTicker();
+      this.setData({
+        status: 'success',
+        result,
+        showResultSheet: true,
+        resultSheetType: 'cat-to-human'
+      });
       this.saveHistoryItem({
         id: `tr-${Date.now()}`,
         direction: 'cat-to-human',
@@ -331,65 +460,100 @@ Page({
         time: new Date().toTimeString().slice(0, 5)
       });
     } catch (error) {
+      this.stopLoadingTicker();
       this.setData({ status: 'error', error: error.message || '翻译失败，请稍后重试' });
     }
   },
 
   // ---------- 人 → 猫 ----------
   onHumanInput(event) {
-    this.setData({ humanText: String(event.detail?.value || '').slice(0, 120), speechError: '' });
+    this.setData({
+      humanText: String(event.detail?.value || '').slice(0, 120),
+      activeSceneId: '',
+      speechError: ''
+    });
   },
 
-  pickQuickPhrase(event) {
+  pickQuickScene(event) {
+    const id = event.currentTarget.dataset.id || '';
     const text = event.currentTarget.dataset.text || '';
     if (!text) return;
-    this.setData({ humanText: text, speechError: '' });
+    // 点击场景仅先回填预览，方便用户自由修改或换选后再确认生成
+    this.setData({ activeSceneId: id, humanText: text, speechError: '' });
+  },
+
+  clearHumanText() {
+    this.setData({ humanText: '', activeSceneId: '', speechError: '' });
   },
 
   async recordHuman() {
     if (this.data.recordingHuman) return adapter.stopRecording();
     if (!api.isLoggedIn() || typeof api.uploadAudio !== 'function' || typeof api.transcribeAudio !== 'function') {
-      adapter.showToast('请直接输入或点选常用语');
+      adapter.showToast('点选下方场景或直接输入一句吧');
       return;
     }
-    this.setData({ recordingHuman: true, speechError: '' });
+    this.stopSpeechPlayback();
+    this.setData({ recordingHuman: true, activeSceneId: '', speechError: '' });
     try {
       const audioPath = await adapter.recordAudio({ duration: 15, format: 'mp3' });
       const assetId = await api.uploadAudio(audioPath);
       const result = await api.transcribeAudio(assetId);
-      this.setData({ humanText: String(result.text || '').trim() });
+      const text = String(result.text || '').trim().slice(0, 120);
+      // 识别完成后仅回填文字供核对修改，由用户主动点击「确认翻译成真猫语」
+      this.setData({ humanText: text, recordingHuman: false });
     } catch (error) {
-      if (!adapter.isCancel(error)) this.setData({ speechError: error.message || '语音识别失败，请重试' });
-    } finally {
       this.setData({ recordingHuman: false });
+      if (!adapter.isCancel(error)) this.setData({ speechError: error.message || '语音识别失败，请重试' });
     }
+  },
+
+  stopSpeechPlayback() {
+    if (this.audioContext && this.data.isPlaying) {
+      try {
+        this.audioContext.stop?.();
+      } catch {}
+    }
+    if (this.data.isPlaying) this.setData({ isPlaying: false });
   },
 
   async createSpeech() {
     const text = String(this.data.humanText || '').trim();
     if (!text) {
-      adapter.showToast('先写一句想对它说的话吧');
+      adapter.showToast('先说话、选场景或输入一句想说的话');
       return;
     }
     if (this.data.speechStatus === 'creating') return;
 
+    this.stopSpeechPlayback();
+    this._remoteAudioFailed = false;
+    this._lastSpeechSeedText = text;
+    this.startLoadingTicker('human-to-cat');
     this.setData({ speechStatus: 'creating', speechError: '', speech: null });
     let speech = null;
     try {
       if (api.isLoggedIn() && typeof api.createCatSpeech === 'function') {
         try {
-          const catId = currentServerCatId();
-          const res = await api.createCatSpeech({ text, ...(catId ? { catId } : {}) });
+          const res = await api.createCatSpeech({ text });
           speech = res?.result || null;
         } catch (e) {
           speech = null;
         }
       }
       if (!speech) {
-        await new Promise((r) => setTimeout(r, 650));
-        speech = buildLocalCatSpeech(text, this.data.catName);
+        await new Promise((r) => setTimeout(r, 450));
+        speech = buildLocalCatSpeech(text, '小猫咪');
       }
-      this.setData({ speechStatus: 'success', speech });
+      if (!speech.audioUrl) {
+        speech = { ...speech, fallbackAudioUrl: pickRealSampleAssetUrl(speech, text) };
+      }
+      this.stopLoadingTicker();
+      this.setData({
+        speechStatus: 'success',
+        speech,
+        lastHumanText: text,
+        showResultSheet: true,
+        resultSheetType: 'human-to-cat'
+      });
       this.saveHistoryItem({
         id: `sp-${Date.now()}`,
         direction: 'human-to-cat',
@@ -399,35 +563,83 @@ Page({
         time: new Date().toTimeString().slice(0, 5)
       });
     } catch (error) {
+      this.stopLoadingTicker();
       this.setData({ speechStatus: 'error', speechError: error.message || '喵语生成失败，请重试' });
     }
   },
 
-  toggleSpeech() {
-    if (!this.data.speech) return;
+  async toggleSpeech() {
+    const speech = this.data.speech;
+    if (!speech) return;
     if (!this.audioContext) {
       this.audioContext = adapter.createInnerAudioContext();
       if (!this.audioContext) return this.setData({ speechError: '当前环境暂不支持音频播放' });
       this.audioContext.onEnded?.(() => this.setData({ isPlaying: false }));
-      this.audioContext.onError?.(() => this.setData({ isPlaying: false, speechError: '喵声播放失败，请重试' }));
+      this.audioContext.onStop?.(() => this.setData({ isPlaying: false }));
+      this.audioContext.onError?.(() => {
+        // 若真猫动态流或新增样本尚未同步到线上 CDN，平滑降级到已上线的演示真猫音，不播机械电子音
+        if (!this._remoteAudioFailed) {
+          this._remoteAudioFailed = true;
+          const fallbackUrl = this.data.speech?.fallbackAudioUrl && this.audioContext.src !== this.data.speech.fallbackAudioUrl
+            ? this.data.speech.fallbackAudioUrl
+            : this.data.assets.meowAudio;
+          if (fallbackUrl && this.audioContext && this.audioContext.src !== fallbackUrl) {
+            this.setData({ speechError: '', isPlaying: true });
+            try {
+              this.audioContext.stop?.();
+            } catch {}
+            this.audioContext.src = fallbackUrl;
+            this.audioContext.play?.();
+            return;
+          }
+        }
+        this.setData({ isPlaying: false, speechError: '喵声播放失败，请重试' });
+      });
     }
     if (this.data.isPlaying) {
       this.audioContext.pause?.();
       this.setData({ isPlaying: false });
       return;
     }
-    this.audioContext.src = this.data.speech.audioUrl || this.data.assets.meowAudio;
+    this.setData({ speechError: '' });
+    const targetSrc = (!this._remoteAudioFailed && speech.audioUrl)
+      || speech.fallbackAudioUrl
+      || pickRealSampleAssetUrl(speech, this._lastSpeechSeedText)
+      || this.data.assets.meowAudio;
+    // 切换音频源前先 stop，避免微信 InnerAudioContext 在 iOS/Android 上缓存旧音频
+    try {
+      this.audioContext.stop?.();
+    } catch {}
+    this.audioContext.src = targetSrc;
     this.audioContext.play?.();
     this.setData({ isPlaying: true });
   },
 
+  noop() {},
+
+  closeResultSheet() {
+    this.stopSpeechPlayback();
+    this.setData({ showResultSheet: false });
+  },
+
+  openHistorySheet() {
+    this.setData({ showHistorySheet: true });
+  },
+
+  closeHistorySheet() {
+    this.setData({ showHistorySheet: false });
+  },
+
   clearHistory() {
-    adapter.storageRemove(HISTORY_KEY);
+    storage.removeUserState('translator_history');
     this.setData({ history: [] });
   },
 
   onUnload() {
+    this.stopLoadingTicker();
     this.audioContext?.destroy?.();
     this.audioContext = null;
+    this.previewAudioContext?.destroy?.();
+    this.previewAudioContext = null;
   }
 });
