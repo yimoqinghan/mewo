@@ -83,13 +83,34 @@ page {
   box-shadow: 0 10rpx 24rpx rgba(32, 36, 60, 0.32);
 }
 
+.photo-pin__loading-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96rpx;
+  height: 96rpx;
+  background: #eef3ff;
+}
+
 .photo-pin__paw-loading {
-  position: absolute;
-  top: 22rpx;
-  left: 22rpx;
-  width: 52rpx;
-  height: 52rpx;
-  border-radius: 50%;
+  width: 54rpx;
+  height: 54rpx;
+}
+
+.pin-preloader {
+  position: fixed;
+  left: -9999rpx;
+  top: -9999rpx;
+  width: 2rpx;
+  height: 2rpx;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pin-preloader__img {
+  width: 2rpx;
+  height: 2rpx;
 }
 
 .photo-pin.is-mine .photo-pin__card {
@@ -941,6 +962,81 @@ page {
 .mood-chip { padding: 12rpx 20rpx; border-radius: 999rpx; background: #ffffff; border: 2rpx solid #e7ebf6; color: #5b6380; font-size: 22rpx; font-weight: 700; }
 .mood-chip.is-on { background: #181c30; border-color: #181c30; color: #ffe27a; }
 .composer-fields { display: flex; flex-direction: column; gap: 14rpx; margin-top: 20rpx; }
+
+.composer-loc-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  min-height: 86rpx;
+  padding: 16rpx 22rpx;
+  border-radius: 22rpx;
+  background: #ffffff;
+  border: 2rpx solid #dce3f5;
+  box-sizing: border-box;
+}
+
+.composer-loc-picker.is-picked {
+  border-color: #181c30;
+  background: #f5f8ff;
+}
+
+.composer-loc-picker__left {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.composer-loc-picker__dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #f66e9c;
+  box-shadow: 0 0 0 6rpx rgba(246, 110, 156, 0.18);
+}
+
+.composer-loc-picker.is-picked .composer-loc-picker__dot {
+  background: #2563eb;
+  box-shadow: 0 0 0 6rpx rgba(37, 99, 235, 0.18);
+}
+
+.composer-loc-picker__copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.composer-loc-picker__title {
+  color: #20243c;
+  font-size: 24rpx;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-loc-picker__sub {
+  margin-top: 4rpx;
+  color: #7c849f;
+  font-size: 19rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-loc-picker__btn {
+  flex-shrink: 0;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: #181c30;
+  color: #ffe27a;
+  font-size: 20rpx;
+  font-weight: 800;
+}
 .composer-input { height: 82rpx; padding: 0 24rpx; border-radius: 22rpx; background: #ffffff; border: 2rpx solid #e4e8f4; color: #20243c; font-size: 24rpx; box-sizing: border-box; }
 .composer-submit { display: flex; align-items: center; justify-content: center; width: 100%; height: 88rpx; margin-top: 24rpx; border-radius: 999rpx; background: #181c30; color: #ffe27a; font-size: 28rpx; font-weight: 900; }
 .composer-submit::after { border: 0; }

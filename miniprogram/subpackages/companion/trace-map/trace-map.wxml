@@ -9,8 +9,8 @@
     markers="{{markers}}"
     polyline="{{polyline}}"
     show-location="{{hasLocation}}"
-    enable-zoom
-    enable-scroll
+    enable-zoom="{{!(selectedRecord || showAtlasDrawer || showRankModal || showSnapComposer || showNicknameEditor)}}"
+    enable-scroll="{{!(selectedRecord || showAtlasDrawer || showRankModal || showSnapComposer || showNicknameEditor)}}"
     enable-overlooking="false"
     bindregionchange="onRegionChange"
     bindmarkertap="onMarkerTap"
@@ -26,7 +26,7 @@
           <cover-view class="paw-cluster__badge">{{item.clusterCount}}</cover-view>
         </cover-view>
 
-        <!-- 街拍照片态：拍立得缩略图定位 + 喵爪加载占位 + 多图角标 -->
+        <!-- 街拍照片态：未加载完前只渲染居中喵爪占位，加载完成后无缝切换为街拍照片 -->
         <cover-view
           wx:else
           marker-id="{{item.id}}"
@@ -34,17 +34,13 @@
         >
           <cover-view class="photo-pin__card">
             <cover-image
-              wx:if="{{!pinLoadedMap[item.recordId]}}"
-              class="photo-pin__paw-loading"
-              src="{{markerIconPath}}"
-            />
-            <cover-image
+              wx:if="{{pinLoadedMap[item.recordId]}}"
               class="photo-pin__img"
               src="{{item.thumbUrl}}"
-              data-id="{{item.recordId}}"
-              bindload="onPinImgLoad"
-              binderror="onPinImgLoad"
             />
+            <cover-view wx:else class="photo-pin__loading-box">
+              <cover-image class="photo-pin__paw-loading" src="{{pawLoadingIconPath}}" />
+            </cover-view>
             <cover-view wx:if="{{item.photoCount > 1}}" class="photo-pin__multi">{{item.photoCount}}图</cover-view>
             <cover-view wx:if="{{item.isMine}}" class="photo-pin__mine">我拍的</cover-view>
           </cover-view>
@@ -53,6 +49,20 @@
       </block>
     </cover-view>
   </map>
+
+  <!-- 隐藏预加载器：稳定监听当前视野街拍图加载完成后刷新地图图钉 -->
+  <view class="pin-preloader" aria-hidden="true">
+    <image
+      wx:for="{{markers}}"
+      wx:key="id"
+      wx:if="{{item.clusterLevel === 'photo' && !pinLoadedMap[item.recordId]}}"
+      class="pin-preloader__img"
+      src="{{item.thumbUrl}}"
+      data-id="{{item.recordId}}"
+      bindload="onPinImgLoad"
+      binderror="onPinImgLoad"
+    />
+  </view>
 
   <!-- 顶部极简毛玻璃 HUD：全服/我的 切换 + 快速定位看附近 -->
   <view class="hud-top">
@@ -325,8 +335,17 @@
       </view>
 
       <view class="composer-fields">
+        <view class="composer-loc-picker {{draftCoords ? 'is-picked' : ''}}" bindtap="chooseSnapLocation">
+          <view class="composer-loc-picker__left">
+            <view class="composer-loc-picker__dot"></view>
+            <view class="composer-loc-picker__copy">
+              <text class="composer-loc-picker__title">{{draftSpotName || '在地图上选择偶遇位置（必选）'}}</text>
+              <text wx:if="{{draftAddress}}" class="composer-loc-picker__sub">{{draftAddress}}</text>
+            </view>
+          </view>
+          <text class="composer-loc-picker__btn">{{draftCoords ? '重选 ›' : '地图选点 ›'}}</text>
+        </view>
         <input class="composer-input" placeholder="街头昵称（选填，如：曲江大橘）" maxlength="20" value="{{draftNickname}}" data-field="draftNickname" bindinput="onDraftInput" />
-        <input class="composer-input" placeholder="打卡地标（选填，如：梧桐街咖啡馆外）" maxlength="24" value="{{draftSpotName}}" data-field="draftSpotName" bindinput="onDraftInput" />
         <input class="composer-input" placeholder="写一句偶遇趣事（选填）" maxlength="80" value="{{draftNote}}" data-field="draftNote" bindinput="onDraftInput" />
       </view>
 
@@ -335,8 +354,8 @@
   </view>
 
   <!-- 抽屉 4：拍立得明信片详情（支持多图左右滑动浏览 + 切换地图封面 + 补拍照片） -->
-  <view wx:if="{{selectedRecord}}" class="sheet-mask" catchtap="closeDetail">
-    <view class="postcard-sheet" catchtap="stopTap">
+  <view wx:if="{{selectedRecord}}" class="sheet-mask" catchtap="closeDetail" catchtouchmove="stopTap">
+    <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="postcard-sheet" catchtap="stopTap">
       <view class="sheet-handle"></view>
 
       <view class="postcard-media">
@@ -466,7 +485,7 @@
         <button class="postcard-btn postcard-btn--focus" bindtap="focusSelectedOnMap">在地图上聚焦</button>
         <button wx:if="{{selectedRecord.isMine}}" class="postcard-btn postcard-btn--del" bindtap="deleteRecord">移除</button>
       </view>
-    </view>
+    </scroll-view>
   </view>
 
   <!-- 快捷昵称编辑 -->

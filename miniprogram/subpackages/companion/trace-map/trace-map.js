@@ -3,6 +3,7 @@ const adapter = require('../../../utils/adapter');
 const { asset } = require('../../../utils/assets');
 
 const PAW_MARKER_ICON = asset('trace-snaps/encounter-meow-icon.png');
+const PAW_LOADING_ICON = asset('design-webp/ui/stray-cat-trace-marker-generated.png');
 const COMMENTS_STORAGE_KEY = 'ym_trace_comments';
 
 const QUICK_COMMENTS = [
@@ -76,6 +77,20 @@ function blurCoordinate(value) {
 
 function normalizeCity(raw) {
   return String(raw || '').trim().replace(/市$/, '');
+}
+
+function parseCityFromAddress(address, fallbackCity) {
+  const raw = String(address || '');
+  const m = raw.match(/(北京|上海|天津|重庆)市?|([^省自治区]+?市)/);
+  if (m) return normalizeCity(m[1] || m[2] || '');
+  return normalizeCity(fallbackCity || '');
+}
+
+function parseDistrictFromAddress(address, city) {
+  const raw = String(address || '');
+  const m = raw.match(/([^市县省]+?(?:区|县))/);
+  if (m && m[1]) return m[1];
+  return city ? `${city}市区` : '附近片区';
 }
 
 /** 真实 AI 手机街拍质感的多图社区 + 本人示例数据（已同步至 static.missmeow.net/assets/trace-snaps/） */
@@ -493,6 +508,7 @@ Page({
     markers: [],
     polyline: [],
     markerIconPath: PAW_MARKER_ICON,
+    pawLoadingIconPath: PAW_LOADING_ICON,
     mapCenter: { latitude: 34.232, longitude: 108.960 },
     mapScale: 5,
     hasLocation: false,
@@ -519,6 +535,10 @@ Page({
     draftMood: '晒太阳',
     draftNickname: '',
     draftSpotName: '',
+    draftAddress: '',
+    draftCity: '',
+    draftDistrict: '',
+    draftCoords: null,
     draftNote: '',
     // 快捷改昵称 & 偶遇评论
     showNicknameEditor: false,
@@ -555,9 +575,15 @@ Page({
 
   async preloadMarkerIcon() {
     try {
-      const localPath = await adapter.downloadFile(PAW_MARKER_ICON, { extension: 'png' });
-      if (localPath) {
-        this.setData({ markerIconPath: localPath });
+      const [clusterLocal, pawLocal] = await Promise.all([
+        adapter.downloadFile(PAW_MARKER_ICON, { extension: 'png' }).catch(() => ''),
+        adapter.downloadFile(PAW_LOADING_ICON, { extension: 'png' }).catch(() => '')
+      ]);
+      const patch = {};
+      if (clusterLocal) patch.markerIconPath = clusterLocal;
+      if (pawLocal) patch.pawLoadingIconPath = pawLocal;
+      if (Object.keys(patch).length) {
+        this.setData(patch);
         this.renderMapLayer({ showLoading: false });
       }
     } catch (error) {
@@ -877,7 +903,7 @@ Page({
   async pickSnapImages(sourceType, count, isNewComposer) {
     try {
       const files = adapter.chooseImages
-        ? await adapter.chooseImages({ count, sourceType: [sourceType] })
+        ? await adapter.chooseImages([sourceType], count)
         : [await adapter.chooseImage([sourceType])];
       const valid = (Array.isArray(files) ? files : [files]).filter(Boolean);
       if (!valid.length) return;
@@ -891,6 +917,10 @@ Page({
           draftMood: '晒太阳',
           draftNickname: '',
           draftSpotName: '',
+          draftAddress: '',
+          draftCity: '',
+          draftDistrict: '',
+          draftCoords: null,
           draftNote: ''
         });
       } else {
@@ -947,11 +977,46 @@ Page({
     if (field) this.setData({ [field]: event.detail.value || '' });
   },
 
+  async chooseSnapLocation() {
+    try {
+      const res = await adapter.chooseLocation();
+      if (!res || !Number.isFinite(Number(res.latitude)) || !Number.isFinite(Number(res.longitude))) return;
+      const city = parseCityFromAddress(res.address, this.data.homeCity);
+      const district = parseDistrictFromAddress(res.address, city);
+      const spotName = String(res.name || res.address || '').trim() || '街头偶遇点';
+      this.setData({
+        draftSpotName: spotName,
+        draftAddress: String(res.address || '').trim(),
+        draftCity: city,
+        draftDistrict: district,
+        draftCoords: {
+          latitude: Number(res.latitude),
+          longitude: Number(res.longitude)
+        }
+      });
+    } catch (error) {
+      if (adapter.isCancel(error)) return;
+      const modal = await adapter.showModal({
+        title: '需要位置权限',
+        content: '开启位置权限后，才能在地图上精准标记偶遇地点。',
+        confirmText: '去开启',
+        cancelText: '取消'
+      }).catch(() => null);
+      if (modal?.confirm) adapter.openSetting().catch(() => {});
+    }
+  },
+
   saveSnapRecord() {
     const photos = this.data.draftPhotos || [];
     if (!photos.length) return;
-    const coords = this.data.myCoords || this.data.mapCenter || { latitude: 34.232, longitude: 108.960 };
-    const city = this.data.homeCity || '西安';
+    if (!this.data.draftCoords) {
+      this.showToast('请先在地图上选择偶遇位置');
+      this.chooseSnapLocation();
+      return;
+    }
+    const coords = this.data.draftCoords;
+    const city = this.data.draftCity || this.data.homeCity || '西安';
+    const district = this.data.draftDistrict || `${city}市区`;
     const spotName = String(this.data.draftSpotName || '').trim() || '街头偶遇点';
     const nickname = String(this.data.draftNickname || '').trim().slice(0, 20);
     const note = String(this.data.draftNote || '').trim().slice(0, 80);
@@ -964,7 +1029,7 @@ Page({
       authorName: this.data.myName,
       authorAvatar: this.data.myAvatar,
       city,
-      district: `${city}市区`,
+      district,
       spotName,
       locationLabel: `${city} · ${spotName}`,
       latitude: blurCoordinate(coords.latitude),
@@ -1039,7 +1104,7 @@ Page({
     try {
       const sourceType = result.tapIndex === 0 ? 'camera' : 'album';
       const files = adapter.chooseImages
-        ? await adapter.chooseImages({ count: result.tapIndex === 0 ? 1 : remain, sourceType: [sourceType] })
+        ? await adapter.chooseImages([sourceType], result.tapIndex === 0 ? 1 : remain)
         : [await adapter.chooseImage([sourceType])];
       const valid = (Array.isArray(files) ? files : [files]).filter(Boolean);
       if (!valid.length) return;
