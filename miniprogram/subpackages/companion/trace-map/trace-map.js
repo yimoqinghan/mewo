@@ -308,50 +308,114 @@ function buildCommunityMockSnaps(myName) {
   ];
 }
 
-function buildLeaderboard(tabKey, myName, myAvatar, myCity, mySnapCount, myCityCount) {
-  const snap = (name) => asset(`trace-snaps/${name}`);
-  const baseScouts = [
-    { id: 'h1', name: '梧桐追猫人', city: '上海', title: '全城寻喵天花板', avatar: snap('calico-cafe-1.jpg'), snaps: 68, cities: 9, weekSnaps: 14 },
-    { id: 'h2', name: '阿橘镜头', city: '西安', title: '大橘磁场星探', avatar: snap('orange-bench-1.jpg'), snaps: 54, cities: 7, weekSnaps: 11 },
-    { id: 'h3', name: '玉林茶客', city: '成都', title: '巷口街拍雷达', avatar: snap('ginger-teahouse-1.jpg'), snaps: 47, cities: 6, weekSnaps: 9 },
-    { id: 'h4', name: '西湖慢门', city: '杭州', title: '光影街拍师', avatar: snap('blue-westlake-1.jpg'), snaps: 39, cities: 5, weekSnaps: 8 },
-    { id: 'h5', name: '胡同巡逻官', city: '北京', title: '胡同屋檐观察员', avatar: snap('ragdoll-hutong-1.jpg'), snaps: 33, cities: 4, weekSnaps: 6 },
-    { id: 'h6', name: '长安猫探长', city: '西安', title: '古城漫步星探', avatar: snap('black-wall-1.jpg'), snaps: 28, cities: 3, weekSnaps: 7 },
-    { id: 'h7', name: '街角胶片', city: '西安', title: '复古胶片星探', avatar: snap('tabby-alley-2.jpg'), snaps: 22, cities: 4, weekSnaps: 5 }
-  ];
+function resolveScoutTitle(snaps, cities, isMe) {
+  if (snaps >= 5) return '全城寻喵天花板';
+  if (cities >= 2) return '跨城街拍星探';
+  if (snaps >= 2) return '街角常驻星探';
+  return isMe ? '新锐街头星探' : '偶遇记录者';
+}
 
-  const me = {
-    id: 'me',
-    isMe: true,
-    name: myName || '我',
-    city: myCity || '西安',
-    title: mySnapCount >= 10 ? '资深寻喵星探' : '新锐街头星探',
-    avatar: myAvatar || snap('tabby-alley-1.jpg'),
-    snaps: mySnapCount,
-    cities: Math.max(1, myCityCount),
-    weekSnaps: Math.min(mySnapCount, Math.max(1, mySnapCount))
-  };
+/** 严格基于地图当前真实数据 allRecords 实时聚合「寻喵星探榜」，与地图点位 100% 一致 */
+function buildLeaderboard(allRecords, tabKey, myName, myAvatar, myCity) {
+  const now = Date.now();
+  const weekCutoff = now - 7 * DAY;
+  const targetCity = normalizeCity(myCity) || '西安';
 
-  let pool = [...baseScouts, me];
-  if (tabKey === 'local') {
-    pool = pool.filter((item) => item.city === (myCity || '西安'));
+  const scopedRecords = tabKey === 'local'
+    ? (allRecords || []).filter((item) => item.city === targetCity)
+    : (allRecords || []);
+
+  const bucket = new Map();
+  scopedRecords.forEach((rec) => {
+    const key = rec.isMine ? 'me' : `u:${rec.authorName || '言喵星探'}`;
+    if (!bucket.has(key)) {
+      bucket.set(key, {
+        id: key,
+        isMe: Boolean(rec.isMine),
+        name: rec.isMine ? (myName || '我') : (rec.authorName || '言喵星探'),
+        avatar: rec.isMine ? (myAvatar || rec.thumbUrl) : (rec.authorAvatar || rec.thumbUrl),
+        cityCounts: new Map(),
+        citiesSet: new Set(),
+        snaps: 0,
+        weekSnaps: 0,
+        latestAt: 0
+      });
+    }
+    const entry = bucket.get(key);
+    entry.snaps += 1;
+    if (Number(rec.recordedAt || 0) >= weekCutoff) entry.weekSnaps += 1;
+    if (rec.city) {
+      entry.citiesSet.add(rec.city);
+      entry.cityCounts.set(rec.city, (entry.cityCounts.get(rec.city) || 0) + 1);
+    }
+    if (Number(rec.recordedAt || 0) > entry.latestAt) {
+      entry.latestAt = Number(rec.recordedAt || 0);
+    }
+  });
+
+  if (!bucket.has('me')) {
+    bucket.set('me', {
+      id: 'me',
+      isMe: true,
+      name: myName || '我',
+      avatar: myAvatar || PAW_MARKER_ICON,
+      cityCounts: new Map([[targetCity, 1]]),
+      citiesSet: new Set(),
+      snaps: 0,
+      weekSnaps: 0,
+      latestAt: 0
+    });
   }
 
   const metricKey = tabKey === 'week' ? 'weekSnaps' : 'snaps';
-  pool.sort((a, b) => b[metricKey] - a[metricKey]);
+  const pool = [...bucket.values()].map((entry) => {
+    let primaryCity = targetCity;
+    let bestCount = -1;
+    entry.cityCounts.forEach((cnt, c) => {
+      if (cnt > bestCount) {
+        bestCount = cnt;
+        primaryCity = c;
+      }
+    });
+    const cities = entry.citiesSet.size;
+    return {
+      id: entry.id,
+      isMe: entry.isMe,
+      name: entry.name,
+      city: primaryCity,
+      title: resolveScoutTitle(entry.snaps, cities, entry.isMe),
+      avatar: entry.avatar || PAW_MARKER_ICON,
+      snaps: entry.snaps,
+      weekSnaps: entry.weekSnaps,
+      cities,
+      latestAt: entry.latestAt
+    };
+  });
 
-  const maxVal = Math.max(1, pool[0]?.[metricKey] || 1);
-  const ranked = pool.map((item, idx) => ({
+  // 本周飙升仅展示近 7 天有活跃或本人的记录，按本周数量 -> 总数量 -> 最近时间排序
+  const list = tabKey === 'week'
+    ? pool.filter((item) => item.weekSnaps > 0 || item.isMe)
+    : pool;
+
+  list.sort((a, b) => (
+    (b[metricKey] - a[metricKey]) ||
+    (b.snaps - a.snaps) ||
+    (b.cities - a.cities) ||
+    (b.latestAt - a.latestAt)
+  ));
+
+  const maxVal = Math.max(1, list[0]?.[metricKey] || 1);
+  const ranked = list.map((item, idx) => ({
     ...item,
     rank: idx + 1,
     score: item[metricKey],
-    barPct: Math.max(14, Math.round((item[metricKey] / maxVal) * 100))
+    barPct: item[metricKey] > 0 ? Math.max(16, Math.round((item[metricKey] / maxVal) * 100)) : 8
   }));
 
   return {
     podium: ranked.slice(0, 3),
     others: ranked.slice(3),
-    myRankItem: ranked.find((item) => item.isMe) || { ...me, rank: ranked.length, score: me[metricKey] }
+    myRankItem: ranked.find((item) => item.isMe) || null
   };
 }
 
@@ -870,15 +934,12 @@ Page({
   },
 
   refreshLeaderboard(tabKey = 'all') {
-    const myRecords = this.data.allRecords.filter((r) => r.isMine);
-    const myCities = new Set(myRecords.map((r) => r.city).filter(Boolean)).size;
     const { podium, others, myRankItem } = buildLeaderboard(
+      this.data.allRecords,
       tabKey,
       this.data.myName,
       this.data.myAvatar,
-      this.data.homeCity,
-      myRecords.length,
-      myCities
+      this.data.homeCity
     );
     this.setData({ rankTab: tabKey, rankPodium: podium, rankOthers: others, myRankItem });
   },
