@@ -216,11 +216,11 @@
   box-shadow: 0 4rpx 10rpx rgba(246, 110, 156, 0.42);
 }
 
-/* 左下角「偶遇喵星人」直达入口（主体静态，顶部雷达天线信号波纹动效） */
+/* 右下角「偶遇喵星人」直达入口（主体静态，顶部雷达天线信号波纹动效，与切换猫咪胶囊底部对齐） */
 .home-encounter-orb {
   position: absolute;
-  bottom: 28rpx;
-  left: 24rpx;
+  right: 24rpx;
+  bottom: 8rpx;
   z-index: 16;
   display: flex;
   flex-direction: column;
@@ -1238,6 +1238,87 @@
 
 .bento-mini:active {
   transform: scale(0.96);
+}
+
+.bento-mini--encounter {
+  position: relative;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 234, 224, 0.78) 100%);
+}
+
+.bento-encounter-signal {
+  position: relative;
+  width: 48rpx;
+  height: 20rpx;
+  margin-bottom: 2rpx;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.bento-arc {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border-style: solid;
+  border-color: #f66e9c transparent transparent transparent;
+  box-sizing: border-box;
+  opacity: 0.16;
+  animation: radarSignalWave 1.8s ease-in-out infinite;
+}
+
+.bento-arc--1 { bottom: -7rpx; width: 14rpx; height: 14rpx; border-width: 3rpx; animation-delay: 0s; }
+.bento-arc--2 { bottom: -13rpx; width: 26rpx; height: 26rpx; border-width: 3rpx; animation-delay: 0.28s; }
+.bento-arc--3 { bottom: -19rpx; width: 38rpx; height: 38rpx; border-width: 3rpx; animation-delay: 0.56s; }
+
+.bento-mini__icon--round {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 4rpx 12rpx rgba(246, 110, 156, 0.2);
+}
+
+.bento-bar-pair {
+  display: flex;
+  gap: 12rpx;
+  height: 68rpx;
+}
+
+.bento-chip {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  padding: 0 12rpx;
+  border: 2rpx solid rgba(255, 255, 255, 0.92);
+  border-radius: 24rpx;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 10rpx 22rpx rgba(73, 108, 173, 0.08), inset 0 2rpx 0 rgba(255, 255, 255, 0.85);
+  transition: transform 0.16s ease;
+}
+
+.bento-chip:active {
+  transform: scale(0.96);
+}
+
+.bento-chip--translator {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(226, 240, 255, 0.78) 100%);
+}
+
+.bento-chip__icon {
+  width: 34rpx;
+  height: 34rpx;
+  flex-shrink: 0;
+}
+
+.bento-chip__title {
+  color: #2b2344;
+  font-size: 21rpx;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .bento-mini--chat {

@@ -145,21 +145,6 @@
 
   <!-- 3. 正中心：纯净大气猫咪主舞台（仅展示猫咪形象） -->
   <view class="stage-wrap">
-    <!-- 左下角「偶遇喵星人」直达入口（图标静态，顶部带雷达天线信号接收波纹动画） -->
-    <view class="home-encounter-orb" catchtap="openEncounterMeow" hover-class="home-encounter-orb--hover" aria-label="偶遇喵星人">
-      <view class="home-encounter-signal" aria-hidden="true">
-        <view class="signal-arc signal-arc--3"></view>
-        <view class="signal-arc signal-arc--2"></view>
-        <view class="signal-arc signal-arc--1"></view>
-      </view>
-      <view class="home-encounter-orb__ring">
-        <image class="home-encounter-orb__img" src="{{assets.encounterMeowIcon}}" mode="aspectFill" />
-      </view>
-      <view class="home-encounter-orb__tag">
-        <text>偶遇喵星人</text>
-      </view>
-    </view>
-
     <!-- 右上角悬浮 3D 小毛绒黑喵星球直达入口（透明背景 + 纯粹旋转动效，首次进入弹出 3 秒轻气泡提示） -->
     <view class="home-planet-orb" catchtap="openMeowPlanet" hover-class="home-planet-orb--hover" aria-label="进入喵星球">
       <view wx:if="{{showPlanetTip}}" class="home-planet-tip">
@@ -262,23 +247,19 @@
       </view>
     </view>
 
-    <!-- 猫咪右侧悬浮点赞互动柱 + 抖音直播间连点飘心粒子 -->
-    <view class="stage-like-dock" catchtap="onLikeTap" aria-label="给喵点赞">
-      <view class="like-emitter" aria-hidden="true">
-        <text
-          wx:for="{{likeParticles}}"
-          wx:key="id"
-          class="like-particle like-particle--{{item.track}}"
-          style="color: {{item.color}}; font-size: {{item.size}}rpx; margin-left: {{item.offsetX}}rpx;"
-        >{{item.symbol}}</text>
+    <!-- 右下角「偶遇喵星人」直达入口（图标静态，顶部三道雷达信号波纹，与切换猫咪胶囊底部对齐） -->
+    <view class="home-encounter-orb" catchtap="openEncounterMeow" hover-class="home-encounter-orb--hover" aria-label="偶遇喵星人">
+      <view class="home-encounter-signal" aria-hidden="true">
+        <view class="signal-arc signal-arc--3"></view>
+        <view class="signal-arc signal-arc--2"></view>
+        <view class="signal-arc signal-arc--1"></view>
       </view>
-      <view wx:if="{{likeCombo >= 2}}" class="like-combo-tag">x{{likeCombo}}</view>
-      <view class="stage-like-btn {{likePulse ? 'is-pulse' : ''}}">
-        <view wx:if="{{likePulse}}" class="stage-like-ripple"></view>
-        <text class="stage-like-btn__heart">♥</text>
+      <view class="home-encounter-orb__ring">
+        <image class="home-encounter-orb__img" src="{{assets.encounterMeowIcon}}" mode="aspectFill" />
       </view>
-      <text class="stage-like-count">{{likeCount}}</text>
-      <text class="stage-like-hint">摸摸赞</text>
+      <view class="home-encounter-orb__tag">
+        <text>偶遇喵星人</text>
+      </view>
     </view>
 
     <!-- 多猫迷你头像切换坞 -->

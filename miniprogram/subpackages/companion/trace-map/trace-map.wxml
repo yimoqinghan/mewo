@@ -26,14 +26,25 @@
           <cover-view class="paw-cluster__badge">{{item.clusterCount}}</cover-view>
         </cover-view>
 
-        <!-- 街拍照片态：拍立得缩略图定位 + 多图角标 -->
+        <!-- 街拍照片态：拍立得缩略图定位 + 喵爪加载占位 + 多图角标 -->
         <cover-view
           wx:else
           marker-id="{{item.id}}"
           class="photo-pin {{selectedRecordId === item.recordId ? 'is-active' : ''}} {{item.isMine ? 'is-mine' : ''}}"
         >
           <cover-view class="photo-pin__card">
-            <cover-image class="photo-pin__img" src="{{item.thumbUrl}}" />
+            <cover-image
+              wx:if="{{!pinLoadedMap[item.recordId]}}"
+              class="photo-pin__paw-loading"
+              src="{{markerIconPath}}"
+            />
+            <cover-image
+              class="photo-pin__img"
+              src="{{item.thumbUrl}}"
+              data-id="{{item.recordId}}"
+              bindload="onPinImgLoad"
+              binderror="onPinImgLoad"
+            />
             <cover-view wx:if="{{item.photoCount > 1}}" class="photo-pin__multi">{{item.photoCount}}图</cover-view>
             <cover-view wx:if="{{item.isMine}}" class="photo-pin__mine">我拍的</cover-view>
           </cover-view>
@@ -149,7 +160,7 @@
             bindtap="openRecordFromAtlas"
           >
             <view class="snap-card__photo-wrap">
-              <image class="snap-card__photo" src="{{item.thumbUrl}}" mode="aspectFill" />
+              <paw-image class="snap-card__photo" src="{{item.thumbUrl}}" mode="aspectFill" paw-size="md" />
               <view class="snap-card__city">{{item.city}}</view>
               <view wx:if="{{item.photoCount > 1}}" class="snap-card__multi">{{item.photoCount}} 张</view>
               <view class="snap-card__mood">{{item.behaviorLabel}}</view>
@@ -191,7 +202,7 @@
       <view class="rank-podium" wx:if="{{rankPodium.length}}">
         <view wx:if="{{rankPodium[1]}}" class="podium-col podium-col--2">
           <view class="podium-avatar-wrap podium-avatar-wrap--2">
-            <image class="podium-avatar" src="{{rankPodium[1].avatar}}" mode="aspectFill" />
+            <paw-image class="podium-avatar" src="{{rankPodium[1].avatar}}" mode="aspectFill" paw-size="sm" />
             <text class="podium-badge podium-badge--2">2</text>
           </view>
           <text class="podium-name">{{rankPodium[1].name}}</text>
@@ -205,7 +216,7 @@
         <view wx:if="{{rankPodium[0]}}" class="podium-col podium-col--1">
           <text class="podium-crown">👑</text>
           <view class="podium-avatar-wrap podium-avatar-wrap--1">
-            <image class="podium-avatar podium-avatar--1" src="{{rankPodium[0].avatar}}" mode="aspectFill" />
+            <paw-image class="podium-avatar podium-avatar--1" src="{{rankPodium[0].avatar}}" mode="aspectFill" paw-size="sm" />
             <text class="podium-badge podium-badge--1">1</text>
           </view>
           <text class="podium-name podium-name--1">{{rankPodium[0].name}}</text>
@@ -218,7 +229,7 @@
 
         <view wx:if="{{rankPodium[2]}}" class="podium-col podium-col--3">
           <view class="podium-avatar-wrap podium-avatar-wrap--3">
-            <image class="podium-avatar" src="{{rankPodium[2].avatar}}" mode="aspectFill" />
+            <paw-image class="podium-avatar" src="{{rankPodium[2].avatar}}" mode="aspectFill" paw-size="sm" />
             <text class="podium-badge podium-badge--3">3</text>
           </view>
           <text class="podium-name">{{rankPodium[2].name}}</text>
@@ -237,7 +248,7 @@
           class="rank-row {{item.isMe ? 'is-me' : ''}}"
         >
           <text class="rank-row__idx">{{item.rank < 10 ? '0' + item.rank : item.rank}}</text>
-          <image class="rank-row__avatar" src="{{item.avatar}}" mode="aspectFill" />
+          <paw-image class="rank-row__avatar" src="{{item.avatar}}" mode="aspectFill" paw-size="sm" />
           <view class="rank-row__main">
             <view class="rank-row__top">
               <text class="rank-row__name">{{item.name}}</text>
@@ -335,7 +346,7 @@
           bindchange="onDetailSwiperChange"
         >
           <swiper-item wx:for="{{selectedRecord.photos}}" wx:key="*this">
-            <image class="postcard-media__img" src="{{item}}" mode="aspectFill" bindtap="previewRecordMedia" />
+            <paw-image class="postcard-media__img" src="{{item}}" mode="aspectFill" paw-size="lg" lazy-load="{{false}}" bindtap="previewRecordMedia" />
           </swiper-item>
         </swiper>
 
@@ -375,7 +386,7 @@
             data-index="{{index}}"
             bindtap="jumpDetailPhoto"
           >
-            <image class="detail-thumb__img" src="{{item}}" mode="aspectFill" />
+            <paw-image class="detail-thumb__img" src="{{item}}" mode="aspectFill" paw-size="sm" />
             <view wx:if="{{selectedRecord.coverIndex === index}}" class="detail-thumb__pin">标</view>
           </view>
           <view
@@ -409,7 +420,7 @@
 
         <view wx:if="{{selectedRecord.comments && selectedRecord.comments.length}}" class="comment-list">
           <view wx:for="{{selectedRecord.comments}}" wx:key="id" class="comment-item">
-            <image class="comment-item__avatar" src="{{item.authorAvatar}}" mode="aspectFill" />
+            <paw-image class="comment-item__avatar" src="{{item.authorAvatar}}" mode="aspectFill" paw-size="sm" />
             <view class="comment-item__body">
               <view class="comment-item__top">
                 <text class="comment-item__name">{{item.authorName}}</text>

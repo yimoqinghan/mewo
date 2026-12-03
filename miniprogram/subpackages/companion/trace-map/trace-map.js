@@ -502,6 +502,7 @@ Page({
     selectedRecordId: '',
     selectedRecord: null,
     detailSwiperIdx: 0,
+    pinLoadedMap: {},
     // 抽屉 1：喵迹图鉴（与地图联动）
     showAtlasDrawer: false,
     // 抽屉 2：寻喵星探榜
@@ -1150,6 +1151,12 @@ Page({
     this.setData({ selectedRecord: null, selectedRecordId: '', showNicknameEditor: false });
     this.loadRecords();
     this.showToast('已移除这条喵迹');
+  },
+
+  onPinImgLoad(event) {
+    const id = event?.currentTarget?.dataset?.id;
+    if (!id || this.data.pinLoadedMap[id]) return;
+    this.setData({ [`pinLoadedMap.${id}`]: true });
   },
 
   stopTap() {},
