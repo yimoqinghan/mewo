@@ -569,5 +569,6 @@
     </view>
   </view>
 
+  <home-fab bottom="240rpx" />
   <view wx:if="{{toastText}}" class="toast" role="status">{{toastText}}</view>
 </view>

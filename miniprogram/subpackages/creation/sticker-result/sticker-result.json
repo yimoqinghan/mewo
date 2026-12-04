@@ -4,6 +4,7 @@
   "navigationBarTextStyle": "black",
   "usingComponents": {
     "share-sheet": "/components/share-sheet/share-sheet",
-    "paw-image": "/components/paw-image/paw-image"
+    "paw-image": "/components/paw-image/paw-image",
+    "home-fab": "/components/home-fab/home-fab"
   }
 }

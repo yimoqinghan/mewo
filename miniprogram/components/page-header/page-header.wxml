@@ -1,7 +1,11 @@
 <view class="ph-wrap ph-wrap--{{theme}}" style="padding-top: {{navTop}}px;">
   <view class="ph-bar" style="height: {{navHeight}}px;">
     <view class="ph-side ph-side--left">
-      <view wx:if="{{showBack}}" class="ph-back" bindtap="onBack" aria-label="返回">
+      <view wx:if="{{showBack && isRootPage}}" class="ph-home" bindtap="onBack" aria-label="返回首页">
+        <view class="ph-home__icon"></view>
+        <text class="ph-home__text">首页</text>
+      </view>
+      <view wx:elif="{{showBack}}" class="ph-back" bindtap="onBack" aria-label="返回">
         <view class="ph-back__arrow"></view>
       </view>
     </view>

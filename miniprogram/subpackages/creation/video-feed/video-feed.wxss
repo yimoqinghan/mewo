@@ -60,6 +60,20 @@ page {
   filter: drop-shadow(0 2rpx 6rpx rgba(0, 0, 0, 0.36));
 }
 
+.video-feed-navbar-home {
+  height: 54rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1.5rpx solid rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+  font-size: 24rpx;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .video-feed-navbar__spacer {
   width: 140rpx;
 }

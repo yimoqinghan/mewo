@@ -24,31 +24,31 @@
 .orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(52rpx);
+  pointer-events: none;
 }
 
 .orb--sky {
-  top: -110rpx;
-  left: -100rpx;
-  width: 460rpx;
-  height: 460rpx;
-  background: rgba(120, 180, 251, 0.38);
+  top: -160rpx;
+  left: -150rpx;
+  width: 620rpx;
+  height: 620rpx;
+  background: radial-gradient(circle, rgba(120, 180, 251, 0.36) 0%, rgba(120, 180, 251, 0.14) 44%, rgba(120, 180, 251, 0) 72%);
 }
 
 .orb--cream {
-  top: 16%;
-  right: -120rpx;
-  width: 400rpx;
-  height: 400rpx;
-  background: rgba(255, 226, 122, 0.44);
+  top: 10%;
+  right: -180rpx;
+  width: 560rpx;
+  height: 560rpx;
+  background: radial-gradient(circle, rgba(255, 226, 122, 0.42) 0%, rgba(255, 226, 122, 0.16) 44%, rgba(255, 226, 122, 0) 72%);
 }
 
 .orb--pink {
-  bottom: 24%;
-  left: -110rpx;
-  width: 380rpx;
-  height: 380rpx;
-  background: rgba(245, 169, 201, 0.34);
+  bottom: 18%;
+  left: -170rpx;
+  width: 540rpx;
+  height: 540rpx;
+  background: radial-gradient(circle, rgba(245, 169, 201, 0.32) 0%, rgba(245, 169, 201, 0.12) 44%, rgba(245, 169, 201, 0) 72%);
 }
 
 /* 首页轻盈可爱猫脚印装饰（主肉垫 + 4 颗小肉趾） */
@@ -814,7 +814,8 @@
   width: 610rpx;
   height: 620rpx;
   max-height: 98%;
-  filter: drop-shadow(0 18rpx 22rpx rgba(43, 35, 68, 0.14));
+  -webkit-mask-image: radial-gradient(ellipse 96% 96% at 50% 49%, #000 78%, transparent 100%);
+  mask-image: radial-gradient(ellipse 96% 96% at 50% 49%, #000 78%, transparent 100%);
 }
 
 .pure-cat-img--photo {

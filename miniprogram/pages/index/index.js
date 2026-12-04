@@ -1,8 +1,9 @@
 const storage = require('../../utils/storage');
 const api = require('../../services/api');
 const adapter = require('../../utils/adapter');
+const router = require('../../utils/router');
 const sound = require('../../utils/sound');
-const { isLoggedIn, requireLogin } = require('../../utils/auth-guard');
+const { isLoggedIn, requireLogin, openLogin } = require('../../utils/auth-guard');
 const { asset } = require('../../utils/assets');
 const { getActiveCats } = require('../../utils/cat-archive');
 const { decorateCat } = require('../../utils/cat-profile');
@@ -366,8 +367,9 @@ Page({
   },
 
   openMessages() {
-    if (!requireLogin({ toastText: '请先登录后查看消息' })) return;
-    adapter.navigateTo('/subpackages/community/messages/messages').catch(() => {});
+    const url = '/subpackages/community/messages/messages';
+    if (!requireLogin({ toastText: '请先登录后查看消息', redirectUrl: url })) return;
+    router.push(url);
   },
 
   maybeShowPlanetTip() {
@@ -390,25 +392,27 @@ Page({
       clearTimeout(this.planetTipTimer);
       this.setData({ showPlanetTip: false });
     }
-    adapter.navigateTo('/subpackages/community/cat-directory/cat-directory').catch(() => {});
+    router.push('/subpackages/community/cat-directory/cat-directory');
   },
 
   openEncounterMeow() {
-    adapter.navigateTo('/subpackages/companion/trace-map/trace-map').catch(() => {});
+    router.push('/subpackages/companion/trace-map/trace-map');
   },
 
   openFortune() {
-    if (!requireLogin({ toastText: '请先登录后找喵大仙' })) return;
-    adapter.navigateTo('/subpackages/companion/fortune/fortune').catch(() => {});
+    const url = '/subpackages/companion/fortune/fortune';
+    if (!requireLogin({ toastText: '请先登录后找喵大仙', redirectUrl: url })) return;
+    router.push(url);
   },
 
   openCatTranslator() {
-    if (!requireLogin({ toastText: '请先登录后使用猫咪翻译' })) return;
-    adapter.navigateTo('/subpackages/companion/cat-translator/cat-translator').catch(() => {});
+    const url = '/subpackages/companion/cat-translator/cat-translator';
+    if (!requireLogin({ toastText: '请先登录后使用猫咪翻译', redirectUrl: url })) return;
+    router.push(url);
   },
 
   openLogin() {
-    api.openLogin ? api.openLogin() : adapter.navigateTo('/pages/login/login').catch(() => {});
+    openLogin();
   },
 
   onHide() {
@@ -640,23 +644,26 @@ Page({
   },
 
   openCurrentCatProfile() {
-    if (!requireLogin()) return;
     const id = this.data.currentCat?.id;
+    const url = id ? `/subpackages/profile/cat-profile/cat-profile?id=${encodeURIComponent(id)}` : '/subpackages/profile/cat-edit/cat-edit';
+    if (!requireLogin('请先授权登录后查看猫咪档案', { redirectUrl: url })) return;
     if (!id) return this.openAddCat();
-    adapter.navigateTo(`/subpackages/profile/cat-profile/cat-profile?id=${encodeURIComponent(id)}`);
+    router.push(url);
   },
 
   onStatusBadgeTap() {
-    if (!requireLogin()) return;
+    const url = this.data.currentCat ? '/subpackages/companion/calendar/calendar' : '/subpackages/profile/cat-edit/cat-edit';
+    if (!requireLogin('请先授权登录后记录日程', { redirectUrl: url })) return;
     if (!this.data.currentCat) {
       return this.openAddCat();
     }
-    adapter.navigateTo('/subpackages/companion/calendar/calendar');
+    router.push('/subpackages/companion/calendar/calendar');
   },
 
   openAddCat() {
-    if (!requireLogin()) return;
-    adapter.navigateTo('/subpackages/profile/cat-edit/cat-edit');
+    const url = '/subpackages/profile/cat-edit/cat-edit';
+    if (!requireLogin('请先授权登录后添加猫咪', { redirectUrl: url })) return;
+    router.push(url);
   },
 
   toggleMoreMenu() {
@@ -674,9 +681,9 @@ Page({
   },
 
   safeNavigate(url, options = {}) {
-    if (!requireLogin()) return;
     if (!url) return;
-    return adapter.navigateTo(url, options).catch(() => adapter.redirectTo(url).catch(() => {}));
+    if (!requireLogin('请先授权登录后使用', { redirectUrl: url })) return;
+    return router.push(url, options);
   },
 
   onMoreMenuTap(event) {
@@ -937,7 +944,7 @@ Page({
     this.setData({ showShareSheet: false });
     const id = this.data.currentCat?.id;
     if (!id) return;
-    adapter.navigateTo(`/subpackages/companion/cat-card/cat-card?id=${encodeURIComponent(id)}`);
+    router.push(`/subpackages/companion/cat-card/cat-card?id=${encodeURIComponent(id)}`);
   },
 
   goNavHome() {
@@ -945,15 +952,15 @@ Page({
   },
 
   goNavCats() {
-    adapter.reLaunch('/subpackages/profile/cats/cats').catch(() => {});
+    router.push('/subpackages/profile/cats/cats');
   },
 
   goNavWorks() {
-    adapter.reLaunch('/subpackages/creation/works/works').catch(() => {});
+    router.switchPrimary('works');
   },
 
   goNavMine() {
-    adapter.reLaunch('/pages/mine/mine').catch(() => {});
+    router.switchPrimary('mine');
   },
 
   stopTap() {},

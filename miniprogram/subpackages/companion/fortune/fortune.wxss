@@ -24,24 +24,24 @@ page {
 .temple-glow {
   position: absolute;
   border-radius: 50%;
-  filter: blur(68rpx);
+  pointer-events: none;
 }
 
 .temple-glow--amber {
-  top: 20rpx;
+  top: -80rpx;
   left: 50%;
-  width: 560rpx;
-  height: 560rpx;
+  width: 740rpx;
+  height: 740rpx;
   transform: translateX(-50%);
-  background: rgba(255, 214, 70, 0.42);
+  background: radial-gradient(circle, rgba(255, 214, 70, 0.4) 0%, rgba(255, 214, 70, 0.14) 44%, rgba(255, 214, 70, 0) 72%);
 }
 
 .temple-glow--cinnabar {
-  bottom: 100rpx;
-  right: -120rpx;
-  width: 460rpx;
-  height: 460rpx;
-  background: rgba(255, 118, 96, 0.22);
+  bottom: 20rpx;
+  right: -200rpx;
+  width: 640rpx;
+  height: 640rpx;
+  background: radial-gradient(circle, rgba(255, 118, 96, 0.22) 0%, rgba(255, 118, 96, 0.08) 44%, rgba(255, 118, 96, 0) 72%);
 }
 
 .temple-spark {

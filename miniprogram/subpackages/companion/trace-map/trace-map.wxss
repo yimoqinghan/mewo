@@ -850,16 +850,23 @@ page {
 
 .rank-glow {
   position: absolute;
-  width: 340rpx;
-  height: 340rpx;
+  width: 560rpx;
+  height: 560rpx;
   border-radius: 50%;
-  filter: blur(80rpx);
   pointer-events: none;
-  opacity: 0.35;
 }
 
-.rank-glow--cyan { top: -120rpx; left: -80rpx; background: #4bc3ff; }
-.rank-glow--rose { top: -100rpx; right: -80rpx; background: #ff5e9c; }
+.rank-glow--cyan {
+  top: -220rpx;
+  left: -180rpx;
+  background: radial-gradient(circle, rgba(75, 195, 255, 0.34) 0%, rgba(75, 195, 255, 0.12) 42%, rgba(75, 195, 255, 0) 70%);
+}
+
+.rank-glow--rose {
+  top: -200rpx;
+  right: -180rpx;
+  background: radial-gradient(circle, rgba(255, 94, 156, 0.32) 0%, rgba(255, 94, 156, 0.1) 42%, rgba(255, 94, 156, 0) 70%);
+}
 
 .rank-head {
   position: relative;

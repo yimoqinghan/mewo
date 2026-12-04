@@ -1,14 +1,7 @@
-const adapter = require('../../utils/adapter');
 const sound = require('../../utils/sound');
+const router = require('../../utils/router');
 const { requireLogin } = require('../../utils/auth-guard');
 const { asset } = require('../../utils/assets');
-
-const TAB_ROUTES = {
-  home: '/pages/index/index',
-  plaza: '/subpackages/community/plaza/plaza',
-  works: '/subpackages/creation/works/works',
-  mine: '/pages/mine/mine'
-};
 
 Component({
   data: {
@@ -30,17 +23,9 @@ Component({
 
   methods: {
     switchPrimary(key) {
-      if (this.properties.active === key || this._switching) return;
-      const url = TAB_ROUTES[key];
-      if (!url) return;
+      if (this.properties.active === key) return;
       sound.soft();
-      this._switching = true;
-      // 使用 redirectTo 替代 reLaunch，避免销毁整个页面栈导致白屏闪烁
-      adapter.redirectTo(url)
-        .catch(() => adapter.reLaunch(url).catch(() => {}))
-        .finally(() => {
-          this._switching = false;
-        });
+      router.switchPrimary(key);
     },
 
     goHome() {
@@ -48,12 +33,12 @@ Component({
     },
 
     goPlaza() {
-      if (!requireLogin('请先授权登录后逛喵广场')) return;
+      if (!requireLogin('请先授权登录后逛喵广场', { redirectUrl: router.PRIMARY_TABS.plaza })) return;
       this.switchPrimary('plaza');
     },
 
     goWorks() {
-      if (!requireLogin('请先授权登录后查看喵作')) return;
+      if (!requireLogin('请先授权登录后查看喵作', { redirectUrl: router.PRIMARY_TABS.works })) return;
       this.switchPrimary('works');
     },
 
@@ -62,12 +47,15 @@ Component({
     },
 
     goVideo() {
-      if (!requireLogin('请先授权登录后观看喵视频')) return;
+      const videoUrl = '/subpackages/creation/video-feed/video-feed';
+      if (!requireLogin('请先授权登录后观看喵视频', { redirectUrl: videoUrl })) return;
       if (this.properties.active === 'video') return;
-      adapter.navigateTo('/subpackages/creation/video-feed/video-feed', {
+      sound.soft();
+      router.push(videoUrl, {
+        matchPathOnly: true,
         animationType: 'none',
         animationDuration: 0
-      }).catch(() => {});
+      });
     }
   }
 });

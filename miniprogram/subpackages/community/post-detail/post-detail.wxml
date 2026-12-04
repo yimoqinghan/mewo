@@ -1,7 +1,8 @@
 <view class="detail-page">
   <!-- 顶部栏 -->
   <view class="detail-topbar" style="padding-top: {{statusBarHeight + 8}}px;">
-    <view class="detail-back" bindtap="goBack">‹</view>
+    <view wx:if="{{isRootPage}}" class="detail-home" bindtap="goBack" aria-label="返回首页">首页</view>
+    <view wx:else class="detail-back" bindtap="goBack" aria-label="返回">‹</view>
     <view wx:if="{{post}}" class="detail-author">
       <image class="detail-author__avatar" src="{{post.author.avatarUrl || post.cat.avatarUrl || defaultAvatar}}" mode="aspectFill" />
       <text class="detail-author__name">{{post.author.nickname}}</text>

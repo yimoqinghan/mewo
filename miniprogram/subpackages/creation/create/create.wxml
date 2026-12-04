@@ -69,6 +69,29 @@
           <view class="ui-chevron ui-chevron--xs ui-chevron--right selected-tpl-banner__chevron"></view>
         </view>
       </view>
+
+      <!-- 城市漫游专属：选城市 + 随机抽取当地著名景点 -->
+      <view wx:if="{{activeSkill && activeSkill.needsCity}}" class="travel-city-panel">
+        <view class="travel-city-panel__top">
+          <view class="travel-city-panel__label">
+            <text class="travel-city-panel__title">选择旅行城市</text>
+            <text class="travel-city-panel__sub">选定城市后随机打卡当地著名地标</text>
+          </view>
+          <picker mode="region" level="city" value="{{travelRegionValue}}" bindchange="onTravelCityChange">
+            <view class="travel-city-picker">
+              <text>📍 {{travelCity}}</text>
+              <text class="travel-city-picker__arrow">▾</text>
+            </view>
+          </picker>
+        </view>
+        <view class="travel-spot-row">
+          <view class="travel-spot-row__left">
+            <text class="travel-spot-row__tag">🎲 随机地标</text>
+            <text class="travel-spot-row__name">{{travelCity}} · {{travelLandmark.name}}</text>
+          </view>
+          <view class="travel-spot-row__reroll" bindtap="rerollTravelLandmark">换一个</view>
+        </view>
+      </view>
     </view>
 
     <view wx:if="{{creatorMode === 'custom'}}" class="model-card card">

@@ -189,6 +189,7 @@ const listCommunityPosts = (params = {}) => {
   if (params.catId) qs.push(`catId=${encodeURIComponent(params.catId)}`);
   if (params.postType) qs.push(`postType=${encodeURIComponent(params.postType)}`);
   if (params.goodieCategory) qs.push(`goodieCategory=${encodeURIComponent(params.goodieCategory)}`);
+  if (params.seed) qs.push(`seed=${encodeURIComponent(params.seed)}`);
   if (params.limit) qs.push(`limit=${encodeURIComponent(params.limit)}`);
   if (params.offset) qs.push(`offset=${encodeURIComponent(params.offset)}`);
   return http.request({
@@ -1018,7 +1019,11 @@ remoteApi.syncCats = async function () {
 remoteApi.normalizeCat=normalizeCat;
 remoteApi.isLoggedIn=()=>http.hasSession() && Boolean(storage.getUser() && storage.getUser().id);
 remoteApi.isLoginError=e=>['LOGIN_REQUIRED','PHONE_REQUIRED','UNAUTHORIZED'].includes(e.code);
-remoteApi.openLogin=()=>adapter.navigateTo('/pages/login/login');
+remoteApi.openLogin=(redirectUrl='')=>{
+  const clean = String(redirectUrl || '').trim();
+  const query = clean ? `?redirect=${encodeURIComponent(clean)}` : '';
+  return adapter.navigateTo(`/pages/login/login${query}`).catch(() => adapter.redirectTo(`/pages/login/login${query}`).catch(() => {}));
+};
 function extractUrlFilename(rawUrl) {
   const clean = String(rawUrl || '').split('?')[0];
   const parts = clean.split('/');

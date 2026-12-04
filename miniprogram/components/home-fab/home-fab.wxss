@@ -1,0 +1,66 @@
+.home-fab {
+  position: fixed;
+  left: 24rpx;
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+  height: 68rpx;
+  padding: 0 24rpx 0 20rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5rpx solid rgba(31, 36, 56, 0.1);
+  box-shadow: 0 10rpx 28rpx rgba(31, 36, 56, 0.16);
+  box-sizing: border-box;
+}
+
+.home-fab:active {
+  transform: scale(0.96);
+  opacity: 0.82;
+}
+
+.home-fab__icon {
+  position: relative;
+  width: 22rpx;
+  height: 18rpx;
+  margin-top: 6rpx;
+  border-left: 3.5rpx solid #1f2438;
+  border-right: 3.5rpx solid #1f2438;
+  border-bottom: 3.5rpx solid #1f2438;
+  border-radius: 0 0 4rpx 4rpx;
+  box-sizing: border-box;
+}
+
+.home-fab__icon::before {
+  content: '';
+  position: absolute;
+  top: -11rpx;
+  left: -5rpx;
+  width: 18rpx;
+  height: 18rpx;
+  border-top: 3.5rpx solid #1f2438;
+  border-left: 3.5rpx solid #1f2438;
+  transform: rotate(45deg);
+  box-sizing: border-box;
+}
+
+.home-fab__text {
+  color: #1f2438;
+  font-size: 24rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.home-fab--dark {
+  background: rgba(18, 22, 38, 0.72);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.home-fab--dark .home-fab__icon,
+.home-fab--dark .home-fab__icon::before {
+  border-color: #ffffff;
+}
+
+.home-fab--dark .home-fab__text {
+  color: #ffffff;
+}

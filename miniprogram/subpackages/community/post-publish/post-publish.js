@@ -1,6 +1,8 @@
 const adapter = require('../../../utils/adapter');
 const storage = require('../../../utils/storage');
 const api = require('../../../services/api');
+const listCache = require('../../../utils/list-cache');
+const router = require('../../../utils/router');
 const { asset } = require('../../../utils/assets');
 
 const QUICK_TAGS = ['晒出我的萌宠', 'AI喵作', '求组CP', '干饭搭子', '今日份可爱', '喵星人日常'];
@@ -278,9 +280,10 @@ Page({
         imageAssetIds: this.data.images.map((i) => i.assetId),
         coverAspectRatio
       });
+      listCache.markDirty('plaza:');
       adapter.showToast('发布成功！已展示到喵广场', 'success');
       setTimeout(() => {
-        adapter.navigateBack().catch(() => adapter.redirectTo('/subpackages/community/plaza/plaza'));
+        router.backOrHome({ fallbackUrl: router.PRIMARY_TABS.plaza });
       }, 650);
     } catch (error) {
       adapter.showToast(error?.message || '发布失败，请稍后重试');

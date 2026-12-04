@@ -1,4 +1,5 @@
 const adapter = require('../../utils/adapter');
+const router = require('../../utils/router');
 
 Component({
   properties: {
@@ -11,11 +12,13 @@ Component({
 
   data: {
     navTop: 48,
-    navHeight: 36
+    navHeight: 36,
+    isRootPage: false
   },
 
   lifetimes: {
     attached() {
+      this.syncRootState();
       try {
         const info = adapter.getSystemInfoSync() || {};
         const statusBarHeight = Number(info.statusBarHeight) || 44;
@@ -39,11 +42,24 @@ Component({
     }
   },
 
+  pageLifetimes: {
+    show() {
+      this.syncRootState();
+    }
+  },
+
   methods: {
+    syncRootState() {
+      const isRootPage = router.isRootPage();
+      if (isRootPage !== this.data.isRootPage) {
+        this.setData({ isRootPage });
+      }
+    },
+
     onBack() {
       this.triggerEvent('back');
       if (this.properties.customBack) return;
-      adapter.navigateBack().catch(() => adapter.reLaunch('/pages/index/index'));
+      router.backOrHome();
     }
   }
 });

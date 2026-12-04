@@ -1,6 +1,8 @@
 const adapter = require('../../../utils/adapter');
 const api = require('../../../services/api');
 const listCache = require('../../../utils/list-cache');
+const router = require('../../../utils/router');
+const { requireLogin, openLogin } = require('../../../utils/auth-guard');
 const sound = require('../../../utils/sound');
 const { asset } = require('../../../utils/assets');
 
@@ -125,7 +127,7 @@ Page({
   },
 
   onShow() {
-    if (this._shouldRefreshOnShow) {
+    if (this._shouldRefreshOnShow || listCache.consumeDirty('plaza:')) {
       this._shouldRefreshOnShow = false;
       listCache.invalidatePrefix('plaza:');
       this.loadFeed(true, { force: true });
@@ -214,6 +216,9 @@ Page({
     }
 
     if (reset) {
+      if (force || !this._feedSeed) {
+        this._feedSeed = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      }
       this.setData({ loading: true, requiresLogin: false });
     } else {
       this.setData({ loadingMore: true });
@@ -225,6 +230,7 @@ Page({
         tab: this.data.activeTab,
         goodieCategory: this.data.activeTab === 'goodie' ? this.data.activeGoodieCategory : '',
         q: this.data.searchQuery,
+        seed: this._feedSeed || '',
         limit: 12,
         offset
       });
@@ -339,18 +345,14 @@ Page({
     if (!id) return;
     sound.tap();
     this._shouldRefreshOnShow = true;
-    adapter.navigateTo(`/subpackages/community/post-detail/post-detail?id=${encodeURIComponent(id)}`);
+    router.push(`/subpackages/community/post-detail/post-detail?id=${encodeURIComponent(id)}`);
   },
 
   async onToggleLike(event) {
     const id = event.currentTarget.dataset.id;
     if (!id) return;
     sound.pop();
-    if (!api.isLoggedIn || !api.isLoggedIn()) {
-      adapter.showToast('请先登录后点赞');
-      api.openLogin && api.openLogin();
-      return;
-    }
+    if (!requireLogin('请先登录后点赞')) return;
     try {
       const res = await api.toggleCommunityLike(id);
       const items = this.data.items.map((item) => (
@@ -366,42 +368,36 @@ Page({
   },
 
   openPublish() {
-    if (!api.isLoggedIn || !api.isLoggedIn()) {
-      adapter.showToast('请先登录后发布作品');
-      api.openLogin && api.openLogin();
-      return;
-    }
-    this._shouldRefreshOnShow = true;
     const modeQuery = this.data.activeTab === 'goodie' ? '?mode=goodie' : '';
-    adapter.navigateTo(`/subpackages/community/post-publish/post-publish${modeQuery}`);
+    const targetUrl = `/subpackages/community/post-publish/post-publish${modeQuery}`;
+    if (!requireLogin('请先登录后发布作品', { redirectUrl: targetUrl })) return;
+    this._shouldRefreshOnShow = true;
+    router.push(targetUrl);
   },
 
   openBonds() {
-    if (!api.isLoggedIn || !api.isLoggedIn()) {
-      adapter.showToast('请先登录查看猫咪亲密关系');
-      api.openLogin && api.openLogin();
-      return;
-    }
-    adapter.navigateTo('/subpackages/community/bonds/bonds');
+    const targetUrl = '/subpackages/community/bonds/bonds';
+    if (!requireLogin('请先登录查看猫咪亲密关系', { redirectUrl: targetUrl })) return;
+    router.push(targetUrl);
   },
 
   openDirectory() {
-    adapter.navigateTo('/subpackages/community/cat-directory/cat-directory');
+    router.push('/subpackages/community/cat-directory/cat-directory');
   },
 
   openNotices() {
-    adapter.navigateTo('/subpackages/community/notices/notices');
+    router.push('/subpackages/community/notices/notices');
   },
 
   openAdoption() {
-    adapter.navigateTo('/subpackages/companion/adoption/adoption');
+    router.push('/subpackages/companion/adoption/adoption');
   },
 
   openLogin() {
-    api.openLogin ? api.openLogin() : adapter.navigateTo('/pages/login/login');
+    openLogin();
   },
 
   goBack() {
-    adapter.navigateBack().catch(() => adapter.reLaunch('/pages/index/index'));
+    router.backOrHome();
   }
 });

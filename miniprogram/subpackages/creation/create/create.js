@@ -4,6 +4,7 @@ const adapter = require('../../../utils/adapter');
 const { promptQuotaApply } = require('../../../utils/quota-guide');
 const { asset } = require('../../../utils/assets');
 const { CREATOR_STYLES, getEnabledStyleIds, withEnabled } = require('../utils/creator-styles');
+const { normalizeCityName, normalizePickedCity, pickRandomLandmark, buildCityTravelPrompt } = require('../utils/city-landmarks');
 const SELECTED_STYLE_KEY = 'ym_selected_creator_style';
 const SELECTED_STYLE_STATE_KEY = 'selected_creator_style';
 
@@ -32,6 +33,7 @@ Page({
     photoPath: '', prompt: '', professionalPrompt: '', creatorMode: 'template', showAdvanced: false,
     aspectRatios: ASPECT_RATIOS, selectedAspectRatio: '1:1', activeAspectRatio: ASPECT_RATIOS[0], showRatioSheet: false, negativePrompt: '',
     skills: withEnabled(), enabledSkillIds: CREATOR_STYLES.map((item) => item.id), activeSkillId: 'sticker-pop', activeSkill: withEnabled()[0] || null,
+    travelCity: '西安', travelRegionValue: ['陕西省', '西安市'], travelLandmark: pickRandomLandmark('西安'),
     imageModels: [], selectedImageModel: '', phase: 'idle', statusText: '', progressStage: '创作准备中', progressHint: '先准备参考图，随后会进入模型创作。', progress: 0, error: '', remaining: null, dailyLimit: 3,
     loggedIn: false, isVip: false, quotaExhausted: false, showPaywall: false, recordingField: '', voiceBusy: false,
     assets: { cloudSoft: asset('design-webp/cloud-soft.webp'), menuCat: asset('design-webp/cat-menu-perched.webp'), catRunLoading: asset('design/cat-run-loading.gif'), homeCat: asset('design-webp/cat-home.webp'), cameraIcon: asset('design-webp/ui/camera-icon-generated.webp'), albumIcon: asset('design-webp/ui/album-icon-generated.webp') }
@@ -49,9 +51,10 @@ Page({
     const savedSkillId = requestedSkillId || getSelectedStyle() || 'sticker-pop';
     const activeSkill = findSkill(skills, savedSkillId);
     const activeSkillId = activeSkill ? activeSkill.id : 'sticker-pop';
+    const profileCity = normalizeCityName(storage.getUserProfile?.()?.city) || '西安';
     this.visible = true;
     this.epoch = 0;
-    this.setData({ photoPath: storage.takePhotoDraft(), prompt: '', professionalPrompt: '', creatorMode: 'template', showAdvanced: false, selectedAspectRatio: '1:1', negativePrompt: '', enabledSkillIds: selectedSkillIds, skills, activeSkillId, activeSkill, phase: 'idle', error: '', showPaywall: false });
+    this.setData({ photoPath: storage.takePhotoDraft(), prompt: '', professionalPrompt: '', creatorMode: 'template', showAdvanced: false, selectedAspectRatio: '1:1', negativePrompt: '', enabledSkillIds: selectedSkillIds, skills, activeSkillId, activeSkill, travelCity: profileCity, travelLandmark: pickRandomLandmark(profileCity), phase: 'idle', error: '', showPaywall: false });
   },
 
   async onShow() {
@@ -164,6 +167,26 @@ Page({
     adapter.navigateTo(`/subpackages/creation/style-templates/style-templates?active=${encodeURIComponent(this.data.activeSkillId || '')}`);
   },
 
+  onTravelCityChange(event) {
+    if (this.data.phase !== 'idle') return;
+    const val = event?.detail?.value || [];
+    const city = normalizePickedCity(val);
+    const landmark = pickRandomLandmark(city);
+    this.setData({
+      travelRegionValue: val,
+      travelCity: city,
+      travelLandmark: landmark,
+      error: ''
+    });
+  },
+
+  rerollTravelLandmark() {
+    if (this.data.phase !== 'idle') return;
+    const city = this.data.travelCity || '西安';
+    const next = pickRandomLandmark(city, this.data.travelLandmark?.name || '');
+    this.setData({ travelLandmark: next, error: '' });
+  },
+
   async choosePhoto(event) {
     if (this.data.phase !== 'idle') return;
     const source = event.currentTarget.dataset.source || 'album';
@@ -185,9 +208,17 @@ Page({
     if (!this.data.loggedIn) return this.login();
     if (!this.data.isVip && this.data.remaining === 0) return this.setData({ showPaywall: true, quotaExhausted: true });
     const activeSkill = this.data.skills.find((item) => item.id === this.data.activeSkillId);
-    const prompt = this.data.creatorMode === 'template'
+    let prompt = this.data.creatorMode === 'template'
       ? (activeSkill?.promptText || activeSkill?.prompt || '')
       : this.data.prompt.trim();
+    let skillPrompt = this.data.creatorMode === 'template' ? (activeSkill?.prompt || '') : '';
+    if (this.data.creatorMode === 'template' && activeSkill?.needsCity) {
+      const city = this.data.travelCity || '西安';
+      const landmark = this.data.travelLandmark || pickRandomLandmark(city);
+      const built = buildCityTravelPrompt(city, landmark);
+      prompt = built.promptText;
+      skillPrompt = built.skillPrompt;
+    }
     if (!prompt) return this.setData({ error: '先描述一下你想生成的画面吧。' });
     this.submitting = true;
     this.setData({ phase: 'uploading', error: '', statusText: '正在准备你的创作…', progressStage: '正在准备素材', progressHint: '先完成参考图准备，再交给 AI 创作。', progress: 5 });
@@ -195,7 +226,7 @@ Page({
       await api.ensureLogin();
       let assetIds = [];
       if (this.data.photoPath) { this.setData({ statusText: '正在上传参考图…', progressStage: '正在上传参考图', progressHint: '图片只用于这次创作，上传完成后马上开始生成。', progress: 10 }); assetIds = [await api.uploadImage(this.data.photoPath)]; }
-      const options = { mode: 'ai', prompt, professionalPrompt: this.data.creatorMode === 'custom' ? this.data.professionalPrompt.trim() : '', aspectRatio: this.data.selectedAspectRatio, skillId: this.data.creatorMode === 'template' ? (activeSkill?.id || '') : '', skillPrompt: this.data.creatorMode === 'template' ? (activeSkill?.prompt || '') : '' };
+      const options = { mode: 'ai', prompt, professionalPrompt: this.data.creatorMode === 'custom' ? this.data.professionalPrompt.trim() : '', aspectRatio: this.data.selectedAspectRatio, skillId: this.data.creatorMode === 'template' ? (activeSkill?.id || '') : '', skillPrompt };
       if (this.data.selectedImageModel) options.model = this.data.selectedImageModel;
       if (this.data.creatorMode === 'custom' && this.data.negativePrompt.trim()) options.negativePrompt = this.data.negativePrompt.trim();
       const task = await api.createGeneration({ templateKey: 'ai-image', catIds: [], assetIds, requestKey: `ai-image-${Date.now()}-${Math.random().toString(36).slice(2)}`, options });

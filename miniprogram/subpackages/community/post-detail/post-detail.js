@@ -1,6 +1,8 @@
 const adapter = require('../../../utils/adapter');
 const storage = require('../../../utils/storage');
 const api = require('../../../services/api');
+const listCache = require('../../../utils/list-cache');
+const router = require('../../../utils/router');
 const { asset } = require('../../../utils/assets');
 
 const RELATION_TYPES = [
@@ -28,6 +30,7 @@ Page({
     defaultAvatar: asset('design-webp/cat-home.webp'),
     statusBarHeight: 44,
     isIOS: false,
+    isRootPage: false,
     showShareSheet: false,
     // 亲密关系绑定弹窗状态
     showBondModal: false,
@@ -47,7 +50,8 @@ Page({
     this.setData({
       postId: options.id || '',
       statusBarHeight: sys.statusBarHeight || 44,
-      isIOS
+      isIOS,
+      isRootPage: router.isRootPage()
     });
     adapter.setNavigationBarColor({ frontColor: '#20243C', backgroundColor: '#FFFFFF' }).catch(() => {});
     this.loadDetail();
@@ -185,8 +189,9 @@ Page({
     if (!modal?.confirm) return;
     try {
       await api.deleteCommunityPost(this.data.postId);
+      listCache.markDirty('plaza:');
       adapter.showToast('已删除');
-      setTimeout(() => adapter.navigateBack(), 450);
+      setTimeout(() => router.backOrHome({ fallbackUrl: router.PRIMARY_TABS.plaza }), 450);
     } catch (error) {
       adapter.showToast(error?.message || '删除失败');
     }
@@ -296,6 +301,6 @@ Page({
   noop() {},
 
   goBack() {
-    adapter.navigateBack().catch(() => adapter.redirectTo('/subpackages/community/plaza/plaza'));
+    router.backOrHome();
   }
 });

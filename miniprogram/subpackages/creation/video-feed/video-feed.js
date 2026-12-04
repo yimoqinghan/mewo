@@ -1,5 +1,6 @@
 const adapter = require('../../../utils/adapter');
 const api = require('../../../services/api');
+const router = require('../../../utils/router');
 const { asset } = require('../../../utils/assets');
 const { getSpecialSkills } = require('../services/special-creations');
 
@@ -26,6 +27,7 @@ function normalizeVideo(item, source = 'work') {
 Page({
   data: {
     statusBarHeight: 44,
+    isRootPage: false,
     activeTab: 'meow',
     videos: [],
     currentIndex: 0,
@@ -58,7 +60,7 @@ Page({
     }
     adapter.showShareMenu().catch(() => {});
     adapter.setNavigationBarColor({ frontColor: '#ffffff', backgroundColor: '#11131e' }).catch(() => {});
-    this.setData({ startWorkId: options?.workId || '' });
+    this.setData({ startWorkId: options?.workId || '', isRootPage: router.isRootPage() });
     this.loadVideos();
   },
 
@@ -150,7 +152,7 @@ Page({
   },
 
   openCreateSame() {
-    adapter.navigateTo('/subpackages/creation/special-create/special-create?type=gif&video=1');
+    router.push('/subpackages/creation/special-create/special-create?type=gif&video=1');
   },
 
   onPlayerTap(event) {
@@ -280,7 +282,7 @@ Page({
 
   back() {
     this.stopVideo(this.data.currentIndex);
-    adapter.navigateBack({ animationType: 'none', animationDuration: 0 }).catch(() => adapter.reLaunch('/pages/index/index'));
+    router.backOrHome({ animationType: 'none', animationDuration: 0 });
   },
 
   onHide() { this.stopVideo(this.data.currentIndex); },

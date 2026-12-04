@@ -127,6 +127,25 @@ async function hydratePosts(rows, viewerUserId = null, { preview = false } = {})
   });
 }
 
+/**
+ * 同一页内按作者打散：避免同一位铲屎官的多条帖子在瀑布流里紧挨刷屏。
+ * 仅微调本页内部顺序，不影响跨页 offset 的确定性（零重复、零漏帖）。
+ */
+function diversifyByAuthor(rows = []) {
+  if (rows.length <= 2) return rows;
+  const pool = [...rows];
+  const result = [];
+  while (pool.length) {
+    const prevAuthor = result[result.length - 1]?.user_id;
+    const prev2Author = result[result.length - 2]?.user_id;
+    let pickIdx = pool.findIndex((r) => r.user_id !== prevAuthor && r.user_id !== prev2Author);
+    if (pickIdx < 0) pickIdx = pool.findIndex((r) => r.user_id !== prevAuthor);
+    if (pickIdx < 0) pickIdx = 0;
+    result.push(pool.splice(pickIdx, 1)[0]);
+  }
+  return result;
+}
+
 export default async function communityRoutes(app) {
   /** 社区广场瀑布流列表 */
   app.get('/posts', async (request) => {
@@ -136,6 +155,7 @@ export default async function communityRoutes(app) {
     const catIdFilter = String(request.query.catId || '').trim();
     const postTypeFilter = String(request.query.postType || '').trim();
     const goodieCategory = String(request.query.goodieCategory || '').trim();
+    const rawSeed = String(request.query.seed || '').trim().slice(0, 48);
     const limit = Math.min(Math.max(Number(request.query.limit) || 20, 1), 40);
     const offset = Math.max(Number(request.query.offset) || 0, 0);
 
@@ -147,13 +167,13 @@ export default async function communityRoutes(app) {
     const params = [];
     const where = [`p.status = 'published'`];
     let joinExtra = '';
-    let orderBy = '(p.like_count + p.comment_count) desc, p.like_count desc, p.comment_count desc, p.created_at desc';
+    const useSmartRank = (tab === 'recommend' || tab === 'goodie') && !catIdFilter;
+    let orderBy = 'p.created_at desc';
 
     if (tab === 'latest') {
       orderBy = 'p.created_at desc';
     } else if (tab === 'goodie') {
       where.push(`p.post_type = 'goodie'`);
-      orderBy = '(p.like_count + p.comment_count) desc, p.created_at desc';
     } else if (tab === 'following') {
       params.push(viewer.id);
       joinExtra = `join user_follow uf on uf.followee_id = p.user_id and uf.follower_id = $${params.length}`;
@@ -194,6 +214,65 @@ export default async function communityRoutes(app) {
       where.push(`(p.title ilike $${idx} or p.content ilike $${idx} or c.name ilike $${idx} or u.display_name ilike $${idx} or coalesce(p.goodie_meta->>'name', '') ilike $${idx})`);
     }
 
+    if (useSmartRank) {
+      // 4 层混合推荐排序：时间重力衰减 + 新帖冷启动流量池 + 会话种子扰动 + 轻个性化（同城加权/已赞降权/本人刚发必见）
+      const halfHourBucket = Math.floor(Date.now() / (30 * 60 * 1000));
+      const rankSeed = rawSeed || `${viewer?.id || 'guest'}:${halfHourBucket}`;
+      params.push(rankSeed);
+      const seedIdx = params.length;
+      params.push(viewer?.id || null);
+      const viewerIdx = params.length;
+      const viewerCity = String(viewer?.city || '').trim().replace(/市$/, '');
+      params.push(viewerCity);
+      const cityIdx = params.length;
+
+      orderBy = `
+        (
+          case
+            when $${viewerIdx}::uuid is not null
+                 and p.user_id = $${viewerIdx}::uuid
+                 and p.created_at >= now() - interval '10 minutes'
+            then 100.0
+            else 0.0
+          end
+          +
+          (
+            (
+              1.0
+              + p.like_count * 2.0
+              + p.comment_count * 3.0
+              + p.favorite_count * 4.0
+              + case
+                  when p.created_at >= now() - interval '3 hours' then 20.0
+                  when p.created_at >= now() - interval '24 hours' then 10.0
+                  when p.created_at >= now() - interval '72 hours' then 4.0
+                  else 0.0
+                end
+            )
+            / power(greatest(0.0, extract(epoch from (now() - p.created_at)) / 3600.0) + 2.0, 1.35)
+          )
+          * (0.78 + ((abs(hashtext(p.id::text || $${seedIdx}::text)) % 47) / 100.0))
+          * case
+              when $${cityIdx}::text <> ''
+                   and regexp_replace(trim(coalesce(u.city, '')), '市$', '') = $${cityIdx}::text
+              then 1.15
+              else 1.0
+            end
+          * case
+              when $${viewerIdx}::uuid is not null
+                   and p.created_at < now() - interval '6 hours'
+                   and exists (
+                     select 1 from community_post_like vl
+                     where vl.post_id = p.id and vl.user_id = $${viewerIdx}::uuid
+                   )
+              then 0.68
+              else 1.0
+            end
+        ) desc,
+        p.created_at desc
+      `;
+    }
+
     params.push(limit + 1);
     const limitIdx = params.length;
     params.push(offset);
@@ -221,7 +300,8 @@ export default async function communityRoutes(app) {
 
     const res = await query(sql, params);
     const hasMore = res.rows.length > limit;
-    const sliced = hasMore ? res.rows.slice(0, limit) : res.rows;
+    const rawSliced = hasMore ? res.rows.slice(0, limit) : res.rows;
+    const sliced = useSmartRank ? diversifyByAuthor(rawSliced) : rawSliced;
     const items = await hydratePosts(sliced, viewer?.id || null, { preview: true });
 
     return ok({ items, hasMore, requiresLogin: false });

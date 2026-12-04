@@ -5,6 +5,7 @@
   "backgroundColor": "#F8F7FB",
   "enablePullDownRefresh": false,
   "usingComponents": {
-    "paw-image": "/components/paw-image/paw-image"
+    "paw-image": "/components/paw-image/paw-image",
+    "home-fab": "/components/home-fab/home-fab"
   }
 }

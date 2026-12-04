@@ -1,5 +1,7 @@
 const api = require('../../services/api');
 const adapter = require('../../utils/adapter');
+const router = require('../../utils/router');
+const { setPendingRedirect, consumePendingRedirect, clearPendingRedirect } = require('../../utils/auth-guard');
 const storage = require('../../utils/storage');
 const { asset } = require('../../utils/assets');
 
@@ -24,7 +26,14 @@ Page({
     }
   },
 
-  onLoad() {
+  onLoad(options = {}) {
+    if (options && options.redirect) {
+      try {
+        setPendingRedirect(decodeURIComponent(options.redirect));
+      } catch (e) {
+        setPendingRedirect(options.redirect);
+      }
+    }
     const lastAccount = storage.getLastLoginAccount ? storage.getLastLoginAccount() : null;
     const savedName = String(lastAccount?.nickname || '').trim();
     const rawAvatar = String(lastAccount?.avatarUrl || '').trim();
@@ -204,10 +213,20 @@ Page({
   },
 
   async finishLogin() {
-    await adapter.navigateBack().catch(() => adapter.reLaunch('/pages/index/index'));
+    const redirectUrl = consumePendingRedirect();
+    if (redirectUrl) {
+      if (router.isPrimaryRoute(redirectUrl)) {
+        await router.switchPrimary(redirectUrl);
+        return;
+      }
+      await router.replace(redirectUrl);
+      return;
+    }
+    await router.backOrHome();
   },
 
   back() {
-    adapter.navigateBack().catch(() => adapter.reLaunch('/pages/index/index'));
+    clearPendingRedirect();
+    router.backOrHome();
   }
 });

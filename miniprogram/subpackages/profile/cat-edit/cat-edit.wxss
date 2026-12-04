@@ -108,24 +108,23 @@
 .mag-loading__glow {
   position: absolute;
   border-radius: 50%;
-  filter: blur(52rpx);
   pointer-events: none;
 }
 
 .mag-loading__glow--sky {
-  top: -80rpx;
-  left: -80rpx;
-  width: 360rpx;
-  height: 360rpx;
-  background: rgba(120, 180, 251, 0.42);
+  top: -150rpx;
+  left: -150rpx;
+  width: 520rpx;
+  height: 520rpx;
+  background: radial-gradient(circle, rgba(120, 180, 251, 0.38) 0%, rgba(120, 180, 251, 0.14) 44%, rgba(120, 180, 251, 0) 72%);
 }
 
 .mag-loading__glow--pink {
-  right: -90rpx;
-  bottom: 18%;
-  width: 360rpx;
-  height: 360rpx;
-  background: rgba(245, 169, 201, 0.42);
+  right: -160rpx;
+  bottom: 10%;
+  width: 520rpx;
+  height: 520rpx;
+  background: radial-gradient(circle, rgba(245, 169, 201, 0.38) 0%, rgba(245, 169, 201, 0.14) 44%, rgba(245, 169, 201, 0) 72%);
 }
 
 .mag-loading__watermark {
@@ -512,24 +511,23 @@
 .welcome-poster__glow {
   position: absolute;
   border-radius: 50%;
-  filter: blur(56rpx);
   pointer-events: none;
 }
 
 .welcome-poster__glow--warm {
-  top: -100rpx;
-  right: -80rpx;
-  width: 440rpx;
-  height: 440rpx;
-  background: rgba(255, 226, 122, 0.82);
+  top: -180rpx;
+  right: -160rpx;
+  width: 620rpx;
+  height: 620rpx;
+  background: radial-gradient(circle, rgba(255, 226, 122, 0.68) 0%, rgba(255, 226, 122, 0.24) 44%, rgba(255, 226, 122, 0) 72%);
 }
 
 .welcome-poster__glow--pink {
-  bottom: 14%;
-  left: -120rpx;
-  width: 440rpx;
-  height: 440rpx;
-  background: rgba(245, 169, 201, 0.56);
+  bottom: 6%;
+  left: -200rpx;
+  width: 620rpx;
+  height: 620rpx;
+  background: radial-gradient(circle, rgba(245, 169, 201, 0.48) 0%, rgba(245, 169, 201, 0.16) 44%, rgba(245, 169, 201, 0) 72%);
 }
 
 .welcome-poster__watermark {

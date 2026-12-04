@@ -1,0 +1,4 @@
+<view wx:if="{{visible}}" class="home-fab home-fab--{{theme}}" style="bottom: calc(env(safe-area-inset-bottom) + {{bottom}});" bindtap="goHome" aria-label="返回首页">
+  <view class="home-fab__icon"></view>
+  <text class="home-fab__text">回首页</text>
+</view>

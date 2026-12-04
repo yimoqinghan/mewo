@@ -1,5 +1,6 @@
 const adapter = require('../../../utils/adapter');
 const api = require('../../../services/api');
+const router = require('../../../utils/router');
 const { asset } = require('../../../utils/assets');
 
 Page({
@@ -143,7 +144,7 @@ Page({
     const postId = event.currentTarget.dataset.id;
     if (!postId) return;
     this.setData({ activeCardBond: null });
-    adapter.navigateTo(`/subpackages/community/post-detail/post-detail?id=${encodeURIComponent(postId)}`);
+    router.push(`/subpackages/community/post-detail/post-detail?id=${encodeURIComponent(postId)}`);
   },
 
   async onDissolve(event) {
@@ -168,11 +169,11 @@ Page({
   },
 
   goDirectory() {
-    adapter.navigateTo('/subpackages/community/cat-directory/cat-directory');
+    router.push('/subpackages/community/cat-directory/cat-directory');
   },
 
   goPlaza() {
-    adapter.navigateTo('/subpackages/community/plaza/plaza');
+    router.switchPrimary('plaza');
   },
 
   previewPartnerLifePhoto(event) {
@@ -186,9 +187,9 @@ Page({
   openPartnerAlbum() {
     const cat = this.data.activeCardBond?.partnerCat;
     if (!cat || !cat.id) return;
-    adapter.navigateTo(
+    router.push(
       `/subpackages/companion/cat-album/cat-album?catId=${encodeURIComponent(cat.id)}&catName=${encodeURIComponent(cat.name || '')}`
-    ).catch(() => {});
+    );
   },
 
   noop() {}

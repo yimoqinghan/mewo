@@ -336,3 +336,105 @@
   z-index: 3;
   transform: scale(0.84);
 }
+
+/* ==================== 城市漫游 Skill 目的地与随机景点面板 ==================== */
+.travel-city-panel {
+  margin-top: 18rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 22rpx;
+  background: linear-gradient(180deg, #f8fbff 0%, #f2f6ff 100%);
+  border: 2rpx solid #dde6fa;
+}
+
+.travel-city-panel__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
+}
+
+.travel-city-panel__title {
+  display: block;
+  color: #1f2540;
+  font-size: 25rpx;
+  font-weight: 800;
+}
+
+.travel-city-panel__sub {
+  display: block;
+  margin-top: 4rpx;
+  color: #7c85a1;
+  font-size: 20rpx;
+}
+
+.travel-city-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  height: 60rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  background: #1f2540;
+  color: #ffe27a;
+  font-size: 23rpx;
+  font-weight: 800;
+  box-shadow: 0 8rpx 18rpx rgba(31, 37, 64, 0.16);
+}
+
+.travel-city-picker__arrow {
+  font-size: 18rpx;
+  opacity: 0.78;
+}
+
+.travel-spot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 16rpx;
+  padding: 14rpx 16rpx;
+  border-radius: 16rpx;
+  background: #ffffff;
+  border: 1rpx solid #e4eaf8;
+}
+
+.travel-spot-row__left {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.travel-spot-row__tag {
+  flex-shrink: 0;
+  padding: 4rpx 12rpx;
+  border-radius: 999rpx;
+  background: #fff4d6;
+  color: #966410;
+  font-size: 19rpx;
+  font-weight: 800;
+}
+
+.travel-spot-row__name {
+  flex: 1;
+  min-width: 0;
+  color: #252b46;
+  font-size: 23rpx;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.travel-spot-row__reroll {
+  flex-shrink: 0;
+  height: 48rpx;
+  line-height: 48rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  background: #eef3ff;
+  color: #3659b8;
+  font-size: 21rpx;
+  font-weight: 800;
+}

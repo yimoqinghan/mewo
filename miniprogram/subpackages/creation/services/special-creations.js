@@ -1,7 +1,7 @@
 const { asset } = require('../../../utils/assets');
 
 const GIF_SKILLS = [
-  { id: 'birthday-party', name: '生日派对', desc: '戴皇冠吹蜡烛 · 漫天礼花循环', example: asset('special-examples/gif-birthday-party-v2.webp'), prompt: '猫咪佩戴一顶精巧的迷你鎏金小皇冠，坐在精致奶油生日小蛋糕前：先好奇凑近微微摇曳的温暖烛光，随后开心抬头、双爪轻挥庆祝，周围缓缓飘落香槟金与糖果色彩带纸屑；全程严格保持参考图猫咪毛色与五官稳定，不让猫咪真的触碰火苗，首尾帧自然柔和循环' },
+  { id: 'birthday-party', name: '生日派对', desc: '戴皇冠吹蜡烛 · 漫天礼花循环', example: asset('special-examples/gif-birthday-party-v2.webp'), prompt: '严格保持参考图猫咪原本的品种、毛色与五官稳定，按猫咪气质自然搭配轻巧生日配饰（如迷你小皇冠、派对帽或小领结），坐在精致生日小蛋糕前：先好奇凑近微微摇曳的温暖烛光，随后开心抬头、挥爪庆祝，周围缓缓飘落香槟金与糖果色彩带纸屑；不让猫咪触碰火苗，首尾帧自然柔和循环' },
   { id: 'costume-reveal', name: '变装走秀', desc: '一拍变成今日主角', example: asset('special-examples/gif-costume-reveal-v2.gif'), prompt: '先保持原照片中的猫咪姿态半秒，然后在动作节拍点完成一次华丽但自然的变装：服装从简洁日常变成精致舞台造型，猫咪抬头、迈出两步并轻轻回头，最后定格在自信走秀姿势；服装完整贴合身体，不能遮住脸、耳朵和爪子，首尾帧自然循环' },
   { id: 'human-vlog', name: '喵人类 Vlog', desc: '像人一样过一天', example: asset('special-examples/gif-human-vlog-v2.gif'), prompt: '把猫咪拟人化成有鲜明性格的生活 Vlogger：猫咪保持真实猫脸和毛色，穿简洁日常服装，连续完成拿相机自拍、推门、回头看镜头三个动作，镜头有轻微手持感和自然转场，像一段 2 秒的日常短 Vlog，不出现人类手臂或多余人物' },
   { id: 'office-cat', name: '打工猫的一天', desc: '上班、开会、拒绝加班', example: asset('special-examples/gif-office-cat-v2.gif'), prompt: '猫咪变成认真又有点不耐烦的办公室员工，戴小工牌或领结，在桌前敲键盘、看文件、抬眼叹气，最后把爪子轻轻盖住电脑；场景是整洁的小型办公室，动作分成清晰三拍，保持猫咪外貌一致，幽默但不夸张' },
@@ -23,7 +23,7 @@ const SHORT_VIDEO_SKILLS = [
     poster: asset('video-examples/cat-birthday-gala-poster.webp'),
     model: 'hailuo-h3-cankaosheng',
     duration: 5,
-    prompt: '制作一段 5 秒竖屏 9:16 的法式电影质感猫咪生日庆生短片：主角严格保持参考图猫咪的脸型、毛色与花纹，头戴一枚精巧迷你鎏金小皇冠，端坐在温暖复古木桌前，面前是一枚插着金色小蜡烛的奶油生日蛋糕。0-1.8 秒暖金烛光勾勒猫咪绒毛，细碎香槟金星尘与少量彩带在前景慢镜飘落，镜头平稳缓推；1.8-3.6 秒猫咪好奇微微歪头看向蛋糕，随后优雅抬眼望向镜头并温柔慢眨眼；3.6-5 秒浅景深暖调电影光影定格寿星主角特写。35mm 柯达胶片质感、真实细腻毛发；不出现人类、文字、水印或乱码'
+    prompt: '制作一段 5 秒竖屏 9:16 的法式电影质感猫咪生日庆生短片：主角严格保持参考图猫咪原本的品种、脸型、毛色与花纹，按猫咪气质自然搭配轻巧生日配饰（或原生出镜），端坐在温暖复古木桌前，面前是一枚插着金色小蜡烛的精致生日蛋糕。0-1.8 秒暖金烛光勾勒猫咪绒毛，细碎香槟金星尘与少量彩带在前景慢镜飘落，镜头平稳缓推；1.8-3.6 秒猫咪好奇微微歪头看向蛋糕，随后优雅抬眼望向镜头并温柔慢眨眼；3.6-5 秒浅景深暖调电影光影定格寿星主角特写。35mm 柯达胶片质感、真实细腻毛发；不出现人类、文字、水印或乱码'
   },
   {
     id: 'video-midnight-cinema',
@@ -112,7 +112,7 @@ const SHORT_VIDEO_SKILLS = [
 ];
 
 const EMOJI_SKILLS = [
-  { id: 'birthday-wish', name: '生日快乐', desc: '戴皇冠吹蜡烛 · 寿星专属', example: asset('special-examples/emoji-birthday-wish-v2.webp'), overlay: '生日快乐！', prompt: '猫咪头戴一顶精巧迷你鎏金小皇冠，眼睛弯成月牙、耳朵竖起、双爪开心向前举起庆祝，身旁点缀精致小生日蛋糕、星光与少量彩色礼花纸屑，不遮挡猫脸，整体元气喜庆且质感干净，适合聊天祝福表情' },
+  { id: 'birthday-wish', name: '生日快乐', desc: '戴皇冠吹蜡烛 · 寿星专属', example: asset('special-examples/emoji-birthday-wish-v2.webp'), overlay: '生日快乐！', prompt: '严格保持参考图猫咪原本的毛色、花纹与五官特征，按猫咪气质自然搭配轻巧生日配饰，眼睛弯成月牙、耳朵竖起、双爪开心举起庆祝，身旁点缀精致小生日蛋糕、星光与少量彩色礼花纸屑，不遮挡猫脸，整体元气喜庆且质感干净，适合聊天祝福表情' },
   { id: 'happy', name: '开心营业', desc: '今天也要闪闪发光', example: asset('special-examples/emoji-happy-v2.webp'), overlay: '好耶！', prompt: '猫咪从平静变成开心营业状态：眼睛弯起、耳朵竖起、两只爪子向前挥动，周围出现少量星星和彩色纸屑，表情明亮但不幼稚，适合聊天表情' },
   { id: 'human-vlog', name: 'Vlog 开场', desc: '大家好我是猫', example: asset('special-examples/emoji-human-vlog-v2.webp'), overlay: '今天也出发！', prompt: '猫咪像人类 Vlogger 一样对着镜头挥爪、整理小背包、露出准备出门的期待表情，构图像短视频开场定格，背景干净，动作和文字清晰，适合聊天表情' },
   { id: 'office-reject', name: '拒绝加班', desc: '老板我先下班了', example: asset('special-examples/emoji-office-reject-v2.webp'), overlay: '不干！', prompt: '猫咪坐在小办公桌前，把爪子坚定地盖在电脑上，眉眼傲娇、尾巴甩一下，桌上有下班时间的小便签，画面有轻微喜剧反差，适合聊天表情' },

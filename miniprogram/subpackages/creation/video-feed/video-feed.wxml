@@ -2,8 +2,9 @@
   <!-- 顶部安全区精确对齐单行沉浸顶栏 -->
   <view class="video-feed-navbar" style="padding-top: {{statusBarHeight}}px;">
     <view class="video-feed-navbar__bar">
-      <view class="video-feed-navbar-back" aria-label="返回" bindtap="back">
-        <view class="video-feed-navbar-back__arrow"></view>
+      <view class="video-feed-navbar-back" aria-label="{{isRootPage ? '返回首页' : '返回'}}" bindtap="back">
+        <view wx:if="{{isRootPage}}" class="video-feed-navbar-home">首页</view>
+        <view wx:else class="video-feed-navbar-back__arrow"></view>
       </view>
       <view class="video-feed-tabs">
         <text class="{{activeTab === 'recommend' ? 'active' : ''}}" data-tab="recommend" bindtap="switchTab">推荐</text>

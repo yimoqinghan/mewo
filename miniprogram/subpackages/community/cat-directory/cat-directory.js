@@ -1,6 +1,7 @@
 const adapter = require('../../../utils/adapter');
 const storage = require('../../../utils/storage');
 const api = require('../../../services/api');
+const router = require('../../../utils/router');
 const { asset } = require('../../../utils/assets');
 const { CAT_BREED_ITEMS } = require('../../../utils/cat-profile');
 
@@ -597,9 +598,9 @@ Page({
     const cat = this.data.activeCat;
     if (!cat || !cat.id) return;
     if (!this.ensureLoggedIn('请先登录后查看完整相册')) return;
-    adapter.navigateTo(
+    router.push(
       `/subpackages/companion/cat-album/cat-album?catId=${encodeURIComponent(cat.id)}&catName=${encodeURIComponent(cat.name || '')}`
-    ).catch(() => {});
+    );
   },
 
   async openInbox() {

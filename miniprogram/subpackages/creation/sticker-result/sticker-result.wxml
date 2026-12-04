@@ -21,4 +21,5 @@
     imageUrl="{{work.cover.url}}"
     bind:close="closeShareSheet"
   />
+  <home-fab bottom="120rpx" />
 </view>
