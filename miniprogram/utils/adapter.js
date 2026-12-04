@@ -443,7 +443,8 @@ Object.assign(module.exports, {
     });
     if (result.statusCode !== 200) throw new Error('媒体下载失败，请重试');
     let extension = String(options.extension || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
-    if (extension && extension !== 'gif' && typeof host.getImageInfo === 'function') {
+    const isMediaExt = ['wav', 'mp3', 'm4a', 'aac', 'amr', 'ogg', 'mp4'].includes(extension);
+    if (extension && extension !== 'gif' && !isMediaExt && typeof host.getImageInfo === 'function') {
       try {
         const info = await invoke('getImageInfo', { src: result.tempFilePath });
         const detectedExtension = String(info.type || '').toLowerCase();
@@ -456,7 +457,8 @@ Object.assign(module.exports, {
     const fileManager = host.getFileSystemManager?.();
     const rawTemp = String(result.tempFilePath || '');
     if (extension === 'gif' && /\.gif$/i.test(rawTemp)) return rawTemp;
-    if (extension !== 'gif' && /\.(png|jpg|jpeg|gif|mp4)$/i.test(rawTemp)) {
+    if (extension && new RegExp(`\\.${extension}$`, 'i').test(rawTemp)) return rawTemp;
+    if (extension !== 'gif' && !isMediaExt && /\.(png|jpg|jpeg|gif|mp4)$/i.test(rawTemp)) {
       return rawTemp;
     }
     if (!extension || !userDataPath || !fileManager?.copyFile) return result.tempFilePath;
@@ -474,6 +476,20 @@ Object.assign(module.exports, {
   createMapContext: (id, ctx) => typeof host.createMapContext === 'function' ? host.createMapContext(id, ctx) : null,
   createVideoContext: (id) => typeof host.createVideoContext === 'function' ? host.createVideoContext(id) : null,
   createInnerAudioContext: () => typeof host.createInnerAudioContext === 'function' ? host.createInnerAudioContext() : null,
+  setInnerAudioOption: (options = {}) => {
+    if (typeof host.setInnerAudioOption !== 'function') return Promise.resolve();
+    return new Promise((resolve) => {
+      try {
+        host.setInnerAudioOption({
+          ...options,
+          success: () => resolve(),
+          fail: () => resolve()
+        });
+      } catch {
+        resolve();
+      }
+    });
+  },
   getSystemInfoSync: () => host.getSystemInfoSync(),
   chooseLocation: () => invoke('chooseLocation', {}),
   chooseAddress: () => invoke('chooseAddress', {}),

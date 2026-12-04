@@ -202,6 +202,10 @@ Page({
     catGenderSymbol: '',
     calendarBadgeText: '去建档',
     unreadMsgCount: 0,
+    upcomingBirthdays: [],
+    birthdayBanner: null,
+    showBirthdayModal: false,
+    birthdayModalIndex: 0,
     showPlanetTip: false,
     showOnboarding: false,
     onboardStep: 0,
@@ -243,7 +247,7 @@ Page({
     const authed = isLoggedIn();
     this.setData({
       loggedIn: authed,
-      ...(authed ? {} : { unreadMsgCount: 0, showMoreMenu: false, showToolbox: false, showCareToolbox: false, showShareSheet: false })
+      ...(authed ? {} : { unreadMsgCount: 0, upcomingBirthdays: [], birthdayBanner: null, showBirthdayModal: false, showMoreMenu: false, showToolbox: false, showCareToolbox: false, showShareSheet: false })
     });
     if (!authed) {
       this.stopTimers();
@@ -264,11 +268,93 @@ Page({
     this._refreshedAvatarIds = new Set();
     this.syncHomeData();
     this.refreshUnreadMessages();
+    this.refreshCatBirthdays();
     this.maybeShowPlanetTip();
     this.startBlinkLoop();
     api.syncCats().then(() => {
       this.syncHomeData();
     }).catch(() => {});
+  },
+
+  refreshCatBirthdays() {
+    if (!isLoggedIn() || typeof api.getUpcomingCatBirthdays !== 'function') return;
+    api.getUpcomingCatBirthdays().then((res) => {
+      const items = Array.isArray(res?.items) ? res.items : [];
+      const todayDate = String(res?.todayDate || '');
+      const banner = items[0] || null;
+      this.setData({
+        upcomingBirthdays: items,
+        birthdayBanner: banner
+      });
+
+      // 生日当天且尚未领取时，自动弹出法式特刊仪式（每只猫当天自动弹出 1 次，不与新手引导冲突）
+      const todayUnclaimedIdx = items.findIndex((it) => it.status === 'today' && !it.claimed);
+      if (todayUnclaimedIdx >= 0 && !this.data.showOnboarding && !this.data.showBirthdayModal) {
+        const target = items[todayUnclaimedIdx];
+        const seenKey = `ym_bday_popup_${target.catId}_${todayDate}`;
+        if (!adapter.storageGet(seenKey, false)) {
+          adapter.storageSet(seenKey, true);
+          this.setData({
+            birthdayModalIndex: todayUnclaimedIdx,
+            showBirthdayModal: true
+          });
+        }
+      }
+    }).catch(() => {});
+  },
+
+  openBirthdayModal() {
+    if (!this.data.upcomingBirthdays.length) return;
+    this.setData({
+      birthdayModalIndex: 0,
+      showBirthdayModal: true
+    });
+  },
+
+  closeBirthdayModal() {
+    this.setData({ showBirthdayModal: false });
+  },
+
+  onBirthdayClaimed(event) {
+    const { catId, rewardCoins } = event?.detail || {};
+    const nextList = (this.data.upcomingBirthdays || []).map((item) => (
+      item.catId === catId
+        ? { ...item, claimed: true, canClaim: false, rewardCoins: rewardCoins ?? item.rewardCoins }
+        : item
+    ));
+    this.setData({
+      upcomingBirthdays: nextList,
+      birthdayBanner: nextList[0] || null
+    });
+    this.refreshUnreadMessages();
+  },
+
+  async onBirthdayGoCreate(event) {
+    const catId = event?.detail?.catId;
+    if (catId && storage.setCurrentCatId) {
+      storage.setCurrentCatId(catId);
+    }
+    const res = await adapter.showActionSheet([
+      '🎨 生日大片（AI 生图 · 生日特刊模板）',
+      '✨ 生日表情（贴纸 · 生日快乐模板）',
+      '🎞️ 生日动图（GIF · 生日派对模板）',
+      '🎬 生日短视频（AI 喵影 · 生日大片模板）'
+    ]).catch(() => null);
+    if (!res) return;
+
+    this.setData({ showBirthdayModal: false });
+    if (res.tapIndex === 0) {
+      this.safeNavigate('/subpackages/creation/create/create?skillId=birthday-editorial');
+    } else if (res.tapIndex === 1) {
+      storage.setPendingSpecialTemplate({ type: 'emoji', videoMode: false, skillId: 'birthday-wish' });
+      this.safeNavigate('/subpackages/creation/special-create/special-create?type=emoji');
+    } else if (res.tapIndex === 2) {
+      storage.setPendingSpecialTemplate({ type: 'gif', videoMode: false, skillId: 'birthday-party' });
+      this.safeNavigate('/subpackages/creation/special-create/special-create?type=gif');
+    } else if (res.tapIndex === 3) {
+      storage.setPendingSpecialTemplate({ type: 'gif', videoMode: true, skillId: 'video-birthday-gala' });
+      this.safeNavigate('/subpackages/creation/special-create/special-create?type=gif&video=1');
+    }
   },
 
   refreshUnreadMessages() {

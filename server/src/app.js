@@ -6,6 +6,7 @@ import { AppError, ok } from './lib/errors.js';
 import { registerAuth } from './plugins/auth.js';
 import authRoutes from './modules/auth/routes.js';
 import catRoutes from './modules/cats/routes.js';
+import catBirthdayRoutes from './modules/cats/birthday-routes.js';
 import { publicCatShareRoutes, protectedCatShareRoutes } from './modules/cats/public-share-routes.js';
 import uploadRoutes from './modules/uploads/routes.js';
 import generationRoutes from './modules/generations/routes.js';
@@ -28,6 +29,7 @@ import shareRoutes from './modules/shares/routes.js';
 import directoryRoutes from './modules/directory/routes.js';
 import notificationRoutes from './modules/notifications/routes.js';
 import adoptionRoutes from './modules/adoptions/routes.js';
+import traceRoutes from './modules/traces/routes.js';
 import userStateRoutes from './modules/user-state/routes.js';
 import adminPlugin from './admin/index.js';
 import { registerDevStorageRoutes, registerDevAuthRoutes } from './modules/dev/routes.js';
@@ -162,6 +164,7 @@ export async function buildApp() {
   await app.register(authRoutes, { prefix: '/v1/auth' });
   await app.register(metaRoutes, { prefix: '/v1/meta' });
   await app.register(publicCatShareRoutes, { prefix: '/v1/cats' });
+  await app.register(catBirthdayRoutes, { prefix: '/v1/cats' });
   await app.register(catRoutes, { prefix: '/v1/cats' });
   await app.register(protectedCatShareRoutes, { prefix: '/v1/cats' });
   await app.register(uploadRoutes, { prefix: '/v1/uploads' });
@@ -181,6 +184,7 @@ export async function buildApp() {
   await app.register(directoryRoutes, { prefix: '/v1/directory' });
   await app.register(notificationRoutes, { prefix: '/v1/notifications' });
   await app.register(adoptionRoutes, { prefix: '/v1/adoptions' });
+  await app.register(traceRoutes, { prefix: '/v1/traces' });
   await app.register(userStateRoutes, { prefix: '/v1/user-state' });
 
   // 后台管理平台 API（独立 ADMIN_JWT_SECRET 鉴权）

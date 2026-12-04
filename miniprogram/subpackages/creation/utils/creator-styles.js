@@ -1,6 +1,7 @@
 const { asset } = require('../../../utils/assets');
 
 const CREATOR_STYLES = [
+  { id: 'birthday-editorial', name: '生日特刊', shortName: '生日', desc: '法式寿星大片 · 烛光蛋糕', promptText: '把这只猫拍成一张法式胶片杂志风格的年度生日限定大片：猫咪头戴一顶精巧的迷你鎏金小皇冠，端坐在暖奶油色复古桌布旁，面前放着插着温暖烛光的精致奶油小蛋糕，空气中漂浮着柔和香槟金星尘与少量彩带，严格保留原猫真实的毛色、花纹与灵动大眼，35mm 柯达胶片暖调光影与高级留白排版构图。', prompt: '法式复古胶片杂志生日大片，猫咪佩戴迷你鎏金皇冠，温暖烛光与精致奶油生日小蛋糕，柔和香槟金星尘与浅景深，严格保留参考图猫咪花色与五官，高级杂志封面留白构图', example: asset('style-examples/birthday-editorial.webp') },
   { id: 'sticker-pop', name: '贴纸潮玩', shortName: '贴纸', desc: '适合头像、贴纸和周边', promptText: '把这只猫设计成一张可以直接分享的潮玩贴纸：主体完整，轮廓清楚，带一点俏皮配件和手账贴纸质感。', prompt: '潮玩贴纸视觉，主体轮廓清晰，边缘干净，留出适合裁切的安全边距', example: asset('style-examples/sticker-pop.webp') },
   { id: 'editorial', name: '杂志大片', shortName: '杂志', desc: '高级感封面构图', promptText: '把这只猫拍成一张时尚杂志封面：有明确主题、大片光线和可留标题的构图，像一个刚出道的猫咪明星。', prompt: '时尚杂志大片，画面有明确的视觉中心和留白排版区，质感高级', example: asset('style-examples/editorial.webp') },
   { id: 'orange-red-lab', name: '橙红实验', shortName: '橙红', desc: '高对比情绪海报', promptText: '把这只猫拍成一张橙红色情绪海报：用强烈的红橙逆光勾勒轮廓，保留眼睛和胡须的细节，让深色毛发融入浓郁的暗部；画面有一点速度感和实验摄影的拖影，主体突出，底部留出简洁的标题空间。', prompt: '橙红实验摄影，黑猫侧脸，高对比红橙逆光，深色暗部，细腻毛发与眼睛高光，轻微运动拖影，电影海报构图，底部留白', example: asset('style-examples/orange-red-lab.webp') },

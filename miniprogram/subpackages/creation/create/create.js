@@ -37,12 +37,16 @@ Page({
     assets: { cloudSoft: asset('design-webp/cloud-soft.webp'), menuCat: asset('design-webp/cat-menu-perched.webp'), catRunLoading: asset('design/cat-run-loading.gif'), homeCat: asset('design-webp/cat-home.webp'), cameraIcon: asset('design-webp/ui/camera-icon-generated.webp'), albumIcon: asset('design-webp/ui/album-icon-generated.webp') }
   },
 
-  onLoad() {
+  onLoad(options = {}) {
     storage.clearPendingGeneration();
     const enabledSkillIds = storage.getCreatorSkillIds();
     const selectedSkillIds = getEnabledStyleIds(enabledSkillIds);
+    const requestedSkillId = String(options?.skillId || '').trim();
+    if (requestedSkillId && CREATOR_STYLES.some((item) => item.id === requestedSkillId)) {
+      storage.saveUserState(SELECTED_STYLE_STATE_KEY, requestedSkillId);
+    }
     const skills = withEnabled(selectedSkillIds);
-    const savedSkillId = getSelectedStyle() || 'sticker-pop';
+    const savedSkillId = requestedSkillId || getSelectedStyle() || 'sticker-pop';
     const activeSkill = findSkill(skills, savedSkillId);
     const activeSkillId = activeSkill ? activeSkill.id : 'sticker-pop';
     this.visible = true;

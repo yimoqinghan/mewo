@@ -335,26 +335,35 @@ Page({
     if (this.data.previewingRecording) this.setData({ previewingRecording: false });
   },
 
-  togglePreviewRecording() {
+  async togglePreviewRecording() {
     const audioPath = this.data.audioPath;
     if (!audioPath) return;
-    if (!this.previewAudioContext) {
-      this.previewAudioContext = adapter.createInnerAudioContext();
-      if (!this.previewAudioContext) return adapter.showToast('当前环境暂不支持试听');
-      this.previewAudioContext.onEnded?.(() => this.setData({ previewingRecording: false }));
-      this.previewAudioContext.onStop?.(() => this.setData({ previewingRecording: false }));
-      this.previewAudioContext.onError?.(() => this.setData({ previewingRecording: false }));
-    }
     if (this.data.previewingRecording) {
-      this.previewAudioContext.stop?.();
-      this.setData({ previewingRecording: false });
+      this.stopPreviewRecording();
       return;
     }
-    try {
-      this.previewAudioContext.stop?.();
-    } catch {}
-    this.previewAudioContext.src = audioPath;
-    this.previewAudioContext.play?.();
+    if (this.previewAudioContext) {
+      const oldCtx = this.previewAudioContext;
+      this.previewAudioContext = null;
+      try { oldCtx.stop?.(); } catch {}
+      try { oldCtx.destroy?.(); } catch {}
+    }
+    await adapter.setInnerAudioOption({ obeyMuteSwitch: false });
+    const ctx = adapter.createInnerAudioContext();
+    if (!ctx) return adapter.showToast('当前环境暂不支持试听');
+    this.previewAudioContext = ctx;
+    try { ctx.obeyMuteSwitch = false; } catch {}
+    ctx.onEnded?.(() => {
+      if (this.previewAudioContext === ctx) this.setData({ previewingRecording: false });
+    });
+    ctx.onStop?.(() => {
+      if (this.previewAudioContext === ctx) this.setData({ previewingRecording: false });
+    });
+    ctx.onError?.(() => {
+      if (this.previewAudioContext === ctx) this.setData({ previewingRecording: false });
+    });
+    ctx.src = audioPath;
+    ctx.play?.();
     this.setData({ previewingRecording: true });
   },
 
@@ -507,13 +516,49 @@ Page({
     }
   },
 
-  stopSpeechPlayback() {
-    if (this.audioContext && this.data.isPlaying) {
+  destroySpeechAudio() {
+    if (this.audioContext) {
+      const oldCtx = this.audioContext;
+      this.audioContext = null;
       try {
-        this.audioContext.stop?.();
+        oldCtx.stop?.();
+      } catch {}
+      try {
+        oldCtx.destroy?.();
       } catch {}
     }
+  },
+
+  stopSpeechPlayback() {
+    this._playToken = (this._playToken || 0) + 1;
+    this.destroySpeechAudio();
     if (this.data.isPlaying) this.setData({ isPlaying: false });
+  },
+
+  async resolveLocalAudioFile(url) {
+    const cleanUrl = String(url || '').trim();
+    if (!cleanUrl) return '';
+    if (!/^https?:\/\//i.test(cleanUrl)) return cleanUrl;
+    if (!this._audioLocalCache) this._audioLocalCache = {};
+    if (this._audioLocalCache[cleanUrl]) return this._audioLocalCache[cleanUrl];
+    const extMatch = cleanUrl.split('?')[0].match(/\.(wav|mp3|m4a|aac|ogg)$/i);
+    const extension = extMatch ? extMatch[1].toLowerCase() : 'wav';
+    const localPath = await adapter.downloadFile(cleanUrl, { extension });
+    if (localPath) this._audioLocalCache[cleanUrl] = localPath;
+    return localPath;
+  },
+
+  buildCandidateAudioUrls(speech) {
+    const list = [];
+    const pushUnique = (u) => {
+      const s = String(u || '').trim();
+      if (s && !list.includes(s)) list.push(s);
+    };
+    if (!this._remoteAudioFailed) pushUnique(speech?.audioUrl);
+    pushUnique(speech?.fallbackAudioUrl);
+    pushUnique(pickRealSampleAssetUrl(speech, this._lastSpeechSeedText));
+    pushUnique(this.data.assets?.meowAudio);
+    return list;
   },
 
   async createSpeech() {
@@ -543,7 +588,7 @@ Page({
         await new Promise((r) => setTimeout(r, 450));
         speech = buildLocalCatSpeech(text, '小猫咪');
       }
-      if (!speech.audioUrl) {
+      if (!speech.fallbackAudioUrl) {
         speech = { ...speech, fallbackAudioUrl: pickRealSampleAssetUrl(speech, text) };
       }
       this.stopLoadingTicker();
@@ -554,6 +599,11 @@ Page({
         showResultSheet: true,
         resultSheetType: 'human-to-cat'
       });
+      // 静默预下载音频到本地临时文件，点击播放时真机秒播且避免动态流兼容问题
+      const preloadUrl = speech.audioUrl || speech.fallbackAudioUrl;
+      if (preloadUrl) {
+        this.resolveLocalAudioFile(preloadUrl).catch(() => {});
+      }
       this.saveHistoryItem({
         id: `sp-${Date.now()}`,
         direction: 'human-to-cat',
@@ -568,51 +618,79 @@ Page({
     }
   },
 
+  async playCandidateAt(candidates, idx, playToken) {
+    if (playToken !== this._playToken) return;
+    if (idx >= candidates.length) {
+      this.destroySpeechAudio();
+      this.setData({ isPlaying: false, speechError: '喵声播放失败，请检查音量后重试' });
+      adapter.showToast('喵声播放失败，请重试');
+      return;
+    }
+
+    const rawUrl = candidates[idx];
+    let playSrc = rawUrl;
+    try {
+      const localPath = await this.resolveLocalAudioFile(rawUrl);
+      if (localPath) playSrc = localPath;
+    } catch {
+      // 下载失败（如域名或临时波动）则尝试下一个候选源；最后一个源则回退直连播放
+      if (idx + 1 < candidates.length) {
+        if (idx === 0) this._remoteAudioFailed = true;
+        return this.playCandidateAt(candidates, idx + 1, playToken);
+      }
+    }
+
+    if (playToken !== this._playToken) return;
+
+    this.destroySpeechAudio();
+    const ctx = adapter.createInnerAudioContext();
+    if (!ctx) {
+      this.setData({ isPlaying: false, speechError: '当前环境暂不支持音频播放' });
+      return;
+    }
+
+    this.audioContext = ctx;
+    // 真机 iOS 必须关闭静音键跟随，否则拨动静音键后点击播放完全无声
+    try {
+      ctx.obeyMuteSwitch = false;
+    } catch {}
+    ctx.autoplay = false;
+
+    const isCurrent = () => playToken === this._playToken && this.audioContext === ctx;
+
+    ctx.onEnded?.(() => {
+      if (!isCurrent()) return;
+      this.setData({ isPlaying: false });
+    });
+    ctx.onStop?.(() => {
+      if (!isCurrent()) return;
+      this.setData({ isPlaying: false });
+    });
+    ctx.onError?.(() => {
+      if (!isCurrent()) return;
+      if (idx === 0) this._remoteAudioFailed = true;
+      this.playCandidateAt(candidates, idx + 1, playToken);
+    });
+
+    ctx.src = playSrc;
+    ctx.play?.();
+    this.setData({ isPlaying: true, speechError: '' });
+  },
+
   async toggleSpeech() {
     const speech = this.data.speech;
     if (!speech) return;
-    if (!this.audioContext) {
-      this.audioContext = adapter.createInnerAudioContext();
-      if (!this.audioContext) return this.setData({ speechError: '当前环境暂不支持音频播放' });
-      this.audioContext.onEnded?.(() => this.setData({ isPlaying: false }));
-      this.audioContext.onStop?.(() => this.setData({ isPlaying: false }));
-      this.audioContext.onError?.(() => {
-        // 若真猫动态流或新增样本尚未同步到线上 CDN，平滑降级到已上线的演示真猫音，不播机械电子音
-        if (!this._remoteAudioFailed) {
-          this._remoteAudioFailed = true;
-          const fallbackUrl = this.data.speech?.fallbackAudioUrl && this.audioContext.src !== this.data.speech.fallbackAudioUrl
-            ? this.data.speech.fallbackAudioUrl
-            : this.data.assets.meowAudio;
-          if (fallbackUrl && this.audioContext && this.audioContext.src !== fallbackUrl) {
-            this.setData({ speechError: '', isPlaying: true });
-            try {
-              this.audioContext.stop?.();
-            } catch {}
-            this.audioContext.src = fallbackUrl;
-            this.audioContext.play?.();
-            return;
-          }
-        }
-        this.setData({ isPlaying: false, speechError: '喵声播放失败，请重试' });
-      });
-    }
     if (this.data.isPlaying) {
-      this.audioContext.pause?.();
-      this.setData({ isPlaying: false });
+      this.stopSpeechPlayback();
       return;
     }
-    this.setData({ speechError: '' });
-    const targetSrc = (!this._remoteAudioFailed && speech.audioUrl)
-      || speech.fallbackAudioUrl
-      || pickRealSampleAssetUrl(speech, this._lastSpeechSeedText)
-      || this.data.assets.meowAudio;
-    // 切换音频源前先 stop，避免微信 InnerAudioContext 在 iOS/Android 上缓存旧音频
-    try {
-      this.audioContext.stop?.();
-    } catch {}
-    this.audioContext.src = targetSrc;
-    this.audioContext.play?.();
-    this.setData({ isPlaying: true });
+    const playToken = (this._playToken || 0) + 1;
+    this._playToken = playToken;
+    this.setData({ speechError: '', isPlaying: true });
+    await adapter.setInnerAudioOption({ obeyMuteSwitch: false });
+    if (playToken !== this._playToken) return;
+    const candidates = this.buildCandidateAudioUrls(speech);
+    await this.playCandidateAt(candidates, 0, playToken);
   },
 
   noop() {},

@@ -13,6 +13,7 @@
     enable-scroll="{{!(selectedRecord || showAtlasDrawer || showRankModal || showSnapComposer || showNicknameEditor)}}"
     enable-overlooking="false"
     bindregionchange="onRegionChange"
+    bindupdated="onMapUpdated"
     bindmarkertap="onMarkerTap"
     bindcallouttap="onMarkerTap"
   >
@@ -49,6 +50,14 @@
       </block>
     </cover-view>
   </map>
+
+  <!-- 地图底图首次加载柔和占位提示（底图渲染就绪即自动隐藏，不阻塞交互） -->
+  <view wx:if="{{!mapReady}}" class="map-boot-hint">
+    <view class="map-boot-hint__card">
+      <view class="map-boot-hint__spinner"></view>
+      <text class="map-boot-hint__txt">正在展开城市喵迹地图…</text>
+    </view>
+  </view>
 
   <!-- 隐藏预加载器：稳定监听当前视野街拍图加载完成后刷新地图图钉 -->
   <view class="pin-preloader" aria-hidden="true">
@@ -154,16 +163,45 @@
       <view class="sheet-handle"></view>
       <view class="sheet-head">
         <view>
-          <text class="sheet-head__eyebrow">偶遇喵星人 · 地图联动</text>
-          <text class="sheet-head__title">{{viewScope === 'mine' ? '我拍到的喵星人' : '记录城市街角的每一次喵影相逢'}}</text>
+          <text class="sheet-head__eyebrow">偶遇喵星人 · 图鉴浏览</text>
+          <text class="sheet-head__title">{{atlasScope === 'mine' ? '我拍到的喵星人' : '记录城市街角的每一次喵影相逢'}}</text>
         </view>
         <view class="sheet-close" bindtap="closeAtlasDrawer">×</view>
       </view>
 
-      <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="atlas-scroll">
-        <view wx:if="{{visibleRecords.length}}" class="snap-grid">
+      <view class="atlas-filter-bar">
+        <view class="atlas-scope-tabs">
           <view
-            wx:for="{{visibleRecords}}"
+            class="atlas-scope-tab {{atlasScope === 'all' ? 'is-active' : ''}}"
+            data-scope="all"
+            bindtap="switchAtlasScope"
+          >
+            <text>全服 {{atlasAllCount}}</text>
+          </view>
+          <view
+            class="atlas-scope-tab {{atlasScope === 'mine' ? 'is-active' : ''}}"
+            data-scope="mine"
+            bindtap="switchAtlasScope"
+          >
+            <text>我的 {{atlasMineCount}}</text>
+          </view>
+        </view>
+
+        <view class="atlas-city-wrap">
+          <picker mode="region" level="city" value="{{atlasRegionValue}}" bindchange="onAtlasCityChange">
+            <view class="atlas-city-picker {{atlasCity !== '全部' ? 'is-active' : ''}}">
+              <text>📍 {{atlasCity === '全部' ? '全部城市' : atlasCity}}</text>
+              <text wx:if="{{atlasCity === '全部'}}" class="atlas-city-picker__arrow">▾</text>
+            </view>
+          </picker>
+          <view wx:if="{{atlasCity !== '全部'}}" class="atlas-city-reset" bindtap="resetAtlasCity">×</view>
+        </view>
+      </view>
+
+      <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="atlas-scroll">
+        <view wx:if="{{atlasRecords.length}}" class="snap-grid">
+          <view
+            wx:for="{{atlasRecords}}"
             wx:key="id"
             class="snap-card"
             data-id="{{item.id}}"
@@ -183,7 +221,25 @@
           </view>
         </view>
         <view wx:else class="atlas-empty">
-          <text>当前区域还没有街拍图鉴，按下中间快门留下第一只喵吧</text>
+          <view class="atlas-empty__badge">
+            <image class="atlas-empty__icon" src="{{markerIconPath}}" mode="aspectFit" />
+          </view>
+          <text class="atlas-empty__title">{{atlasCity === '全部' ? (atlasScope === 'mine' ? '还没有我拍到的喵迹' : '还没有街拍喵迹') : atlasCity + '还没有' + (atlasScope === 'mine' ? '我拍到的喵迹' : '街拍记录')}}</text>
+          <text class="atlas-empty__desc">{{atlasScope === 'mine' ? '在街头偶遇小猫咪时随手拍一张，点亮你的专属城市喵迹图鉴' : '成为第一位记录这里街角小喵的星探吧'}}</text>
+          <view class="atlas-empty__actions">
+            <view class="atlas-empty__btn atlas-empty__btn--primary" bindtap="snapFromAtlas">去拍第一只喵</view>
+            <view
+              wx:if="{{atlasScope === 'mine' && atlasAllCount > 0}}"
+              class="atlas-empty__btn atlas-empty__btn--ghost"
+              data-scope="all"
+              bindtap="switchAtlasScope"
+            >看看全服 {{atlasAllCount}} 只</view>
+            <view
+              wx:elif="{{atlasCity !== '全部'}}"
+              class="atlas-empty__btn atlas-empty__btn--ghost"
+              bindtap="resetAtlasCity"
+            >查看全国喵迹</view>
+          </view>
         </view>
       </scroll-view>
     </view>
@@ -207,6 +263,19 @@
         <view class="rank-tab {{rankTab === 'all' ? 'is-on' : ''}}" data-tab="all" bindtap="switchRankTab">全服总榜</view>
         <view class="rank-tab {{rankTab === 'local' ? 'is-on' : ''}}" data-tab="local" bindtap="switchRankTab">同城·{{homeCity}}</view>
         <view class="rank-tab {{rankTab === 'week' ? 'is-on' : ''}}" data-tab="week" bindtap="switchRankTab">本周飙升</view>
+      </view>
+
+      <view class="rank-empty" wx:if="{{isRankLoading && !rankPodium.length}}">
+        <text class="rank-empty__title">正在加载星探榜...</text>
+      </view>
+
+      <view class="rank-empty" wx:elif="{{!isRankLoading && !rankPodium.length}}">
+        <view class="rank-empty__badge">
+          <image class="rank-empty__icon" src="{{markerIconPath}}" mode="aspectFit" />
+        </view>
+        <text class="rank-empty__title">本榜暂无星探上榜</text>
+        <text class="rank-empty__desc">拍下第一只街角偶遇小喵，即可点亮星探席位抢占榜首</text>
+        <view class="rank-empty__cta" bindtap="snapFromRank">立即街拍上榜</view>
       </view>
 
       <view class="rank-podium" wx:if="{{rankPodium.length}}">
@@ -277,10 +346,10 @@
 
       <view wx:if="{{myRankItem}}" class="rank-my-dock">
         <view class="rank-my-dock__left">
-          <text class="rank-my-dock__rank">#{{myRankItem.rank}}</text>
+          <text class="rank-my-dock__rank">{{myRankItem.rank ? '#' + myRankItem.rank : '未上榜'}}</text>
           <view>
             <text class="rank-my-dock__name">{{myRankItem.name}}（我）</text>
-            <text class="rank-my-dock__meta">已街拍 {{myRankItem.score}} 只 · 点亮 {{myRankItem.cities}} 城</text>
+            <text class="rank-my-dock__meta">{{myRankItem.score > 0 ? '已街拍 ' + myRankItem.score + ' 只 · 点亮 ' + myRankItem.cities + ' 城' : '暂未上榜 · 拍下第一只小喵冲榜'}}</text>
           </view>
         </view>
         <view class="rank-my-dock__cta" bindtap="snapFromRank">去街拍冲榜</view>

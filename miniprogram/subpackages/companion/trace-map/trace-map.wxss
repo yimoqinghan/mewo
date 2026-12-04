@@ -17,6 +17,46 @@ page {
   height: 100%;
 }
 
+.map-boot-hint {
+  position: fixed;
+  z-index: 12;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.map-boot-hint__card {
+  display: inline-flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 18rpx 30rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12rpx 32rpx rgba(20, 24, 42, 0.1);
+}
+
+.map-boot-hint__spinner {
+  width: 26rpx;
+  height: 26rpx;
+  border-radius: 50%;
+  border: 4rpx solid rgba(24, 28, 48, 0.14);
+  border-top-color: #181c30;
+  animation: mapBootSpin 0.8s linear infinite;
+}
+
+.map-boot-hint__txt {
+  color: #20243c;
+  font-size: 24rpx;
+  font-weight: 800;
+}
+
+@keyframes mapBootSpin {
+  to { transform: rotate(360deg); }
+}
+
 /* ==================== 聚合气泡（完整正圆无裁切 + 满幅图标 + 数量） ==================== */
 .paw-cluster {
   position: relative;
@@ -543,6 +583,82 @@ page {
   font-size: 34rpx;
 }
 
+.atlas-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
+  margin-top: 18rpx;
+}
+
+.atlas-scope-tabs {
+  display: inline-flex;
+  align-items: center;
+  padding: 5rpx;
+  border-radius: 999rpx;
+  background: #eef1f8;
+}
+
+.atlas-scope-tab {
+  height: 54rpx;
+  line-height: 54rpx;
+  padding: 0 20rpx;
+  border-radius: 999rpx;
+  color: #5a6178;
+  font-size: 22rpx;
+  font-weight: 800;
+}
+
+.atlas-scope-tab.is-active {
+  background: #181c30;
+  color: #ffffff;
+  box-shadow: 0 6rpx 14rpx rgba(24, 28, 48, 0.16);
+}
+
+.atlas-city-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.atlas-city-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  height: 60rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  background: #f2f4fa;
+  border: 2rpx solid #e3e7f3;
+  color: #20243c;
+  font-size: 22rpx;
+  font-weight: 800;
+}
+
+.atlas-city-picker.is-active {
+  background: #fff6d6;
+  border-color: #ffd666;
+  color: #6b4b00;
+}
+
+.atlas-city-picker__arrow {
+  font-size: 18rpx;
+  opacity: 0.65;
+}
+
+.atlas-city-reset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 50%;
+  background: #eef1f8;
+  color: #555c76;
+  font-size: 26rpx;
+  font-weight: 800;
+}
+
 .atlas-scroll {
   max-height: 60vh;
   margin-top: 20rpx;
@@ -643,10 +759,77 @@ page {
 }
 
 .atlas-empty {
-  padding: 60rpx 24rpx;
-  color: #85899b;
-  font-size: 24rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 12rpx 0 24rpx;
+  padding: 56rpx 36rpx 48rpx;
+  border-radius: 28rpx;
+  background: linear-gradient(180deg, #f8f9fd 0%, #f1f4fb 100%);
+  border: 2rpx dashed #dce2f0;
   text-align: center;
+}
+
+.atlas-empty__badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #ffffff 0%, #eef2ff 100%);
+  box-shadow: 0 12rpx 28rpx rgba(24, 28, 48, 0.08), inset 0 2rpx 6rpx rgba(255, 255, 255, 0.9);
+}
+
+.atlas-empty__icon {
+  width: 64rpx;
+  height: 64rpx;
+}
+
+.atlas-empty__title {
+  margin-top: 24rpx;
+  color: #1e233a;
+  font-size: 30rpx;
+  font-weight: 900;
+}
+
+.atlas-empty__desc {
+  margin-top: 10rpx;
+  max-width: 460rpx;
+  color: #7c8299;
+  font-size: 23rpx;
+  line-height: 1.55;
+}
+
+.atlas-empty__actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin-top: 32rpx;
+}
+
+.atlas-empty__btn {
+  height: 74rpx;
+  line-height: 74rpx;
+  padding: 0 34rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 800;
+}
+
+.atlas-empty__btn--primary {
+  background: linear-gradient(135deg, #1d223b 0%, #2d3559 100%);
+  color: #ffe27a;
+  box-shadow: 0 10rpx 24rpx rgba(24, 28, 48, 0.18);
+}
+
+.atlas-empty__btn--ghost {
+  background: #ffffff;
+  color: #363d58;
+  border: 2rpx solid #dce2f0;
 }
 
 /* ==================== 新时代暗黑霓虹领奖台「寻喵星探榜」 ==================== */
@@ -740,6 +923,65 @@ page {
   background: linear-gradient(135deg, #ffe27a 0%, #ffb84d 100%);
   color: #14182d;
   box-shadow: 0 8rpx 20rpx rgba(255, 226, 122, 0.3);
+}
+
+.rank-empty {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  margin: 28rpx 0;
+  padding: 60rpx 36rpx;
+  border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2rpx dashed rgba(255, 255, 255, 0.14);
+  text-align: center;
+}
+
+.rank-empty__badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104rpx;
+  height: 104rpx;
+  margin-bottom: 8rpx;
+  border-radius: 50%;
+  background: rgba(255, 226, 122, 0.14);
+  box-shadow: 0 0 32rpx rgba(255, 226, 122, 0.18);
+}
+
+.rank-empty__icon {
+  width: 58rpx;
+  height: 58rpx;
+}
+
+.rank-empty__title {
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 29rpx;
+  font-weight: 800;
+}
+
+.rank-empty__desc {
+  max-width: 440rpx;
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 23rpx;
+  line-height: 1.55;
+}
+
+.rank-empty__cta {
+  margin-top: 16rpx;
+  height: 70rpx;
+  line-height: 70rpx;
+  padding: 0 36rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #ffe27a 0%, #ffb84d 100%);
+  color: #14182d;
+  font-size: 24rpx;
+  font-weight: 900;
+  box-shadow: 0 8rpx 20rpx rgba(255, 200, 90, 0.28);
 }
 
 .rank-podium {

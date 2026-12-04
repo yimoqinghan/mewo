@@ -374,6 +374,8 @@
         <text>{{isPlaying ? '正在播放真猫声给它听…' : '▶ 播放真猫声给它听'}}</text>
       </button>
 
+      <text wx:if="{{speechError}}" class="stage-error">{{speechError}}</text>
+
       <view wx:if="{{speech.toneGuide || speech.bodyAction}}" class="coach-strip">
         <view wx:if="{{speech.toneGuide}}" class="coach-item">
           <text class="coach-item__k">语调参考</text>

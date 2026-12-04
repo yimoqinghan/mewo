@@ -1,0 +1,708 @@
+.bday-mask {
+  position: fixed;
+  z-index: 980;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
+  background: rgba(16, 18, 30, 0.72);
+  backdrop-filter: blur(10px);
+}
+
+.bday-card {
+  position: relative;
+  width: 100%;
+  max-width: 660rpx;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 28rpx 30rpx 30rpx;
+  border-radius: 34rpx;
+  background: linear-gradient(180deg, #fffdf7 0%, #f9f2e1 100%);
+  border: 2rpx solid rgba(214, 189, 138, 0.55);
+  box-shadow: 0 28rpx 72rpx rgba(10, 12, 24, 0.42), inset 0 2rpx 0 rgba(255, 255, 255, 0.9);
+  box-sizing: border-box;
+}
+
+.bday-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-bottom: 18rpx;
+}
+
+.bday-switcher__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  height: 48rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  background: rgba(34, 30, 24, 0.06);
+  color: #5c5346;
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.bday-switcher__pill.is-on {
+  background: #231f1b;
+  color: #f8dfa4;
+}
+
+.bday-switcher__dot {
+  font-size: 19rpx;
+  opacity: 0.85;
+}
+
+/* 法式特刊页眉 */
+.issue-masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.issue-masthead__meta {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.issue-masthead__brand {
+  color: #6e5a3a;
+  font-size: 19rpx;
+  font-weight: 800;
+  letter-spacing: 2.4rpx;
+}
+
+.issue-masthead__date {
+  padding: 4rpx 12rpx;
+  border-radius: 999rpx;
+  background: rgba(182, 138, 62, 0.14);
+  color: #7e5d24;
+  font-size: 18rpx;
+  font-weight: 800;
+}
+
+.issue-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  background: rgba(35, 31, 27, 0.08);
+  color: #574e41;
+  font-size: 32rpx;
+}
+
+.issue-rule {
+  height: 4rpx;
+  margin-top: 14rpx;
+  border-top: 2rpx solid #2a241e;
+  border-bottom: 1rpx solid rgba(42, 36, 30, 0.45);
+}
+
+.issue-title-block {
+  margin-top: 16rpx;
+  text-align: center;
+}
+
+.issue-title__en {
+  display: block;
+  color: #1f1b16;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 40rpx;
+  font-weight: 900;
+  letter-spacing: 3rpx;
+  line-height: 1.1;
+}
+
+.issue-title__sub {
+  display: block;
+  margin-top: 8rpx;
+  color: #8c6c37;
+  font-size: 22rpx;
+  font-weight: 700;
+  letter-spacing: 1.2rpx;
+}
+
+/* 复古邮票齿孔照片框 + 火漆印章 */
+.stamp-stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin-top: 22rpx;
+}
+
+.stamp-frame {
+  position: relative;
+  width: 310rpx;
+  padding: 14rpx 14rpx 18rpx;
+  background: #ffffff;
+  border-radius: 16rpx;
+  border: 3rpx dashed #d4be92;
+  box-shadow: 0 16rpx 36rpx rgba(95, 70, 32, 0.14);
+}
+
+.stamp-frame__img {
+  display: block;
+  width: 282rpx;
+  height: 262rpx;
+  border-radius: 10rpx;
+  overflow: hidden;
+}
+
+.stamp-frame__caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12rpx;
+  padding: 0 4rpx;
+}
+
+.stamp-frame__name {
+  color: #1f1b16;
+  font-size: 26rpx;
+  font-weight: 900;
+}
+
+.stamp-frame__age {
+  padding: 3rpx 12rpx;
+  border-radius: 999rpx;
+  background: #fdf2d6;
+  color: #9e6b16;
+  font-size: 19rpx;
+  font-weight: 800;
+}
+
+.wax-seal {
+  position: absolute;
+  right: 48rpx;
+  top: -12rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 106rpx;
+  height: 106rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #d96b59 0%, #9f3328 100%);
+  border: 3rpx solid rgba(255, 232, 184, 0.7);
+  box-shadow: 0 10rpx 24rpx rgba(159, 51, 40, 0.34);
+  transform: rotate(11deg);
+  color: #fff3d6;
+}
+
+.wax-seal.is-lit {
+  background: radial-gradient(circle at 30% 30%, #f5c962 0%, #c87b16 100%);
+  box-shadow: 0 10rpx 28rpx rgba(212, 142, 32, 0.45);
+  color: #241908;
+}
+
+.wax-seal__top {
+  font-size: 15rpx;
+  font-weight: 900;
+  letter-spacing: 1rpx;
+}
+
+.wax-seal__num {
+  font-size: 28rpx;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.wax-seal__btm {
+  font-size: 15rpx;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+/* 倒计时翻页条 */
+.countdown-banner {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  margin-top: 20rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 20rpx;
+  background: #231f1b;
+  color: #fff9ec;
+}
+
+.countdown-flip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 86rpx;
+  padding: 10rpx 12rpx;
+  border-radius: 14rpx;
+  background: linear-gradient(180deg, #39322b 0%, #2a241e 100%);
+  border: 1rpx solid rgba(248, 223, 164, 0.35);
+}
+
+.countdown-flip__num {
+  color: #ffe08a;
+  font-family: Georgia, serif;
+  font-size: 36rpx;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.countdown-flip__unit {
+  margin-top: 4rpx;
+  color: rgba(255, 243, 214, 0.68);
+  font-size: 15rpx;
+  font-weight: 800;
+  letter-spacing: 1.5rpx;
+}
+
+.countdown-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.countdown-copy__title {
+  display: block;
+  color: #fff6e0;
+  font-size: 24rpx;
+  font-weight: 800;
+}
+
+.countdown-copy__sub {
+  display: block;
+  margin-top: 4rpx;
+  color: rgba(255, 240, 210, 0.72);
+  font-size: 20rpx;
+  line-height: 1.4;
+}
+
+/* 卷首语祝福 */
+.editorial-letter {
+  margin-top: 20rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 20rpx;
+  background: rgba(255, 255, 255, 0.76);
+  border: 1rpx solid rgba(196, 168, 114, 0.34);
+}
+
+.editorial-letter__body {
+  display: block;
+  color: #3a3228;
+  font-size: 23rpx;
+  line-height: 1.65;
+}
+
+.editorial-quote {
+  margin-top: 14rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx dashed rgba(176, 146, 92, 0.4);
+}
+
+.editorial-quote__txt {
+  color: #8c5c19;
+  font-size: 22rpx;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+/* ==================== 高定镭射铝箔撕拉盲盒袋（Tear-Strip Foil Blind Pack） ==================== */
+.foil-pack-wrap {
+  position: relative;
+  margin-top: 20rpx;
+}
+
+.foil-pack {
+  position: relative;
+  border-radius: 22rpx;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1b1922 0%, #2c2536 42%, #1e1c24 72%, #332920 100%);
+  border: 2rpx solid rgba(236, 206, 146, 0.56);
+  box-shadow: 0 18rpx 40rpx rgba(22, 18, 30, 0.3), inset 0 1rpx 0 rgba(255, 240, 204, 0.35);
+}
+
+.foil-pack.is-locked {
+  opacity: 0.92;
+  border-color: rgba(210, 186, 138, 0.36);
+}
+
+/* 柔和镭射金属扫光 */
+.foil-shimmer {
+  position: absolute;
+  inset: -40% -80%;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0) 36%,
+    rgba(255, 232, 176, 0.16) 46%,
+    rgba(255, 196, 230, 0.14) 50%,
+    rgba(160, 235, 255, 0.14) 54%,
+    rgba(255, 255, 255, 0) 64%
+  );
+  animation: foilSweep 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* 顶部可撕离封口条 */
+.foil-top-cap {
+  position: relative;
+  z-index: 4;
+  background: linear-gradient(180deg, #3c3229 0%, #292226 100%);
+  border-bottom: 3rpx dashed rgba(247, 217, 148, 0.65);
+  transform-origin: right top;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.48s ease;
+}
+
+.foil-top-cap.is-ripped {
+  transform: translate(96rpx, -52rpx) rotate(14deg) scale(0.95);
+  opacity: 0;
+}
+
+/* 铝箔热压锯齿纹理 */
+.foil-crimp {
+  height: 12rpx;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 232, 176, 0.28) 0,
+    rgba(255, 232, 176, 0.28) 6rpx,
+    rgba(255, 255, 255, 0.04) 6rpx,
+    rgba(255, 255, 255, 0.04) 12rpx
+  );
+  border-bottom: 1rpx solid rgba(255, 232, 176, 0.18);
+}
+
+.foil-tear-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 54rpx;
+  padding: 0 22rpx;
+}
+
+/* 左右真实撕裂三角形缺口 */
+.foil-notch {
+  position: absolute;
+  bottom: -9rpx;
+  width: 18rpx;
+  height: 18rpx;
+  background: #fbf5e7;
+  transform: rotate(45deg);
+  z-index: 6;
+}
+
+.foil-notch--l {
+  left: -10rpx;
+}
+
+.foil-notch--r {
+  right: -10rpx;
+}
+
+.foil-tear-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 38rpx;
+  padding: 0 14rpx;
+  border-radius: 999rpx;
+  overflow: hidden;
+  background: rgba(255, 232, 176, 0.08);
+}
+
+.foil-tear-progress {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, rgba(255, 224, 128, 0.22) 0%, rgba(255, 224, 128, 0.65) 100%);
+  transition: width 0.12s linear;
+}
+
+.foil-tear-label {
+  position: relative;
+  z-index: 2;
+  color: #f6dc9c;
+  font-size: 18rpx;
+  font-weight: 800;
+  letter-spacing: 1.4rpx;
+}
+
+.foil-tear-tab {
+  position: relative;
+  z-index: 2;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #ffe285 0%, #e5a94c 100%);
+  color: #1c1712;
+  font-size: 20rpx;
+  font-weight: 900;
+  animation: tearNudge 1.4s ease-in-out infinite;
+}
+
+/* 撕裂缝隙迸发金光 */
+.foil-crack-flash {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: 56rpx;
+  height: 22rpx;
+  background: linear-gradient(90deg, rgba(255, 236, 172, 0.15) 0%, #fff6d0 50%, rgba(255, 198, 232, 0.8) 100%);
+  filter: blur(6rpx);
+  animation: crackFlash 0.52s ease-out forwards;
+}
+
+.foil-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 22rpx 24rpx 24rpx;
+}
+
+.foil-body__left {
+  flex: 1;
+  min-width: 0;
+}
+
+.foil-body__code {
+  display: block;
+  color: rgba(246, 220, 156, 0.7);
+  font-size: 16rpx;
+  font-weight: 800;
+  letter-spacing: 2rpx;
+}
+
+.foil-body__title {
+  display: block;
+  margin-top: 6rpx;
+  color: #fff9eb;
+  font-size: 27rpx;
+  font-weight: 900;
+  letter-spacing: 0.6rpx;
+}
+
+.foil-body__sub {
+  display: block;
+  margin-top: 6rpx;
+  color: rgba(255, 240, 212, 0.66);
+  font-size: 19rpx;
+}
+
+.foil-emblem {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, rgba(255, 234, 176, 0.22) 0%, rgba(255, 234, 176, 0.05) 100%);
+  border: 2rpx solid rgba(246, 220, 156, 0.42);
+}
+
+.foil-emblem.is-ready {
+  box-shadow: 0 0 28rpx rgba(255, 220, 130, 0.28);
+  animation: emblemPulse 2.2s ease-in-out infinite;
+}
+
+.foil-emblem__sym {
+  color: #ffe285;
+  font-size: 30rpx;
+  line-height: 1;
+}
+
+.foil-emblem__txt {
+  margin-top: 6rpx;
+  color: rgba(246, 220, 156, 0.85);
+  font-size: 13rpx;
+  font-weight: 800;
+  letter-spacing: 1.2rpx;
+}
+
+/* 已撕开态：典藏礼金卡从撕口滑出 */
+.foil-opened-card {
+  position: relative;
+  border-radius: 22rpx;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1b1e34 0%, #2b2144 55%, #1c2438 100%);
+  border: 2rpx solid rgba(154, 245, 208, 0.56);
+  box-shadow: 0 16rpx 36rpx rgba(22, 18, 36, 0.28);
+  animation: cardSlideOut 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.foil-opened-edge {
+  height: 10rpx;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 226, 133, 0.45) 0,
+    rgba(255, 226, 133, 0.45) 8rpx,
+    transparent 8rpx,
+    transparent 16rpx
+  );
+}
+
+.foil-opened-inner {
+  padding: 20rpx 24rpx 22rpx;
+}
+
+.foil-opened-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.foil-opened-tag {
+  color: #96f7d2;
+  font-size: 17rpx;
+  font-weight: 800;
+  letter-spacing: 1.5rpx;
+}
+
+.foil-opened-badge {
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: rgba(150, 247, 210, 0.16);
+  border: 1rpx solid rgba(150, 247, 210, 0.5);
+  color: #96f7d2;
+  font-size: 18rpx;
+  font-weight: 800;
+}
+
+.foil-opened-prize {
+  display: flex;
+  align-items: baseline;
+  gap: 6rpx;
+  margin-top: 10rpx;
+}
+
+.foil-opened-plus {
+  color: #ff98c3;
+  font-size: 32rpx;
+  font-weight: 900;
+}
+
+.foil-opened-num {
+  color: #ffe37e;
+  font-family: Georgia, serif;
+  font-size: 56rpx;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.foil-opened-unit {
+  margin-left: 4rpx;
+  color: #ffffff;
+  font-size: 24rpx;
+  font-weight: 800;
+}
+
+.foil-opened-note {
+  display: block;
+  margin-top: 8rpx;
+  color: rgba(255, 246, 222, 0.72);
+  font-size: 20rpx;
+}
+
+@keyframes foilSweep {
+  0% { transform: translateX(-45%); }
+  55% { transform: translateX(45%); }
+  100% { transform: translateX(45%); }
+}
+
+@keyframes tearNudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(6rpx); }
+}
+
+@keyframes crackFlash {
+  0% { opacity: 0; transform: scaleX(0.1); transform-origin: left center; }
+  45% { opacity: 1; transform: scaleX(1); transform-origin: left center; }
+  100% { opacity: 0; transform: scaleX(1.05); }
+}
+
+@keyframes emblemPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+@keyframes cardSlideOut {
+  0% { opacity: 0; transform: translateY(24rpx) scale(0.94); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.bday-error {
+  display: block;
+  margin-top: 12rpx;
+  color: #c7342b;
+  font-size: 22rpx;
+  font-weight: 700;
+  text-align: center;
+}
+
+.bday-footer {
+  margin-top: 18rpx;
+}
+
+.bday-footer__btn {
+  height: 78rpx;
+  line-height: 78rpx;
+  border-radius: 999rpx;
+  text-align: center;
+  font-size: 25rpx;
+  font-weight: 800;
+}
+
+.bday-footer__btn--primary {
+  background: #231f1b;
+  color: #f8dfa4;
+}
+
+/* 霓虹流金礼花动画（纯 CSS GPU 合成层） */
+.bday-fireworks {
+  position: absolute;
+  z-index: 20;
+  left: 50%;
+  top: 46%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.fw-spark {
+  position: absolute;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.fw-spark--1  { background: #ffe27a; animation: fw1 0.95s ease-out forwards; }
+.fw-spark--2  { background: #ff6ea9; animation: fw2 0.95s ease-out forwards; }
+.fw-spark--3  { background: #5ce1e6; animation: fw3 0.95s ease-out forwards; }
+.fw-spark--4  { background: #b28dff; animation: fw4 0.95s ease-out forwards; }
+.fw-spark--5  { background: #ffd166; animation: fw5 0.95s ease-out forwards; }
+.fw-spark--6  { background: #7bf1a8; animation: fw6 0.95s ease-out forwards; }
+.fw-spark--7  { background: #ff9f68; animation: fw7 0.95s ease-out forwards; }
+.fw-spark--8  { background: #ffe27a; animation: fw8 0.95s ease-out forwards; }
+.fw-spark--9  { background: #ff6ea9; animation: fw9 1.05s ease-out forwards; }
+.fw-spark--10 { background: #5ce1e6; animation: fw10 1.05s ease-out forwards; }
+.fw-spark--11 { background: #b28dff; animation: fw11 1.05s ease-out forwards; }
+.fw-spark--12 { background: #7bf1a8; animation: fw12 1.05s ease-out forwards; }
+
+@keyframes fw1  { 0% { opacity: 1; transform: translate(0, 0) scale(0.4); } 100% { opacity: 0; transform: translate(-200rpx, -220rpx) scale(1.2); } }
+@keyframes fw2  { 0% { opacity: 1; transform: translate(0, 0) scale(0.4); } 100% { opacity: 0; transform: translate(210rpx, -200rpx) scale(1.2); } }
+@keyframes fw3  { 0% { opacity: 1; transform: translate(0, 0) scale(0.4); } 100% { opacity: 0; transform: translate(-240rpx, -40rpx) scale(1.1); } }
+@keyframes fw4  { 0% { opacity: 1; transform: translate(0, 0) scale(0.4); } 100% { opacity: 0; transform: translate(240rpx, -20rpx) scale(1.1); } }
+@keyframes fw5  { 0% { opacity: 1; transform: translate(0, 0) scale(0.4); } 100% { opacity: 0; transform: translate(-150rpx, 180rpx) scale(1.1); } }
+@keyframes fw6  { 0% { opacity: 1; transform: translate(0, 0) scale(0.4); } 100% { opacity: 0; transform: translate(170rpx, 190rpx) scale(1.1); } }
+@keyframes fw7  { 0% { opacity: 1; transform: translate(0, 0) scale(0.4); } 100% { opacity: 0; transform: translate(0, -260rpx) scale(1.3); } }
+@keyframes fw8  { 0% { opacity: 1; transform: translate(0, 0) scale(0.4); } 100% { opacity: 0; transform: translate(0, 230rpx) scale(1.1); } }
+@keyframes fw9  { 0% { opacity: 1; transform: translate(0, 0) scale(0.5); } 100% { opacity: 0; transform: translate(-110rpx, -240rpx) scale(0.9); } }
+@keyframes fw10 { 0% { opacity: 1; transform: translate(0, 0) scale(0.5); } 100% { opacity: 0; transform: translate(120rpx, -230rpx) scale(0.9); } }
+@keyframes fw11 { 0% { opacity: 1; transform: translate(0, 0) scale(0.5); } 100% { opacity: 0; transform: translate(-220rpx, 110rpx) scale(0.9); } }
+@keyframes fw12 { 0% { opacity: 1; transform: translate(0, 0) scale(0.5); } 100% { opacity: 0; transform: translate(220rpx, 100rpx) scale(0.9); } }

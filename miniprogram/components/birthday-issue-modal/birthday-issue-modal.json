@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "paw-image": "/components/paw-image/paw-image"
+  }
+}

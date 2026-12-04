@@ -123,6 +123,18 @@
     </view>
   </view>
 
+  <!-- 2.5 法式胶片风 · 猫咪生日倒计时 / 今日诞辰特刊入口（仅 7 天内有猫咪过生日时展示） -->
+  <view
+    wx:if="{{birthdayBanner}}"
+    class="bday-strip {{birthdayBanner.status === 'today' ? 'is-today' : ''}}"
+    bindtap="openBirthdayModal"
+    hover-class="bday-strip--hover"
+  >
+    <view class="bday-strip__stamp">{{birthdayBanner.status === 'today' ? '🎁 今日特刊' : '🎞️ T-' + birthdayBanner.daysLeft}}</view>
+    <text class="bday-strip__text">{{birthdayBanner.status === 'today' ? (birthdayBanner.claimed ? '「' + birthdayBanner.catName + '」' + birthdayBanner.turningAge + '岁生日特刊 · 盲盒已启封' : '「' + birthdayBanner.catName + '」' + birthdayBanner.turningAge + '岁特刊已出版 · 神秘盲盒待拆封') : '距「' + birthdayBanner.catName + '」' + birthdayBanner.turningAge + '岁特刊还有 ' + birthdayBanner.daysLeft + ' 天 · 神秘盲盒待启封'}}</text>
+    <text class="bday-strip__arrow">›</text>
+  </view>
+
   <!-- 玩法下拉浮层 -->
   <view wx:if="{{showMoreMenu}}" class="popover-mask" catchtap="closeMoreMenu"></view>
   <view wx:if="{{showMoreMenu}}" class="more-popover" style="top: calc({{statusBarHeight}}px + 284rpx);" catchtap="stopTap">
@@ -455,4 +467,14 @@
       </view>
     </view>
   </view>
+
+  <!-- 猫咪生日法式胶片特刊 × 霓虹礼花仪式弹窗 -->
+  <birthday-issue-modal
+    visible="{{showBirthdayModal}}"
+    items="{{upcomingBirthdays}}"
+    initial-index="{{birthdayModalIndex}}"
+    bind:close="closeBirthdayModal"
+    bind:claimed="onBirthdayClaimed"
+    bind:create="onBirthdayGoCreate"
+  />
 </view>

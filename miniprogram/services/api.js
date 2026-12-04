@@ -347,6 +347,14 @@ const getPublicCatShare = (shareCode) =>
     path: `/v1/cats/public-share/${encodeURIComponent(shareCode)}`,
     needAuth: false
   });
+const getUpcomingCatBirthdays = () =>
+  http.request({ path: '/v1/cats/birthdays/upcoming' });
+const claimCatBirthday = (catId) =>
+  http.request({
+    path: `/v1/cats/${encodeURIComponent(catId)}/birthday/claim`,
+    method: 'POST',
+    data: {}
+  });
 
 const savePersona = (catId, payload) =>
   http.request({ path: `/v1/cats/${catId}/persona`, method: 'PUT', data: payload });
@@ -721,6 +729,51 @@ const closeAdoption = (id) =>
     data: {}
   });
 
+const listTraces = (params = {}) => {
+  const qs = [];
+  if (params.scope) qs.push(`scope=${encodeURIComponent(params.scope)}`);
+  if (params.city) qs.push(`city=${encodeURIComponent(params.city)}`);
+  if (params.limit) qs.push(`limit=${encodeURIComponent(params.limit)}`);
+  return http.request({
+    path: `/v1/traces${qs.length ? `?${qs.join('&')}` : ''}`,
+    needAuth: http.hasSession()
+  });
+};
+
+const getTraceLeaderboard = (params = {}) => {
+  const qs = [];
+  if (params.tab) qs.push(`tab=${encodeURIComponent(params.tab)}`);
+  if (params.city) qs.push(`city=${encodeURIComponent(params.city)}`);
+  if (params.limit) qs.push(`limit=${encodeURIComponent(params.limit)}`);
+  return http.request({
+    path: `/v1/traces/leaderboard${qs.length ? `?${qs.join('&')}` : ''}`,
+    needAuth: http.hasSession()
+  });
+};
+
+const createTrace = (payload) =>
+  http.request({ path: '/v1/traces', method: 'POST', data: payload });
+
+const updateTrace = (id, payload) =>
+  http.request({
+    path: `/v1/traces/${encodeURIComponent(id)}`,
+    method: 'PATCH',
+    data: payload
+  });
+
+const deleteTrace = (id) =>
+  http.request({
+    path: `/v1/traces/${encodeURIComponent(id)}`,
+    method: 'DELETE'
+  });
+
+const createTraceComment = (id, content) =>
+  http.request({
+    path: `/v1/traces/${encodeURIComponent(id)}/comments`,
+    method: 'POST',
+    data: { content }
+  });
+
 async function castFortune(payload) {
   return http.request({
     path: '/v1/fortune',
@@ -789,6 +842,8 @@ const remoteApi = {
   setDefaultCat,
   createCatShareQr,
   getPublicCatShare,
+  getUpcomingCatBirthdays,
+  claimCatBirthday,
   savePersona,
   uploadImage,
   importImageUrl,
@@ -840,7 +895,13 @@ const remoteApi = {
   unlockAdoption,
   confirmAdoptionHandover,
   blessAdoption,
-  closeAdoption
+  closeAdoption,
+  listTraces,
+  getTraceLeaderboard,
+  createTrace,
+  updateTrace,
+  deleteTrace,
+  createTraceComment
 };
 
 

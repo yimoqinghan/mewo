@@ -52,6 +52,14 @@ const CONFIG_SCHEMAS: Record<string, { title: string; fields: FieldDef[] }> = {
         ]
       }
     ]
+  },
+  'cat.birthday': {
+    title: '猫咪生日提醒与礼金配置',
+    fields: [
+      { name: 'enabled', label: '启用猫咪生日祝福与礼金', help: '开启后，猫咪生日前倒计时及生日当天在小程序首页弹出年度特刊仪式', type: 'boolean' },
+      { name: 'countdownDays', label: '倒计时提前提醒天数', help: '距离猫咪生日多少天内展示首页倒计时提醒胶囊（默认 7 天）', type: 'number', unit: '天', min: 1 },
+      { name: 'rewardCoins', label: '生日礼金赠送喵币', help: '猫咪生日当天启封礼盒后赠送给用户的喵币数（默认 100 喵币，每只猫每年限领 1 次）', type: 'number', unit: '喵币', min: 0 }
+    ]
   }
 };
 

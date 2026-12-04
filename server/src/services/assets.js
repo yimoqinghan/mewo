@@ -70,10 +70,16 @@ export async function resolveAssetUrls(assetIds = [], options = {}) {
       // CDN 的 /u/ 路径当前没有配置私有桶回源授权，直接返回 CDN URL 会得到 403；
       // CDN 只用于 server/modules/assets/routes.js 中的公开 static/ 品牌素材。
       const isUserMedia = row.object_key.startsWith('u/');
-      if (config.cos.cdnPublicMedia && !isUserMedia) {
+      const isStaticAsset = row.object_key.startsWith('static/');
+      if ((config.cos.cdnPublicMedia || isStaticAsset) && !isUserMedia) {
         const url = cdnUrl(row.object_key);
         if (url) {
           map.set(row.id, url);
+          return;
+        }
+        if (isStaticAsset) {
+          const rel = row.object_key.slice('static/'.length);
+          map.set(row.id, `${config.publicBaseUrl.replace(/\/$/, '')}/assets/${rel}`);
           return;
         }
       }
@@ -154,6 +160,12 @@ export async function resolveUserAvatarUrl(raw) {
     } catch {
       return null;
     }
+  }
+  if (val.startsWith('static/')) {
+    const url = cdnUrl(val);
+    if (url) return url;
+    const rel = val.slice('static/'.length);
+    return `${config.publicBaseUrl.replace(/\/$/, '')}/assets/${rel}`;
   }
   if (/^https?:\/\//i.test(val) || val.startsWith('/dev-storage/')) return val;
   return null;

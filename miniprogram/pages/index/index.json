@@ -4,6 +4,7 @@
   "usingComponents": {
     "bottom-nav": "/components/bottom-nav/bottom-nav",
     "share-sheet": "/components/share-sheet/share-sheet",
-    "paw-image": "/components/paw-image/paw-image"
+    "paw-image": "/components/paw-image/paw-image",
+    "birthday-issue-modal": "/components/birthday-issue-modal/birthday-issue-modal"
   }
 }

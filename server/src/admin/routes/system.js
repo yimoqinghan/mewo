@@ -40,6 +40,15 @@ const DEFAULT_SYSTEM_CONFIGS = [
       inviteFriendRewardCredits: 3,
       vipMonthlyPriceYuan: 19.9
     }
+  },
+  {
+    key: 'cat.birthday',
+    description: '猫咪生日提醒与生日礼金配置（倒计时天数与赠送喵币）',
+    value: {
+      enabled: true,
+      countdownDays: 7,
+      rewardCoins: 100
+    }
   }
 ];
 

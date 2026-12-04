@@ -1,0 +1,161 @@
+<view wx:if="{{visible && current}}" class="bday-mask" catchtap="onClose">
+  <view class="bday-card {{current.status === 'today' ? 'is-today' : 'is-countdown'}} {{burstActive ? 'is-burst' : ''}}" catchtap="noop">
+    <!-- 启封瞬间的霓虹×流金礼花粒子层 -->
+    <view wx:if="{{burstActive}}" class="bday-fireworks" aria-hidden="true">
+      <view class="fw-spark fw-spark--1"></view>
+      <view class="fw-spark fw-spark--2"></view>
+      <view class="fw-spark fw-spark--3"></view>
+      <view class="fw-spark fw-spark--4"></view>
+      <view class="fw-spark fw-spark--5"></view>
+      <view class="fw-spark fw-spark--6"></view>
+      <view class="fw-spark fw-spark--7"></view>
+      <view class="fw-spark fw-spark--8"></view>
+      <view class="fw-spark fw-spark--9"></view>
+      <view class="fw-spark fw-spark--10"></view>
+      <view class="fw-spark fw-spark--11"></view>
+      <view class="fw-spark fw-spark--12"></view>
+    </view>
+
+    <!-- 多猫切换胶囊 -->
+    <view wx:if="{{items.length > 1}}" class="bday-switcher">
+      <view
+        wx:for="{{items}}"
+        wx:key="catId"
+        class="bday-switcher__pill {{index === activeIdx ? 'is-on' : ''}}"
+        data-index="{{index}}"
+        bindtap="switchCat"
+      >
+        <text>{{item.catName}}</text>
+        <text class="bday-switcher__dot">{{item.daysLeft === 0 ? '🎂' : item.daysLeft + '天'}}</text>
+      </view>
+    </view>
+
+    <!-- 法式胶片特刊双线页眉 -->
+    <view class="issue-masthead">
+      <view class="issue-masthead__meta">
+        <text class="issue-masthead__brand">YANMIAO PRESS · {{current.issueNo}}</text>
+        <text class="issue-masthead__date">{{current.birthYear}}.{{current.birthMonthDay}}</text>
+      </view>
+      <view class="issue-close" bindtap="onClose">×</view>
+    </view>
+    <view class="issue-rule"></view>
+
+    <view class="issue-title-block">
+      <text class="issue-title__en">THE BIRTHDAY ISSUE</text>
+      <text class="issue-title__sub">{{current.editionTag}}</text>
+    </view>
+
+    <!-- 邮票齿孔照片框 + 烫金纪念邮戳 -->
+    <view class="stamp-stage">
+      <view class="stamp-frame">
+        <paw-image
+          class="stamp-frame__img"
+          src="{{current.avatarUrl || fallbackAvatar}}"
+          mode="aspectFill"
+          paw-size="md"
+        />
+        <view class="stamp-frame__caption">
+          <text class="stamp-frame__name">{{current.catName}}</text>
+          <text class="stamp-frame__age">{{current.turningAge}} 岁限定</text>
+        </view>
+      </view>
+      <view class="wax-seal {{current.status === 'today' ? 'is-lit' : ''}}">
+        <text class="wax-seal__top">{{current.status === 'today' ? 'HAPPY' : 'T-' + current.daysLeft}}</text>
+        <text class="wax-seal__num">{{current.turningAge}}岁</text>
+        <text class="wax-seal__btm">{{current.birthdayLabel}}</text>
+      </view>
+    </view>
+
+    <!-- 倒计时翻页条（生日前 1~7 天展示） -->
+    <view wx:if="{{current.status === 'countdown'}}" class="countdown-banner">
+      <view class="countdown-flip">
+        <text class="countdown-flip__num">{{current.daysLeft}}</text>
+        <text class="countdown-flip__unit">DAYS</text>
+      </view>
+      <view class="countdown-copy">
+        <text class="countdown-copy__title">距 {{current.catName}} {{current.turningAge}} 岁诞辰还有 {{current.daysLeft}} 天</text>
+        <text class="countdown-copy__sub">{{current.countdownSubtitle}}</text>
+      </view>
+    </view>
+
+    <!-- 杂志卷首语 + 猫咪盲盒暗号语录 -->
+    <view class="editorial-letter">
+      <text class="editorial-letter__body">{{current.blessingLetter}}</text>
+      <view class="editorial-quote">
+        <text class="editorial-quote__txt">{{current.meowQuote}}</text>
+      </view>
+    </view>
+
+    <!-- 高定镭射铝箔撕拉盲盒袋（支持点击或右滑撕裂封口） -->
+    <view class="foil-pack-wrap">
+      <!-- 未撕开 / 正在撕裂中：完整铝箔盲盒封袋 -->
+      <view
+        wx:if="{{tearStage !== 'opened'}}"
+        class="foil-pack {{tearStage === 'tearing' ? 'is-tearing' : ''}} {{!current.canClaim ? 'is-locked' : ''}}"
+        bindtap="onClaimGift"
+        bindtouchstart="onTearTouchStart"
+        bindtouchmove="onTearTouchMove"
+        bindtouchend="onTearTouchEnd"
+      >
+        <view class="foil-shimmer"></view>
+
+        <!-- 顶部可撕离封口条（沿锯齿虚线向右上方卷曲撕离） -->
+        <view class="foil-top-cap {{tearStage === 'tearing' ? 'is-ripped' : ''}}">
+          <view class="foil-crimp"></view>
+          <view class="foil-tear-row">
+            <view class="foil-notch foil-notch--l"></view>
+            <view class="foil-tear-track">
+              <view class="foil-tear-progress" style="width: {{tearProgress}}%;"></view>
+              <text class="foil-tear-label">{{tearStage === 'tearing' ? '正在撕开铝箔封口…' : (current.canClaim ? 'TEAR HERE · 右滑或轻触撕开' : 'SEALED · ' + current.birthdayLabel + ' 0点开放撕封')}}</text>
+              <text wx:if="{{current.canClaim && tearStage === 'idle'}}" class="foil-tear-tab">››</text>
+            </view>
+            <view class="foil-notch foil-notch--r"></view>
+          </view>
+        </view>
+
+        <!-- 撕裂瞬间从缝隙迸发的金光束 -->
+        <view wx:if="{{tearStage === 'tearing'}}" class="foil-crack-flash"></view>
+
+        <!-- 袋身主体（黑金潮玩盲盒极简排版，绝不剧透奖励） -->
+        <view class="foil-body">
+          <view class="foil-body__left">
+            <text class="foil-body__code">LIMITED BLIND PACK · {{current.issueNo}}</text>
+            <text class="foil-body__title">{{current.catName}} 的年度神秘盲盒</text>
+            <text class="foil-body__sub">{{current.canClaim ? '内含寿星限定心意 · 撕开即刻揭晓' : '🔒 封口已火漆锁定，生日当天可撕开'}}</text>
+          </view>
+          <view class="foil-emblem {{current.canClaim ? 'is-ready' : ''}}">
+            <text class="foil-emblem__sym">{{current.canClaim ? '✦' : '🔒'}}</text>
+            <text class="foil-emblem__txt">{{current.canClaim ? 'MYSTERY' : 'LOCKED'}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 已撕开态：锯齿撕口 + 典藏礼金卡从袋口滑出揭晓 -->
+      <view wx:else class="foil-opened-card">
+        <view class="foil-opened-edge"></view>
+        <view class="foil-opened-inner">
+          <view class="foil-opened-head">
+            <text class="foil-opened-tag">✦ BLIND PACK UNBOXED · 盲盒已撕开</text>
+            <text class="foil-opened-badge">✓ 已入账</text>
+          </view>
+          <view class="foil-opened-prize">
+            <text class="foil-opened-plus">+</text>
+            <text class="foil-opened-num">{{current.rewardCoins}}</text>
+            <text class="foil-opened-unit">喵币</text>
+          </view>
+          <text class="foil-opened-note">「{{current.catName}}」{{current.turningAge}} 岁限定生日礼金已存入你的钱包</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 错误态在当前弹窗内直接展示 -->
+    <text wx:if="{{errorText}}" class="bday-error">{{errorText}}</text>
+
+    <!-- 底部仪式行动按钮 -->
+    <view class="bday-footer">
+      <view class="bday-footer__btn bday-footer__btn--primary" bindtap="onGoCreate">
+        <text>{{current.status === 'today' ? '拍一张 ' + current.turningAge + ' 岁生日大片' : '提前筹备生日主题大片'}}</text>
+      </view>
+    </view>
+  </view>
+</view>
