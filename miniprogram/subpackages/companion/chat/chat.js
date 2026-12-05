@@ -292,6 +292,16 @@ Page({
     });
   },
 
+  pickActionEmoji(text = '') {
+    const s = String(text || '');
+    if (/罐头|冻干|猫条|吃|舔|闻|啃|吞|嘴/.test(s)) return '🐟';
+    if (/蹭|抱|踩奶|贴|窝|撒娇|翻肚皮|呼噜/.test(s)) return '🤍';
+    if (/睡|困|哈欠|懒腰|闭眼|打盹/.test(s)) return '💤';
+    if (/哼|炸毛|瞪|生气|背过身|别过头|心虚|躲/.test(s)) return '😼';
+    if (/歪头|看|盯|瞅|眨眼|耳朵|听/.test(s)) return '👀';
+    return '🐾';
+  },
+
   /**
    * 将猫咪回复拆分为「普通说话内容 (speech)」与「动作/神态/内心独白 (action)」：
    * 支持中文括号（...）、英文括号(...)、星号 *...*，并兼容流式吐字中尚未闭合的末尾括号。
@@ -310,7 +320,7 @@ Page({
       }
       const actionText = (match[1] || match[2] || match[3] || '').trim();
       if (actionText) {
-        segments.push({ type: 'action', text: actionText });
+        segments.push({ type: 'action', text: `${this.pickActionEmoji(actionText)} ${actionText}` });
       }
       lastIndex = re.lastIndex;
     }
@@ -322,7 +332,7 @@ Page({
         const before = tail.slice(0, openIdx);
         const partialAction = tail.slice(openIdx + 1).trim();
         if (before) segments.push({ type: 'speech', text: before });
-        if (partialAction) segments.push({ type: 'action', text: partialAction });
+        if (partialAction) segments.push({ type: 'action', text: `${this.pickActionEmoji(partialAction)} ${partialAction}` });
       } else if (tail) {
         segments.push({ type: 'speech', text: tail });
       }
