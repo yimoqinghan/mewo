@@ -455,16 +455,39 @@ Page({
         .slice(-24)
         .map((item) => ({ role: item.role, text: item.text }));
 
-      let streamedText = '';
-      let lastFlushAt = 0;
-      let flushTimer = null;
-      const flushStreamText = () => {
-        if (!streamedText) return;
-        const nextMessages = this.decorateMessages(
-          messages.map((item) => item.id === pending.id ? { ...item, text: streamedText, pending: false } : item)
-        );
-        this.setData({ messages: nextMessages, lastMessageId: this.lastMessageId(nextMessages) });
-        lastFlushAt = Date.now();
+      let targetChars = [];
+      let shownCount = 0;
+      let streamFinished = false;
+      let resolveDrain = null;
+      const drainPromise = new Promise((resolve) => { resolveDrain = resolve; });
+
+      const stopTypewriter = () => {
+        if (this.typewriterTimer) {
+          clearInterval(this.typewriterTimer);
+          this.typewriterTimer = null;
+        }
+      };
+
+      const startTypewriter = () => {
+        if (this.typewriterTimer) return;
+        this.typewriterTimer = setInterval(() => {
+          const backlog = targetChars.length - shownCount;
+          if (backlog <= 0) {
+            if (streamFinished) {
+              stopTypewriter();
+              if (resolveDrain) resolveDrain();
+            }
+            return;
+          }
+          // 匀速温柔吐字（36ms/帧，常规 1~2 字，积压较多时微加速避免长回复拖沓；按码点切片不截断 Emoji）
+          const step = backlog > 60 ? 3 : (backlog > 28 ? 2 : 1);
+          shownCount = Math.min(targetChars.length, shownCount + step);
+          const displayText = targetChars.slice(0, shownCount).join('');
+          const nextMessages = this.decorateMessages(
+            messages.map((item) => item.id === pending.id ? { ...item, text: displayText, pending: false } : item)
+          );
+          this.setData({ messages: nextMessages, lastMessageId: this.lastMessageId(nextMessages) });
+        }, 36);
       };
 
       const sendFn = api.sendChatStream || api.sendChat;
@@ -482,27 +505,32 @@ Page({
               clearInterval(this.thinkingTimer);
               this.thinkingTimer = null;
             }
-            streamedText += piece;
-            const now = Date.now();
-            if (now - lastFlushAt >= 65) {
-              clearTimeout(flushTimer);
-              flushTimer = null;
-              flushStreamText();
-            } else if (!flushTimer) {
-              flushTimer = setTimeout(() => {
-                flushTimer = null;
-                flushStreamText();
-              }, 65);
-            }
+            targetChars = targetChars.concat(Array.from(piece));
+            startTypewriter();
           }
         }
       );
-      if (flushTimer) {
-        clearTimeout(flushTimer);
-        flushTimer = null;
-      }
-      const replyText = result.message?.content || result.message?.text || result.text || streamedText;
+
+      const replyText = result.message?.content || result.message?.text || result.text || targetChars.join('');
       if (!replyText) throw new Error('模型没有返回有效回复，请稍后重试');
+
+      // 若走了非流式回退或还有尾部字符未吐完，交由打字机平滑吐完再定稿
+      const finalChars = Array.from(replyText);
+      if (finalChars.length > targetChars.length) {
+        if (this.thinkingTimer) {
+          clearInterval(this.thinkingTimer);
+          this.thinkingTimer = null;
+        }
+        targetChars = finalChars;
+        startTypewriter();
+      }
+      streamFinished = true;
+      if (shownCount < targetChars.length && this.typewriterTimer) {
+        await drainPromise;
+      } else {
+        stopTypewriter();
+      }
+
       const nextMessages = this.decorateMessages(messages.map((item) => item.id === pending.id ? { ...item, id: result.message?.id || item.id, text: replyText, pending: false, createdAt: result.message?.createdAt ? Date.parse(result.message.createdAt) : Date.now() } : item));
       this.setData({ messages: nextMessages, lastMessageId: this.lastMessageId(nextMessages) });
       storage.saveChatMessages(cat.id, nextMessages);
@@ -520,6 +548,8 @@ Page({
     } finally {
       clearInterval(this.thinkingTimer);
       this.thinkingTimer = null;
+      clearInterval(this.typewriterTimer);
+      this.typewriterTimer = null;
       this.sending = false;
     }
   },
@@ -527,6 +557,8 @@ Page({
   onUnload() {
     clearInterval(this.thinkingTimer);
     this.thinkingTimer = null;
+    clearInterval(this.typewriterTimer);
+    this.typewriterTimer = null;
   },
 
   clearChat() {
