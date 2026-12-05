@@ -1,9 +1,54 @@
 """纯透明背景抠图（无白描边），用于 3D 猫咪形象透明化。stdin/stdout 均为二进制。"""
 import io, os, sys, json
+from collections import deque
 from pathlib import Path
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 Image.MAX_IMAGE_PIXELS = 24000000
+
+
+def fill_interior_holes(image):
+    """修补前景主体内部被误判为透明/半透明的空洞（尤其针对白猫/布偶猫高光白毛）。"""
+    width, height = image.size
+    alpha = image.getchannel('A')
+    px = alpha.load()
+    visited = bytearray(width * height)
+    queue = deque()
+
+    def seed(x, y):
+        idx = y * width + x
+        if visited[idx] or px[x, y] >= 40:
+            return
+        visited[idx] = 1
+        queue.append((x, y))
+
+    for x in range(width):
+        seed(x, 0)
+        seed(x, height - 1)
+    for y in range(1, height - 1):
+        seed(0, y)
+        seed(width - 1, y)
+
+    while queue:
+        x, y = queue.popleft()
+        if x > 0:
+            seed(x - 1, y)
+        if x + 1 < width:
+            seed(x + 1, y)
+        if y > 0:
+            seed(x, y - 1)
+        if y + 1 < height:
+            seed(x, y + 1)
+
+    # 凡是从四边背景无法连通的内部像素，均属于猫身内部，强制恢复不透明防止像素丢失
+    for y in range(height):
+        row = y * width
+        for x in range(width):
+            if not visited[row + x] and px[x, y] < 255:
+                px[x, y] = 255
+
+    image.putalpha(alpha)
+    return image
 
 
 def cutout(data, session_factory=None):
@@ -30,6 +75,7 @@ def cutout(data, session_factory=None):
         from rembg import remove, new_session
         session = (session_factory or new_session)(model, providers=['CPUExecutionProvider'])
         image = remove(image, session=session).convert('RGBA')
+        image = fill_interior_holes(image)
         alpha = image.getchannel('A')
 
     solid = alpha.point(lambda p: 255 if p >= 80 else 0)

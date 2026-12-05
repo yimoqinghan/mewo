@@ -127,7 +127,7 @@ function build3dPrompt(cat) {
   const dressSection = dressParts ? `服装与随身道具搭配：${dressParts}，请自然贴合身体、细节精致且不遮挡猫脸和耳朵。` : '';
   const customReq = String(cat.avatarPrompt || '').trim();
   const customPart = customReq ? `用户特别补充的要求：${customReq}。` : '';
-  return `根据参考照片中猫咪的真实毛色花纹、耳型与眼色，创作一只全身猫咪 3D 形象。姿态与形态要求：${poseObj.prompt}。${desc}${dressSection}${customPart}视觉风格采用${styleObj.prompt}，造型简洁利落、色彩明快通透，干净纯白背景（#FFFFFF）便于抠成透明背景，无文字无边框无水印，全身居中完整，适合作为 App 首页主角展示。`;
+  return `根据参考照片中猫咪的真实毛色花纹、耳型与眼色，创作一只全身猫咪 3D 形象。姿态与形态要求：${poseObj.prompt}。${desc}${dressSection}${customPart}视觉风格采用${styleObj.prompt}，造型简洁利落、色彩明快通透；猫咪全身外轮廓清晰完整，浅色与白色毛发边缘带有自然柔和的立体轮廓光影，与纯白背景（#FFFFFF）保持清晰边界分离（不融进背景），无文字无边框无水印，全身居中完整，适合作为 App 首页主角展示。`;
 }
 
 function extractWorkImageUrl(workData) {
