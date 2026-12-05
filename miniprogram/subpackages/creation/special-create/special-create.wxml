@@ -236,11 +236,14 @@
   <view wx:if="{{phase === 'generating'}}" class="special-loading-wrap">
     <generation-loading
       status-text="{{statusText}}"
-      subtitle="小猫正在认真准备，完成后会自动保存到喵作"
+      subtitle="{{videoMode ? '视频制作约需 2–3 分钟，可先去逛逛，做好后消息通知你' : '小猫正在认真准备，完成后会自动保存到喵作'}}"
       stage-label="{{progressStage}}"
       progress-hint="{{progressHint}}"
       progress="{{progress}}"
     />
+    <view class="special-bg-leave" bindtap="leaveForBackground">
+      <text>先去逛逛 · 做好后消息提醒我</text>
+    </view>
   </view>
 
   <!-- 生成完成：展示作品结果卡片 -->

@@ -1,5 +1,5 @@
 import { config } from '../../config.js';
-import { fetchJson } from '../../lib/http.js';
+import { fetchJson, fetchWithTimeout } from '../../lib/http.js';
 import { errors } from '../../lib/errors.js';
 
 function clean(value, fallback = '') {
@@ -8,6 +8,19 @@ function clean(value, fallback = '') {
 
 function listValue(value) {
   return Array.isArray(value) ? value.filter(Boolean).join('、') : clean(value);
+}
+
+function resolveProviderModel(model) {
+  if (!config.ai.chat.baseUrl || !config.ai.chat.apiKey) {
+    throw errors.unsupported('聊天模型服务尚未配置，请先配置 CHAT_BASE_URL 和 CHAT_API_KEY');
+  }
+  const providerModel = config.ai.chat.models.some((item) => item.id === model)
+    ? model
+    : config.ai.chat.modelAliases[model];
+  if (!providerModel) {
+    throw errors.badRequest('聊天模型不可用');
+  }
+  return providerModel;
 }
 
 export function buildCatSystemPrompt({ cat, persona }) {
@@ -38,17 +51,8 @@ export function buildCatSystemPrompt({ cat, persona }) {
   ].join('\n');
 }
 
-export async function chatCompletion({ model, messages, systemPrompt, maxTokens = 900, timeoutMs = config.ai.timeoutMs }) {
-  if (!config.ai.chat.baseUrl || !config.ai.chat.apiKey) {
-    throw errors.unsupported('聊天模型服务尚未配置，请先配置 CHAT_BASE_URL 和 CHAT_API_KEY');
-  }
-
-  const providerModel = config.ai.chat.models.some((item) => item.id === model)
-    ? model
-    : config.ai.chat.modelAliases[model];
-  if (!providerModel) {
-    throw errors.badRequest('聊天模型不可用');
-  }
+export async function chatCompletion({ model, messages, systemPrompt, maxTokens = 360, timeoutMs = config.ai.timeoutMs }) {
+  const providerModel = resolveProviderModel(model);
 
   const payload = await fetchJson(`${config.ai.chat.baseUrl.replace(/\/$/, '')}/chat/completions`, {
     method: 'POST',
@@ -78,5 +82,117 @@ export async function chatCompletion({ model, messages, systemPrompt, maxTokens 
     content,
     providerJobId: payload.id || null,
     usage: payload.usage || null
+  };
+}
+
+/**
+ * 真流式聊天补全（SSE），边生成边通过 onDelta 吐字，显著降低首字延迟（TTFT）。
+ * 若上游忽略 stream=true 直接返回普通 JSON，也能平滑兼容并触发一次 onDelta。
+ */
+export async function chatCompletionStream({
+  model,
+  messages,
+  systemPrompt,
+  maxTokens = 360,
+  timeoutMs = config.ai.timeoutMs,
+  onDelta
+}) {
+  const providerModel = resolveProviderModel(model);
+  const response = await fetchWithTimeout(`${config.ai.chat.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${config.ai.chat.apiKey}`,
+      'content-type': 'application/json',
+      accept: 'text/event-stream'
+    },
+    body: JSON.stringify({
+      model: providerModel,
+      messages: [{ role: 'system', content: systemPrompt }, ...messages],
+      temperature: 0.82,
+      max_tokens: maxTokens,
+      stream: true
+    }),
+    timeoutMs: Number(timeoutMs) > 0 ? Number(timeoutMs) : config.ai.timeoutMs
+  });
+
+  if (!response.ok) {
+    const text = await response.text().catch(() => '');
+    let parsed = {};
+    try { parsed = text ? JSON.parse(text) : {}; } catch {}
+    throw errors.upstream(`上游返回 ${response.status}`, parsed);
+  }
+
+  const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+  if (!contentType.includes('text/event-stream') || !response.body) {
+    const text = await response.text();
+    let payload = {};
+    try { payload = text ? JSON.parse(text) : {}; } catch {
+      throw errors.upstream(`上游返回非预期内容：${text.slice(0, 120)}`);
+    }
+    const choice = payload.choices?.[0];
+    const content = typeof choice?.message?.content === 'string'
+      ? choice.message.content.trim()
+      : Array.isArray(choice?.message?.content)
+        ? choice.message.content.map((item) => item.text || '').join('').trim()
+        : '';
+    if (!content) throw errors.upstream('聊天模型没有返回有效内容', { id: payload.id || null });
+    if (typeof onDelta === 'function') onDelta(content);
+    return {
+      content,
+      providerJobId: payload.id || null,
+      usage: payload.usage || null
+    };
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  let fullContent = '';
+  let providerJobId = null;
+  let usage = null;
+
+  const processLine = (rawLine) => {
+    const line = rawLine.trim();
+    if (!line || !line.startsWith('data:')) return;
+    const dataStr = line.slice(5).trim();
+    if (!dataStr || dataStr === '[DONE]') return;
+    let chunk;
+    try { chunk = JSON.parse(dataStr); } catch { return; }
+    if (chunk.id && !providerJobId) providerJobId = chunk.id;
+    if (chunk.usage) usage = chunk.usage;
+    const deltaObj = chunk.choices?.[0]?.delta;
+    const piece = typeof deltaObj?.content === 'string'
+      ? deltaObj.content
+      : Array.isArray(deltaObj?.content)
+        ? deltaObj.content.map((item) => item.text || '').join('')
+        : '';
+    if (piece) {
+      fullContent += piece;
+      if (typeof onDelta === 'function') onDelta(piece);
+    }
+  };
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() || '';
+      for (const line of lines) processLine(line);
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) processLine(buffer);
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+
+  const trimmed = fullContent.trim();
+  if (!trimmed) throw errors.upstream('聊天模型没有返回有效内容', { id: providerJobId });
+
+  return {
+    content: trimmed,
+    providerJobId,
+    usage
   };
 }

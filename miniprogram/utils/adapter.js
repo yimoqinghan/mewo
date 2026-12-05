@@ -92,6 +92,85 @@ function request(options) {
   });
 }
 
+/**
+ * 兼容 iOS/Android 微信小程序的流式 UTF-8 解码器（支持多字节中文/Emoji 跨 chunk 拼接）。
+ */
+function createUtf8StreamDecoder() {
+  let pending = new Uint8Array(0);
+  return function decode(arrayBuffer, flush = false) {
+    const incoming = arrayBuffer ? new Uint8Array(arrayBuffer) : new Uint8Array(0);
+    const bytes = new Uint8Array(pending.length + incoming.length);
+    if (pending.length) bytes.set(pending, 0);
+    if (incoming.length) bytes.set(incoming, pending.length);
+
+    let out = '';
+    let i = 0;
+    const len = bytes.length;
+    while (i < len) {
+      const b0 = bytes[i];
+      if (b0 < 0x80) {
+        out += String.fromCharCode(b0);
+        i += 1;
+      } else if ((b0 & 0xe0) === 0xc0) {
+        if (i + 1 >= len) break;
+        const cp = ((b0 & 0x1f) << 6) | (bytes[i + 1] & 0x3f);
+        out += String.fromCharCode(cp);
+        i += 2;
+      } else if ((b0 & 0xf0) === 0xe0) {
+        if (i + 2 >= len) break;
+        const cp = ((b0 & 0x0f) << 12) | ((bytes[i + 1] & 0x3f) << 6) | (bytes[i + 2] & 0x3f);
+        out += String.fromCharCode(cp);
+        i += 3;
+      } else if ((b0 & 0xf8) === 0xf0) {
+        if (i + 3 >= len) break;
+        let cp = ((b0 & 0x07) << 18) | ((bytes[i + 1] & 0x3f) << 12) | ((bytes[i + 2] & 0x3f) << 6) | (bytes[i + 3] & 0x3f);
+        cp -= 0x10000;
+        out += String.fromCharCode(0xd800 + (cp >> 10), 0xdc00 + (cp & 0x3ff));
+        i += 4;
+      } else {
+        i += 1;
+      }
+    }
+    pending = flush ? new Uint8Array(0) : bytes.slice(i);
+    return out;
+  };
+}
+
+/** 分块流式请求（用于 SSE 聊天逐字输出）；若宿主不支持 onChunkReceived 则自动回落。 */
+function requestStream(options) {
+  return new Promise((resolve, reject) => {
+    const decode = createUtf8StreamDecoder();
+    let settled = false;
+    const task = host.request({
+      url: options.url,
+      method: options.method || 'POST',
+      data: options.data,
+      header: options.header || {},
+      timeout: options.timeout || 65000,
+      enableChunked: true,
+      success: (res) => {
+        if (settled) return;
+        settled = true;
+        const tail = decode(null, true);
+        if (tail && typeof options.onChunk === 'function') options.onChunk(tail);
+        resolve(res);
+      },
+      fail: (error) => {
+        if (settled) return;
+        settled = true;
+        reject(error);
+      }
+    });
+    if (task && typeof task.onChunkReceived === 'function') {
+      task.onChunkReceived((res) => {
+        if (!res || !res.data || typeof options.onChunk !== 'function') return;
+        const text = decode(res.data, false);
+        if (text) options.onChunk(text);
+      });
+    }
+  });
+}
+
 /** 小程序登录，返回 code */
 function login() {
   return new Promise((resolve, reject) => {
@@ -319,6 +398,7 @@ module.exports = {
   storageSet,
   storageRemove,
   request,
+  requestStream,
   login,
   chooseImage,
   chooseImages,

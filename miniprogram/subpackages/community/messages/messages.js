@@ -72,6 +72,15 @@ function resolveTarget(item) {
       actionLabel: item.type === 'adoption_celebration' ? '查看领养喜报 & 送祝福' : '查看领养详情'
     };
   }
+  if (item.refType === 'work' && item.refId) {
+    const isVideo = item.meta?.templateKey === 'special-video';
+    return {
+      targetUrl: isVideo
+        ? `/subpackages/creation/video-feed/video-feed?workId=${encodeURIComponent(item.refId)}`
+        : `/subpackages/creation/sticker-result/sticker-result?id=${encodeURIComponent(item.refId)}`,
+      actionLabel: isVideo ? '立即观看喵视频' : '查看高清作品'
+    };
+  }
   return { targetUrl: '', actionLabel: '' };
 }
 

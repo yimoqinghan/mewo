@@ -15,6 +15,7 @@ import { sanitizeGifForIos } from '../services/gif-sanitize.js';
 import { convertGifToPreviewMp4 } from '../services/gif-preview-mp4.js';
 import { packageVideoToHls } from '../services/video-hls.js';
 import { recordAiUsage } from '../services/ai-metering.js';
+import { createNotification } from '../services/notifications.js';
 
 const WORKER_ID = `${os.hostname()}-${process.pid}-${crypto.randomBytes(3).toString('hex')}`;
 
@@ -229,6 +230,7 @@ async function processJob(job) {
       }
     }
     const body=job.template_key==='pet-sticker'?`${cats[0].name}的专属贴纸，今天也要可可爱爱。`:job.params?.text || (job.template_key === 'special-video' ? `${job.params?.skillId || '猫咪短视频'} · ${job.params?.duration || 3} 秒` : generatedText(job.template_key,cats[0]));
+    let createdWorkId = null;
     try {
       await withTransaction(async client=>{
         const owned=await client.query("select id from generation_job where id=$1 and locked_by=$2 and status='running' for update",[job.id,WORKER_ID]);
@@ -243,6 +245,7 @@ async function processJob(job) {
           );
         }
         const work=await client.query("insert into work(user_id,job_id,cat_ids,template_key,title,body,cover_asset_id,visibility) values($1,$2,$3,$4,$5,$6,$7,$8) returning id",[job.user_id,job.id,job.cat_ids,job.template_key,template.name,body,asset.rows[0].id,visibility]);
+        createdWorkId = work.rows[0].id;
         const resultPayload = {
           workId: work.rows[0].id,
           title: template.name,
@@ -266,6 +269,7 @@ async function processJob(job) {
     const isSpecial = String(job.template_key || '').startsWith('special-');
     const productFeature = isVideo ? 'ai_video' : isSticker ? 'pet_sticker' : isSpecial ? 'special_create' : 'ai_image';
     const usedModel = job.params?.model || (isVideo ? config.ai.video.defaultModel : config.ai.openai.imageModel);
+    const latencyMs = job.started_at ? Date.now() - new Date(job.started_at).getTime() : null;
     recordAiUsage({
       userId: job.user_id,
       catId: job.cat_ids?.[0] || null,
@@ -277,10 +281,25 @@ async function processJob(job) {
       status: 'succeeded',
       imageCount: isVideo ? 0 : 1,
       videoSeconds: isVideo ? Number(generation.effectiveDuration || job.params?.duration || 3) : 0,
-      latencyMs: job.started_at ? Date.now() - new Date(job.started_at).getTime() : null,
+      latencyMs,
       refId: job.id,
       providerRequestId: generation.providerJobId || null
     });
+    // 视频或较长耗时（>=25s）作品完成后自动发送站内通知，支持用户提交后先离开自由逛
+    if (createdWorkId && !job.params?.transparentBackground && (isVideo || (latencyMs != null && latencyMs >= 25000))) {
+      createNotification({
+        userId: job.user_id,
+        category: 'system',
+        type: 'generation_ready',
+        title: isVideo ? '你的猫咪短视频制作完成啦 🎬' : '你的 AI 猫咪作品画好啦 ✨',
+        body: isVideo
+          ? `「${template.name}」已渲染完成并存入喵作，点此立即全屏观看。`
+          : `「${template.name}」已完成制作，点此立即查看高清成品。`,
+        refType: 'work',
+        refId: createdWorkId,
+        meta: { templateKey: job.template_key, jobId: job.id }
+      });
+    }
   } finally {
     if (progressTicker) clearInterval(progressTicker);
     clearInterval(heartbeat);

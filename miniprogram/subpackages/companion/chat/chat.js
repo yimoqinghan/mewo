@@ -397,13 +397,54 @@ Page({
         .filter((item) => !item.pending)
         .slice(-24)
         .map((item) => ({ role: item.role, text: item.text }));
-      const result = await api.sendChat({
-        catId: cat.id,
-        model: this.data.selectedModel.id,
-        messages: history,
-        userMessage: { id: userMessage.id, text: userMessage.text, createdAt: userMessage.createdAt }
-      });
-      const replyText = result.message?.content || result.message?.text || result.text;
+
+      let streamedText = '';
+      let lastFlushAt = 0;
+      let flushTimer = null;
+      const flushStreamText = () => {
+        if (!streamedText) return;
+        const nextMessages = this.decorateMessages(
+          messages.map((item) => item.id === pending.id ? { ...item, text: streamedText, pending: false } : item)
+        );
+        this.setData({ messages: nextMessages, lastMessageId: this.lastMessageId(nextMessages) });
+        lastFlushAt = Date.now();
+      };
+
+      const sendFn = api.sendChatStream || api.sendChat;
+      const result = await sendFn(
+        {
+          catId: cat.id,
+          model: this.data.selectedModel.id,
+          messages: history,
+          userMessage: { id: userMessage.id, text: userMessage.text, createdAt: userMessage.createdAt }
+        },
+        {
+          onDelta: (piece) => {
+            if (!piece) return;
+            if (this.thinkingTimer) {
+              clearInterval(this.thinkingTimer);
+              this.thinkingTimer = null;
+            }
+            streamedText += piece;
+            const now = Date.now();
+            if (now - lastFlushAt >= 65) {
+              clearTimeout(flushTimer);
+              flushTimer = null;
+              flushStreamText();
+            } else if (!flushTimer) {
+              flushTimer = setTimeout(() => {
+                flushTimer = null;
+                flushStreamText();
+              }, 65);
+            }
+          }
+        }
+      );
+      if (flushTimer) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      const replyText = result.message?.content || result.message?.text || result.text || streamedText;
       if (!replyText) throw new Error('模型没有返回有效回复，请稍后重试');
       const nextMessages = this.decorateMessages(messages.map((item) => item.id === pending.id ? { ...item, id: result.message?.id || item.id, text: replyText, pending: false, createdAt: result.message?.createdAt ? Date.parse(result.message.createdAt) : Date.now() } : item));
       this.setData({ messages: nextMessages, lastMessageId: this.lastMessageId(nextMessages) });

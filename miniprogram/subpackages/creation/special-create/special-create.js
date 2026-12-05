@@ -642,6 +642,12 @@ Page({
     });
   },
 
+  leaveForBackground() {
+    this.stopProgressTicker();
+    adapter.showToast('已转入后台制作，完成后会在消息提醒你');
+    setTimeout(() => router.backOrHome(), 450);
+  },
+
   retry() { this.stopProgressTicker(); this.setData({ phase: 'idle', statusText: '', progressStage: '创作准备中', progressHint: '先准备参考图，随后会进入模型创作。', error: '', resultPath: '', resultDownloadPath: '', resultMedia: null, resultWorkId: '', progress: 0, jobId: '', saved: false, saving: false }); },
   back() { router.backOrHome(); }
 });

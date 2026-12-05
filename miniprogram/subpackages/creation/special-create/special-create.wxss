@@ -658,3 +658,24 @@ page { background:#f8f7fb; }
   background: linear-gradient(155deg, #fff5f9 0%, #f5f2ff 100%);
   color: #2b2344;
 }
+
+.special-bg-leave {
+  margin: 20rpx auto 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 76rpx;
+  padding: 0 36rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1.5rpx solid rgba(43, 35, 68, 0.12);
+  color: #4b4568;
+  font-size: 26rpx;
+  font-weight: 700;
+  box-shadow: 0 8rpx 20rpx rgba(43, 35, 68, 0.06);
+}
+
+.special-bg-leave:active {
+  opacity: 0.7;
+  transform: scale(0.98);
+}

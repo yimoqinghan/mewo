@@ -519,6 +519,59 @@ const cancelGeneration = (jobId) =>
 const sendChat = (payload) =>
   http.request({ path: '/v1/chats', method: 'POST', data: payload });
 
+const sendChatStream = async (payload, { onDelta } = {}) => {
+  if (typeof http.requestStream !== 'function') {
+    const res = await sendChat(payload);
+    const full = res?.message?.content || res?.message?.text || res?.text || '';
+    if (full && typeof onDelta === 'function') onDelta(full);
+    return res;
+  }
+
+  let receivedAnyDelta = false;
+  let accumulated = '';
+  let donePayload = null;
+  let streamError = null;
+
+  try {
+    await http.requestStream({
+      path: '/v1/chats/stream',
+      method: 'POST',
+      data: payload,
+      onEvent: (evt) => {
+        if (!evt || typeof evt !== 'object') return;
+        if (evt.type === 'delta' && evt.text) {
+          receivedAnyDelta = true;
+          accumulated += evt.text;
+          if (typeof onDelta === 'function') onDelta(evt.text, accumulated);
+        } else if (evt.type === 'done') {
+          donePayload = evt;
+        } else if (evt.type === 'error') {
+          const err = new Error(evt.message || '回复失败，请稍后重试');
+          err.code = evt.code || 'UPSTREAM_ERROR';
+          err.details = evt.details;
+          streamError = err;
+        }
+      }
+    });
+  } catch (err) {
+    // 若尚未吐出任何首字（如服务端暂未开放流式或网络不兼容 chunked），静默回落普通接口
+    if (!receivedAnyDelta && err?.code !== 'QUOTA_EXCEEDED' && err?.statusCode !== 401 && err?.statusCode !== 403) {
+      return sendChat(payload);
+    }
+    throw err;
+  }
+
+  if (streamError) throw streamError;
+  if (donePayload?.message) return donePayload;
+  if (accumulated.trim()) {
+    return {
+      message: { id: `chat-${Date.now()}`, role: 'assistant', content: accumulated.trim(), createdAt: new Date().toISOString() },
+      model: payload.model
+    };
+  }
+  return sendChat(payload);
+};
+
 const listChatMessages = (catId, limit = 200) =>
   http.request({ path: `/v1/chats/history?catId=${encodeURIComponent(catId)}&limit=${limit}` });
 
@@ -860,6 +913,7 @@ const remoteApi = {
   getGeneration,
   cancelGeneration,
   sendChat,
+  sendChatStream,
   castFortune,
   listChatMessages,
   importChatMessages,

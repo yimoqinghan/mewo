@@ -136,8 +136,73 @@ function refreshSession() {
   return refreshing;
 }
 
+/**
+ * 流式 SSE 请求（用于聊天逐字输出）
+ * 自动解析跨 chunk 的 `data: {...}\n\n` 帧，并在 401 时刷新令牌重试一次。
+ */
+async function requestStream({ path, method = 'POST', data, needAuth = true, onEvent }) {
+  const exec = () => {
+    let buffer = '';
+    const emitLine = (rawLine) => {
+      const line = String(rawLine || '').trim();
+      if (!line || !line.startsWith('data:')) return;
+      const jsonStr = line.slice(5).trim();
+      if (!jsonStr || jsonStr === '[DONE]') return;
+      try {
+        const parsed = JSON.parse(jsonStr);
+        if (typeof onEvent === 'function') onEvent(parsed);
+      } catch (e) {
+        // 忽略半包或注释帧
+      }
+    };
+
+    return adapter.requestStream({
+      url: `${env.apiBaseUrl}${path}`,
+      method: String(method || 'POST').toUpperCase(),
+      data: data === undefined ? {} : data,
+      timeout: 65000,
+      header: {
+        'content-type': 'application/json',
+        accept: 'text/event-stream',
+        'x-client': adapter.clientTag,
+        ...(needAuth && accessToken ? { authorization: `Bearer ${accessToken}` } : {})
+      },
+      onChunk: (chunkText) => {
+        buffer += chunkText;
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || '';
+        for (let i = 0; i < lines.length; i += 1) emitLine(lines[i]);
+      }
+    }).then((res) => {
+      if (buffer.trim()) emitLine(buffer);
+      return { statusCode: res.statusCode, body: res.data };
+    }).catch((error) => {
+      const failure = new Error(error?.errMsg || '网络连接失败');
+      failure.code = 'NETWORK_ERROR';
+      throw failure;
+    });
+  };
+
+  let response = await exec();
+  if (response.statusCode === 401 && needAuth && refreshToken) {
+    const renewed = await refreshSession();
+    if (renewed) {
+      response = await exec();
+    }
+  }
+  if (response.statusCode === 401) {
+    clearTokens();
+    throw toError(response.body, 401);
+  }
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    throw toError(response.body, response.statusCode);
+  }
+  return response;
+}
+
 module.exports = {
   request,
+  requestStream,
   setTokens,
   clearTokens,
   hasSession,
