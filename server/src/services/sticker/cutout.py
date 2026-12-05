@@ -17,7 +17,9 @@ def fill_interior_holes(image):
 
     def seed(x, y):
         idx = y * width + x
-        if visited[idx] or px[x, y] >= 40:
+        # 放宽到 alpha < 200，让外部连通正常穿过外轮廓半透明柔化边缘，
+        # 避免把外圈抗锯齿边缘误当内部空洞强行置为 255 形成黑边。
+        if visited[idx] or px[x, y] >= 200:
             return
         visited[idx] = 1
         queue.append((x, y))
