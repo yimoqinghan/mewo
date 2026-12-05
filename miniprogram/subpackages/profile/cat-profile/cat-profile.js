@@ -1,6 +1,7 @@
 const storage = require('../../../utils/storage');
 const api = require('../../../services/api');
 const adapter = require('../../../utils/adapter');
+const router = require('../../../utils/router');
 const {
   CAT_BREEDS,
   CAT_PERSONALITY_PRESETS,
@@ -477,7 +478,7 @@ Page({
     }
   },
 
-  back() { adapter.navigateBack().catch(() => adapter.navigateTo('/subpackages/profile/cats/cats')); },
+  back() { router.backOrHome(); },
 
   onShareAppMessage() {
     const cat = this.data.cat;

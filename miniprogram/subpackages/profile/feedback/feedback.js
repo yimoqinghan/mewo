@@ -1,4 +1,5 @@
 const adapter = require('../../../utils/adapter');
+const router = require('../../../utils/router');
 const storage = require('../../../utils/storage');
 const api = require('../../../services/api');
 
@@ -105,6 +106,6 @@ Page({
   },
 
   goBack() {
-    adapter.navigateBack();
+    router.backOrHome();
   }
 });

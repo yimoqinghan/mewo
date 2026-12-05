@@ -1,6 +1,7 @@
 const storage = require('../../../utils/storage');
 const api = require('../../../services/api');
 const adapter = require('../../../utils/adapter');
+const router = require('../../../utils/router');
 const { asset } = require('../../../utils/assets');
 const { decorateCat } = require('../../../utils/cat-profile');
 const { getActiveCats } = require('../../../utils/cat-archive');
@@ -259,5 +260,5 @@ Page({
     } finally { this.setData({ sharing: false }); }
   },
 
-  back() { adapter.navigateBack().catch(() => adapter.navigateTo('/subpackages/profile/cats/cats')); }
+  back() { router.backOrHome(); }
 });

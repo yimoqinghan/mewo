@@ -1,4 +1,5 @@
 const adapter = require('../../../utils/adapter');
+const router = require('../../../utils/router');
 const api = require('../../../services/api');
 
 const SWIPE_DEL_WIDTH = 78; // px，滑动拉出红色删除按钮的宽度
@@ -293,7 +294,7 @@ Page({
     }
     const url = msg.targetUrl;
     this.setData({ detailMessage: null });
-    adapter.navigateTo(url).catch(() => {});
+    router.push(url);
   },
 
   async onDeleteFromDetail(event) {

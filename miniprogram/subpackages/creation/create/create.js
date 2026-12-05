@@ -1,6 +1,7 @@
 const api = require('../../../services/api');
 const storage = require('../../../utils/storage');
 const adapter = require('../../../utils/adapter');
+const router = require('../../../utils/router');
 const { promptQuotaApply } = require('../../../utils/quota-guide');
 const { asset } = require('../../../utils/assets');
 const { CREATOR_STYLES, getEnabledStyleIds, withEnabled } = require('../utils/creator-styles');
@@ -266,5 +267,5 @@ Page({
   },
 
   stopTap() {},
-  openWorks() { adapter.navigateTo('/subpackages/creation/works/works'); }
+  openWorks() { router.switchPrimary('works'); }
 });

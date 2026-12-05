@@ -1,6 +1,7 @@
 const api = require('../../services/api');
 const storage = require('../../utils/storage');
 const adapter = require('../../utils/adapter');
+const router = require('../../utils/router');
 const sound = require('../../utils/sound');
 const { isLoggedIn, requireLogin } = require('../../utils/auth-guard');
 const { asset } = require('../../utils/assets');
@@ -369,14 +370,14 @@ Page({
 
   openCurrentProfile() {
     if (this.data.currentCatId) {
-      adapter.navigateTo(`/subpackages/profile/cat-profile/cat-profile?id=${encodeURIComponent(this.data.currentCatId)}`);
+      router.push(`/subpackages/profile/cat-profile/cat-profile?id=${encodeURIComponent(this.data.currentCatId)}`);
     } else {
-      adapter.navigateTo('/subpackages/profile/cats/cats');
+      router.push('/subpackages/profile/cats/cats');
     }
   },
 
   openWorks() {
-    adapter.navigateTo('/subpackages/creation/works/works');
+    router.switchPrimary('works');
   },
 
   onSectionTap(event) {
@@ -402,55 +403,62 @@ Page({
   },
 
   openFeedback(event) {
-    if (!requireLogin()) return;
     const type = event.currentTarget.dataset.type || 'feedback';
-    adapter.navigateTo(`/subpackages/profile/feedback/feedback?type=${type}`);
+    const url = `/subpackages/profile/feedback/feedback?type=${type}`;
+    if (!requireLogin('请先授权登录后提交反馈', { redirectUrl: url })) return;
+    router.push(url);
   },
 
   openWelfare() {
-    if (!requireLogin()) return;
-    adapter.navigateTo('/subpackages/profile/welfare/welfare');
+    const url = '/subpackages/profile/welfare/welfare';
+    if (!requireLogin('请先授权登录后查看喵币福利', { redirectUrl: url })) return;
+    router.push(url);
   },
 
   openAdoption() {
-    if (!requireLogin()) return;
-    adapter.navigateTo('/subpackages/companion/adoption/adoption');
+    const url = '/subpackages/companion/adoption/adoption';
+    if (!requireLogin('请先授权登录后查看爱心领养', { redirectUrl: url })) return;
+    router.push(url);
   },
 
   openAddresses() {
-    if (!requireLogin()) return;
-    adapter.navigateTo('/subpackages/profile/addresses/addresses');
+    const url = '/subpackages/profile/addresses/addresses';
+    if (!requireLogin('请先授权登录后管理收货地址', { redirectUrl: url })) return;
+    router.push(url);
   },
 
   openBonds() {
-    if (!requireLogin()) return;
     const catId = this.data.currentCatId;
     const qs = catId ? `?catId=${encodeURIComponent(catId)}` : '';
-    adapter.navigateTo(`/subpackages/community/bonds/bonds${qs}`);
+    const url = `/subpackages/community/bonds/bonds${qs}`;
+    if (!requireLogin('请先授权登录后查看亲密羁绊', { redirectUrl: url })) return;
+    router.push(url);
   },
 
   openBondPartner(event) {
-    if (!requireLogin()) return;
     const bondId = event.currentTarget.dataset.id;
     const catId = this.data.currentCatId;
     const params = [];
     if (catId) params.push(`catId=${encodeURIComponent(catId)}`);
     if (bondId) params.push(`bondId=${encodeURIComponent(bondId)}`);
-    adapter.navigateTo(`/subpackages/community/bonds/bonds${params.length ? '?' + params.join('&') : ''}`);
+    const url = `/subpackages/community/bonds/bonds${params.length ? '?' + params.join('&') : ''}`;
+    if (!requireLogin('请先授权登录后查看亲密羁绊', { redirectUrl: url })) return;
+    router.push(url);
   },
 
   openDirectory() {
-    adapter.navigateTo('/subpackages/community/cat-directory/cat-directory');
+    router.push('/subpackages/community/cat-directory/cat-directory');
   },
 
   openPlaza() {
-    if (!requireLogin()) return;
-    adapter.navigateTo('/subpackages/community/plaza/plaza');
+    if (!requireLogin('请先授权登录后逛喵广场', { redirectUrl: router.PRIMARY_TABS.plaza })) return;
+    router.switchPrimary('plaza');
   },
 
   openNotices() {
-    if (!requireLogin()) return;
-    adapter.navigateTo('/subpackages/community/notices/notices');
+    const url = '/subpackages/community/notices/notices';
+    if (!requireLogin('请先授权登录后查看喵互助', { redirectUrl: url })) return;
+    router.push(url);
   },
 
   openProfileEditor() {

@@ -1,5 +1,6 @@
 const storage = require('../../../utils/storage');
 const adapter = require('../../../utils/adapter');
+const router = require('../../../utils/router');
 const { promptQuotaApply } = require('../../../utils/quota-guide');
 const api = require('../../../services/api');
 const { asset } = require('../../../utils/assets');
@@ -401,7 +402,7 @@ Page({
   previewSkill(event) {
     const selectedSkill = this.data.skills.find((skill) => skill.id === event.currentTarget.dataset.id);
     if (!selectedSkill?.example) return;
-    if (this.data.videoMode) return adapter.navigateTo('/subpackages/creation/video-feed/video-feed', { animationType: 'none', animationDuration: 0 }).catch(() => {});
+    if (this.data.videoMode) return router.push('/subpackages/creation/video-feed/video-feed', { matchPathOnly: true, animationType: 'none', animationDuration: 0 });
     adapter.previewImage(selectedSkill.example).catch(() => {});
   },
 
@@ -635,11 +636,12 @@ Page({
 
   openVideoFeed() {
     if (!this.data.videoMode) return;
-    adapter.navigateTo(`/subpackages/creation/video-feed/video-feed${this.data.resultWorkId ? `?workId=${encodeURIComponent(this.data.resultWorkId)}` : ''}`, { animationType: 'none', animationDuration: 0 }).catch(() => {
+    const url = `/subpackages/creation/video-feed/video-feed${this.data.resultWorkId ? `?workId=${encodeURIComponent(this.data.resultWorkId)}` : ''}`;
+    router.push(url, { matchPathOnly: !this.data.resultWorkId, animationType: 'none', animationDuration: 0 }).catch(() => {
       this.setData({ error: '全屏播放器暂时打不开，请稍后重试。' });
     });
   },
 
   retry() { this.stopProgressTicker(); this.setData({ phase: 'idle', statusText: '', progressStage: '创作准备中', progressHint: '先准备参考图，随后会进入模型创作。', error: '', resultPath: '', resultDownloadPath: '', resultMedia: null, resultWorkId: '', progress: 0, jobId: '', saved: false, saving: false }); },
-  back() { adapter.navigateBack().catch(() => adapter.reLaunch('/pages/index/index')); }
+  back() { router.backOrHome(); }
 });
