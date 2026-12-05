@@ -337,6 +337,13 @@ export default async function chatRoutes(app) {
         }
       };
 
+      // 每 7 秒发一次 SSE 注释心跳，防止微信端在故障切换期间误判连接超时
+      const keepaliveTimer = setInterval(() => {
+        if (!raw.writableEnded && !raw.destroyed) {
+          raw.write(': ping\n\n');
+        }
+      }, 7000);
+
       const startedAt = Date.now();
       let completion;
       try {
@@ -347,6 +354,7 @@ export default async function chatRoutes(app) {
           onDelta: (piece) => writeEvent({ type: 'delta', text: piece })
         });
       } catch (error) {
+        clearInterval(keepaliveTimer);
         await refundQuotaDirect(request.user.id, 1, refId, 'chat_refund', 'chat');
         recordAiUsage({
           userId: request.user.id,
@@ -368,8 +376,11 @@ export default async function chatRoutes(app) {
         });
         if (!raw.writableEnded) raw.end();
         return;
+      } finally {
+        clearInterval(keepaliveTimer);
       }
 
+      const actualModel = completion.model || model;
       const assistantId = crypto.randomUUID();
       const createdAt = new Date().toISOString();
       recordAiUsage({
@@ -378,7 +389,7 @@ export default async function chatRoutes(app) {
         productModule: 'companion',
         productFeature: 'cat_chat',
         provider: 'lk888',
-        model,
+        model: actualModel,
         status: 'succeeded',
         promptTokens: completion.usage?.prompt_tokens || 0,
         completionTokens: completion.usage?.completion_tokens || 0,

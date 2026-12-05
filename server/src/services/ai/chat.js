@@ -68,9 +68,21 @@ function withTurnStyleGuard(systemPrompt, messages = []) {
   return systemPrompt;
 }
 
-export async function chatCompletion({ model, messages, systemPrompt, maxTokens = 360, timeoutMs = config.ai.timeoutMs }) {
-  const providerModel = resolveProviderModel(model);
+const FAST_FAILOVER_CANDIDATES = ['deepseek-v4.1-flash', 'qwen4-max', 'hy4-flash'];
 
+function pickFailoverModel(primaryModel) {
+  const configuredIds = new Set((config.ai.chat.models || []).map((m) => m.id));
+  return FAST_FAILOVER_CANDIDATES.find((id) => id !== primaryModel && configuredIds.has(id)) || '';
+}
+
+function isFailoverEligible(error) {
+  if (!error) return false;
+  if (error.code === 'UPSTREAM_ERROR') return true;
+  return /超时|timeout|abort|502|503|504|429|fetch failed/i.test(String(error.message || ''));
+}
+
+async function runChatCompletionOnce({ model, messages, systemPrompt, maxTokens, timeoutMs }) {
+  const providerModel = resolveProviderModel(model);
   const guardedPrompt = withTurnStyleGuard(systemPrompt, messages);
 
   const payload = await fetchJson(`${config.ai.chat.baseUrl.replace(/\/$/, '')}/chat/completions`, {
@@ -99,21 +111,28 @@ export async function chatCompletion({ model, messages, systemPrompt, maxTokens 
 
   return {
     content,
+    model,
     providerJobId: payload.id || null,
     usage: payload.usage || null
   };
 }
 
-/**
- * 真流式聊天补全（SSE），边生成边通过 onDelta 吐字，显著降低首字延迟（TTFT）。
- * 若上游忽略 stream=true 直接返回普通 JSON，也能平滑兼容并触发一次 onDelta。
- */
-export async function chatCompletionStream({
+export async function chatCompletion({ model, messages, systemPrompt, maxTokens = 360, timeoutMs = 14000 }) {
+  try {
+    return await runChatCompletionOnce({ model, messages, systemPrompt, maxTokens, timeoutMs });
+  } catch (error) {
+    const backup = isFailoverEligible(error) ? pickFailoverModel(model) : '';
+    if (!backup) throw error;
+    return runChatCompletionOnce({ model: backup, messages, systemPrompt, maxTokens, timeoutMs: 20000 });
+  }
+}
+
+async function runChatCompletionStreamOnce({
   model,
   messages,
   systemPrompt,
-  maxTokens = 360,
-  timeoutMs = config.ai.timeoutMs,
+  maxTokens,
+  firstByteTimeoutMs,
   onDelta
 }) {
   const providerModel = resolveProviderModel(model);
@@ -132,7 +151,7 @@ export async function chatCompletionStream({
       max_tokens: maxTokens,
       stream: true
     }),
-    timeoutMs: Number(timeoutMs) > 0 ? Number(timeoutMs) : config.ai.timeoutMs
+    timeoutMs: firstByteTimeoutMs
   });
 
   if (!response.ok) {
@@ -159,6 +178,7 @@ export async function chatCompletionStream({
     if (typeof onDelta === 'function') onDelta(content);
     return {
       content,
+      model,
       providerJobId: payload.id || null,
       usage: payload.usage || null
     };
@@ -170,6 +190,7 @@ export async function chatCompletionStream({
   let fullContent = '';
   let providerJobId = null;
   let usage = null;
+  let receivedFirstToken = false;
 
   const processLine = (rawLine) => {
     const line = rawLine.trim();
@@ -187,6 +208,7 @@ export async function chatCompletionStream({
         ? deltaObj.content.map((item) => item.text || '').join('')
         : '';
     if (piece) {
+      receivedFirstToken = true;
       fullContent += piece;
       if (typeof onDelta === 'function') onDelta(piece);
     }
@@ -194,9 +216,18 @@ export async function chatCompletionStream({
 
   try {
     while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+      let readTimer = null;
+      const readLimitMs = receivedFirstToken ? 18000 : firstByteTimeoutMs;
+      const chunkRes = await Promise.race([
+        reader.read(),
+        new Promise((_, reject) => {
+          readTimer = setTimeout(() => reject(errors.upstream('上游流式首字超时')), readLimitMs);
+        })
+      ]).finally(() => {
+        if (readTimer) clearTimeout(readTimer);
+      });
+      if (chunkRes.done) break;
+      buffer += decoder.decode(chunkRes.value, { stream: true });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() || '';
       for (const line of lines) processLine(line);
@@ -212,7 +243,50 @@ export async function chatCompletionStream({
 
   return {
     content: trimmed,
+    model,
     providerJobId,
     usage
   };
+}
+
+/**
+ * 真流式聊天补全（SSE），边生成边通过 onDelta 吐字，显著降低首字延迟（TTFT）。
+ * 内置 10 秒首字超时快速熔断：若主模型节点偶发卡顿且尚未吐字，自动无缝切换备用极速模型，杜绝 30 秒死等。
+ */
+export async function chatCompletionStream({
+  model,
+  messages,
+  systemPrompt,
+  maxTokens = 360,
+  firstByteTimeoutMs = 10000,
+  onDelta
+}) {
+  let emitted = false;
+  const wrappedOnDelta = (piece) => {
+    emitted = true;
+    if (typeof onDelta === 'function') onDelta(piece);
+  };
+
+  try {
+    return await runChatCompletionStreamOnce({
+      model,
+      messages,
+      systemPrompt,
+      maxTokens,
+      firstByteTimeoutMs,
+      onDelta: wrappedOnDelta
+    });
+  } catch (error) {
+    if (emitted || !isFailoverEligible(error)) throw error;
+    const backup = pickFailoverModel(model);
+    if (!backup) throw error;
+    return runChatCompletionStreamOnce({
+      model: backup,
+      messages,
+      systemPrompt,
+      maxTokens,
+      firstByteTimeoutMs: 18000,
+      onDelta: wrappedOnDelta
+    });
+  }
 }
