@@ -624,3 +624,19 @@ page {
   font-size: 19rpx;
   text-align: center;
 }
+
+/* 区分猫咪说话内容与动作/神态/内心独白 */
+.chat-seg--speech {
+  color: #2b2344;
+}
+
+.chat-seg--action {
+  display: inline;
+  margin: 0 4rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 10rpx;
+  background: rgba(132, 118, 178, 0.09);
+  color: #7d739b;
+  font-size: 24rpx;
+  font-style: italic;
+}

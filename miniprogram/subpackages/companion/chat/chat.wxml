@@ -109,7 +109,16 @@
         <view id="message-{{item.id}}" class="message-row message-row--{{item.role}}">
           <image wx:if="{{item.role === 'assistant'}}" class="message-avatar" src="{{currentCat.avatar || assets.fallbackCat}}" mode="aspectFill" />
           <view class="message-bubble {{item.pending ? 'message-bubble--pending' : ''}}">
-            <text selectable="{{true}}">{{item.text}}</text>
+            <block wx:if="{{item.role === 'assistant' && !item.pending && item.segments && item.segments.length}}">
+              <text
+                wx:for="{{item.segments}}"
+                wx:for-item="seg"
+                wx:key="index"
+                class="chat-seg chat-seg--{{seg.type}}"
+                selectable="{{true}}"
+              >{{seg.text}}</text>
+            </block>
+            <text wx:else selectable="{{true}}">{{item.text}}</text>
             <view wx:if="{{item.pending}}" class="typing-dots"><i></i><i></i><i></i></view>
           </view>
         </view>

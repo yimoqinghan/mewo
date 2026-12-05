@@ -285,8 +285,49 @@ Page({
       const timeLabel = formatMessageTime(timestamp);
       const showTime = Boolean(timeLabel) && (index === 0 || timestamp - previousTimestamp > 5 * 60 * 1000);
       previousTimestamp = timestamp || previousTimestamp;
-      return { ...item, showTime, timeLabel };
+      const segments = item.role === 'assistant' && !item.pending
+        ? this.parseChatSegments(item.text)
+        : [{ type: 'speech', text: String(item.text || '') }];
+      return { ...item, showTime, timeLabel, segments };
     });
+  },
+
+  /**
+   * 将猫咪回复拆分为「普通说话内容 (speech)」与「动作/神态/内心独白 (action)」：
+   * 支持中文括号（...）、英文括号(...)、星号 *...*，并兼容流式吐字中尚未闭合的末尾括号。
+   */
+  parseChatSegments(rawText = '') {
+    const text = String(rawText || '');
+    if (!text) return [];
+    const segments = [];
+    const re = /（([^（）\n]{1,120})）|\(([^()\n]{1,120})\)|\*([^*\n]{1,120})\*/g;
+    let lastIndex = 0;
+    let match;
+    while ((match = re.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        const speech = text.slice(lastIndex, match.index);
+        if (speech) segments.push({ type: 'speech', text: speech });
+      }
+      const actionText = (match[1] || match[2] || match[3] || '').trim();
+      if (actionText) {
+        segments.push({ type: 'action', text: actionText });
+      }
+      lastIndex = re.lastIndex;
+    }
+    if (lastIndex < text.length) {
+      const tail = text.slice(lastIndex);
+      // 兼容流式输出中刚刚吐出左括号尚未闭合的情况，避免先变黑再跳变
+      const openIdx = Math.max(tail.lastIndexOf('（'), tail.lastIndexOf('('));
+      if (openIdx >= 0 && tail.indexOf('）', openIdx) < 0 && tail.indexOf(')', openIdx) < 0) {
+        const before = tail.slice(0, openIdx);
+        const partialAction = tail.slice(openIdx + 1).trim();
+        if (before) segments.push({ type: 'speech', text: before });
+        if (partialAction) segments.push({ type: 'action', text: partialAction });
+      } else if (tail) {
+        segments.push({ type: 'speech', text: tail });
+      }
+    }
+    return segments.length ? segments : [{ type: 'speech', text }];
   },
 
   async selectCat(event) {
