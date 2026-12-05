@@ -468,9 +468,14 @@ Page({
         }
       };
 
+      let pauseTicks = 0;
       const startTypewriter = () => {
         if (this.typewriterTimer) return;
         this.typewriterTimer = setInterval(() => {
+          if (pauseTicks > 0) {
+            pauseTicks -= 1;
+            return;
+          }
           const backlog = targetChars.length - shownCount;
           if (backlog <= 0) {
             if (streamFinished) {
@@ -479,15 +484,21 @@ Page({
             }
             return;
           }
-          // 匀速温柔吐字（36ms/帧，常规 1~2 字，积压较多时微加速避免长回复拖沓；按码点切片不截断 Emoji）
-          const step = backlog > 60 ? 3 : (backlog > 28 ? 2 : 1);
+          // 柔和舒缓吐字（58ms/帧，常规严格 1 字，仅超长回复时轻微提速；遇标点自然微停顿更有呼吸感）
+          const step = backlog > 90 ? 2 : 1;
           shownCount = Math.min(targetChars.length, shownCount + step);
+          const lastChar = targetChars[shownCount - 1] || '';
+          if (/[。！？…~～\n]/.test(lastChar) && backlog <= 60) {
+            pauseTicks = 2;
+          } else if (/[，,、]/.test(lastChar) && backlog <= 60) {
+            pauseTicks = 1;
+          }
           const displayText = targetChars.slice(0, shownCount).join('');
           const nextMessages = this.decorateMessages(
             messages.map((item) => item.id === pending.id ? { ...item, text: displayText, pending: false } : item)
           );
           this.setData({ messages: nextMessages, lastMessageId: this.lastMessageId(nextMessages) });
-        }, 36);
+        }, 58);
       };
 
       const sendFn = api.sendChatStream || api.sendChat;
