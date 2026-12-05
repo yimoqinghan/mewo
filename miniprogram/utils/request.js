@@ -143,6 +143,7 @@ function refreshSession() {
 async function requestStream({ path, method = 'POST', data, needAuth = true, onEvent }) {
   const exec = () => {
     let buffer = '';
+    let rawText = '';
     const emitLine = (rawLine) => {
       const line = String(rawLine || '').trim();
       if (!line || !line.startsWith('data:')) return;
@@ -168,6 +169,7 @@ async function requestStream({ path, method = 'POST', data, needAuth = true, onE
         ...(needAuth && accessToken ? { authorization: `Bearer ${accessToken}` } : {})
       },
       onChunk: (chunkText) => {
+        if (rawText.length < 4096) rawText += chunkText;
         buffer += chunkText;
         const lines = buffer.split(/\r?\n/);
         buffer = lines.pop() || '';
@@ -175,7 +177,12 @@ async function requestStream({ path, method = 'POST', data, needAuth = true, onE
       }
     }).then((res) => {
       if (buffer.trim()) emitLine(buffer);
-      return { statusCode: res.statusCode, body: res.data };
+      let body = res.data;
+      // 微信真机 enableChunked=true 时，非 2xx 的 JSON 错误体可能通过 onChunkReceived 到达而非 res.data
+      if ((!body || typeof body === 'string') && rawText.trim().startsWith('{')) {
+        try { body = JSON.parse(rawText); } catch (e) {}
+      }
+      return { statusCode: res.statusCode, body };
     }).catch((error) => {
       const failure = new Error(error?.errMsg || '网络连接失败');
       failure.code = 'NETWORK_ERROR';
