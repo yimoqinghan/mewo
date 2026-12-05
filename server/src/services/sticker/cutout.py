@@ -93,10 +93,16 @@ def cutout(data, session_factory=None):
     scale = min(720 / pet.width, 740 / pet.height)
     pet = pet.resize((max(1, round(pet.width * scale)), max(1, round(pet.height * scale))), Image.Resampling.LANCZOS)
 
-    canvas = Image.new('RGBA', (800, 800), (0, 0, 0, 0))
+    canvas = Image.new('RGBA', (800, 800), (255, 255, 255, 0))
     offset_x = max(0, (800 - pet.width) // 2)
     offset_y = max(0, 800 - 30 - pet.height)
     canvas.alpha_composite(pet, (offset_x, offset_y))
+
+    # 将所有完全透明像素（alpha=0）的底层 RGB 统一归一化为纯白 (255,255,255,0)，
+    # 防止用户保存到相册或发广场经微信压缩转 JPG 丢弃 Alpha 通道时变成死黑背景。
+    opaque_mask = canvas.getchannel('A').point(lambda a: 255 if a > 0 else 0)
+    white_transparent = Image.new('RGBA', canvas.size, (255, 255, 255, 0))
+    canvas = Image.composite(canvas, white_transparent, opaque_mask)
 
     result = io.BytesIO()
     canvas.save(result, format='PNG', optimize=True)

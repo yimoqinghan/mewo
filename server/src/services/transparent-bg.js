@@ -299,6 +299,9 @@ export async function removeWhiteBackground(inputBuffer, { tolerance } = {}) {
   for (let idx = 0; idx < total; idx += 1) {
     const o = idx * 4;
     if (isBg[idx]) {
+      rgba[o] = 255;
+      rgba[o + 1] = 255;
+      rgba[o + 2] = 255;
       rgba[o + 3] = 0;
       continue;
     }
@@ -358,7 +361,7 @@ export async function removeWhiteBackground(inputBuffer, { tolerance } = {}) {
           width: HOME_AVATAR_CANVAS_SIZE,
           height: HOME_AVATAR_CANVAS_SIZE,
           channels: 4,
-          background: { r: 0, g: 0, b: 0, alpha: 0 }
+          background: { r: 255, g: 255, b: 255, alpha: 0 }
         }
       })
         .composite([{ input: subjectBuf, left: offsetX, top: offsetY }])
@@ -372,7 +375,7 @@ export async function removeWhiteBackground(inputBuffer, { tolerance } = {}) {
       width: HOME_AVATAR_CANVAS_SIZE,
       height: HOME_AVATAR_CANVAS_SIZE,
       fit: 'contain',
-      background: { r: 0, g: 0, b: 0, alpha: 0 }
+      background: { r: 255, g: 255, b: 255, alpha: 0 }
     })
     .png({ compressionLevel: 7 })
     .toBuffer();
