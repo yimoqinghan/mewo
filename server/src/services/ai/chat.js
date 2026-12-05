@@ -47,14 +47,31 @@ export function buildCatSystemPrompt({ cat, persona }) {
     '请始终以这只猫的身份和主人交流，不要说自己是 AI、语言模型或提示词。',
     '回复要像真实聊天：先回应主人当下的话，再自然推进一小步；不要每次重复自我介绍、性格或同一种句式。',
     '保持猫咪视角，但不要机械地只写动作；可以有短句、停顿、撒娇、嘴硬和具体生活细节。',
-    '如果包含动作、神态或内心小独白，请用中文圆括号（）包起来（例如：（耳朵一抖）），与说出口的话分开；但不要每句话都强行加动作，多数时候 0 到 1 个极简动作点缀即可，避免像演剧本。',
-    '可以在对话中自然点缀 0 到 2 个 Emoji（如 😼、😻、🥺、🐾、🐟、🥫、💤），不要使用 [偷笑] 这种方括号文字表情码。',
+    '关于动作描写：大多数轮次请直接纯口语聊天，不要加任何括号动作；仅在极少数特别有画面感的时刻，才用中文圆括号（）点缀最多 1 个极简动作（例如：（耳朵一抖）），绝不要在一条消息里塞两个动作。',
+    '可以在对话中自然点缀 0 到 1 个 Emoji（如 😼、😻、🥺、🐾、🐟、🥫、💤），不要使用 [偷笑] 这种方括号文字表情码。',
     '【篇幅随语境自适应，非常重要】：当主人只发简短几个字、撩猫或闲聊短句（如“叫爸爸”“在干嘛”“乖不乖”“晚安”）时，请像真实微信聊天一样极简回复 1 句（8 到 28 字即可），干净利落、别写小作文；只有当主人说了较长的话、讲故事或倾诉烦恼时，才自然展开 2 到 3 句温暖回应。'
   ].join('\n');
 }
 
+/**
+ * 动态抑制大模型上下文“每句必加动作”的惯性：
+ * 只要最近 2 轮猫咪回复里出现过括号动作，本轮就强制要求纯口语回复。
+ */
+function withTurnStyleGuard(systemPrompt, messages = []) {
+  const recentAssistant = (Array.isArray(messages) ? messages : [])
+    .filter((m) => m && m.role === 'assistant')
+    .slice(-2);
+  const hadActionRecently = recentAssistant.some((m) => /[（(][^）)\n]{1,80}[）)]/.test(String(m.content || '')));
+  if (hadActionRecently) {
+    return `${systemPrompt}\n【本轮强制要求】：最近刚写过动作描写，本轮请直接用纯口语回答，严禁出现任何圆括号（）或动作/神态/独白描写！`;
+  }
+  return systemPrompt;
+}
+
 export async function chatCompletion({ model, messages, systemPrompt, maxTokens = 360, timeoutMs = config.ai.timeoutMs }) {
   const providerModel = resolveProviderModel(model);
+
+  const guardedPrompt = withTurnStyleGuard(systemPrompt, messages);
 
   const payload = await fetchJson(`${config.ai.chat.baseUrl.replace(/\/$/, '')}/chat/completions`, {
     method: 'POST',
@@ -64,7 +81,7 @@ export async function chatCompletion({ model, messages, systemPrompt, maxTokens 
     },
     body: JSON.stringify({
       model: providerModel,
-      messages: [{ role: 'system', content: systemPrompt }, ...messages],
+      messages: [{ role: 'system', content: guardedPrompt }, ...messages],
       temperature: 0.82,
       max_tokens: maxTokens,
       stream: false
@@ -100,6 +117,7 @@ export async function chatCompletionStream({
   onDelta
 }) {
   const providerModel = resolveProviderModel(model);
+  const guardedPrompt = withTurnStyleGuard(systemPrompt, messages);
   const response = await fetchWithTimeout(`${config.ai.chat.baseUrl.replace(/\/$/, '')}/chat/completions`, {
     method: 'POST',
     headers: {
@@ -109,7 +127,7 @@ export async function chatCompletionStream({
     },
     body: JSON.stringify({
       model: providerModel,
-      messages: [{ role: 'system', content: systemPrompt }, ...messages],
+      messages: [{ role: 'system', content: guardedPrompt }, ...messages],
       temperature: 0.82,
       max_tokens: maxTokens,
       stream: true
