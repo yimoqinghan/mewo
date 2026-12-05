@@ -146,10 +146,16 @@ Page({
       return;
     }
 
-    const storedModelId = storage.getChatModel();
+    let storedModelId = storage.getChatModel();
+    const migratedKey = 'ym_chat_model_fast_v1';
+    if (!adapter.storageGet(migratedKey, '')) {
+      adapter.storageSet(migratedKey, '1');
+      if (storedModelId === 'kimi-k3') {
+        storedModelId = '';
+        storage.setChatModel('');
+      }
+    }
     const selectedModel = TOP_CHAT_MODELS.find((model) => model.id === storedModelId) || TOP_CHAT_MODELS[0];
-    const selectedModelId = selectedModel.id;
-    if (storedModelId !== selectedModelId) storage.setChatModel(selectedModelId);
 
     const conversations = this.buildConversationList(cats);
 
